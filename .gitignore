@@ -1,0 +1,21 @@
+# Go
+server/harmony-server
+server/tmp/
+
+# Node
+web/node_modules/
+web/dist/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
