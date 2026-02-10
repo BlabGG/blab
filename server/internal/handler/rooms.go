@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -11,16 +12,20 @@ import (
 )
 
 type RoomHandler struct {
-	store *store.RoomStore
+	store store.RoomStore
 	lk    *lkservice.Service
 }
 
-func NewRoomHandler(s *store.RoomStore, lk *lkservice.Service) *RoomHandler {
+func NewRoomHandler(s store.RoomStore, lk *lkservice.Service) *RoomHandler {
 	return &RoomHandler{store: s, lk: lk}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
-	rooms := h.store.List()
+	rooms, err := h.store.List()
+	if err != nil {
+		http.Error(w, `{"error":"failed to list rooms"}`, http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, rooms)
 }
 
@@ -40,15 +45,23 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	room := h.store.Create(req.Name)
+	room, err := h.store.Create(req.Name)
+	if err != nil {
+		http.Error(w, `{"error":"failed to create room"}`, http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusCreated, room)
 }
 
 func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
-	room, ok := h.store.Get(id)
-	if !ok {
+	room, err := h.store.Get(id)
+	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, http.StatusOK, room)
@@ -56,17 +69,25 @@ func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
-	room, ok := h.store.Get(id)
-	if !ok {
+	room, err := h.store.Get(id)
+	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
 
 	// Delete from LiveKit
 	_ = h.lk.DeleteRoom(r.Context(), room.Name)
 
-	if !h.store.Delete(id) {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+	if err := h.store.Delete(id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+			return
+		}
+		http.Error(w, `{"error":"failed to delete room"}`, http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -74,9 +95,13 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
-	room, ok := h.store.Get(id)
-	if !ok {
+	room, err := h.store.Get(id)
+	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
 

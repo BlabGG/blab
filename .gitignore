@@ -1,6 +1,9 @@
 # Go
 server/banter-server
 server/tmp/
+*.db
+*.db-shm
+*.db-wal
 
 # Node
 web/node_modules/

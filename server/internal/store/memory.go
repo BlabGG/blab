@@ -8,19 +8,19 @@ import (
 	"banter/server/internal/model"
 )
 
-type RoomStore struct {
+type MemoryRoomStore struct {
 	mu    sync.RWMutex
 	rooms map[string]*model.Room
 	seq   int
 }
 
-func NewRoomStore() *RoomStore {
-	return &RoomStore{
+func NewMemoryRoomStore() *MemoryRoomStore {
+	return &MemoryRoomStore{
 		rooms: make(map[string]*model.Room),
 	}
 }
 
-func (s *RoomStore) Create(name string) *model.Room {
+func (s *MemoryRoomStore) Create(name string) (*model.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -31,10 +31,10 @@ func (s *RoomStore) Create(name string) *model.Room {
 		CreatedAt: time.Now(),
 	}
 	s.rooms[room.ID] = room
-	return room
+	return room, nil
 }
 
-func (s *RoomStore) List() []*model.Room {
+func (s *MemoryRoomStore) List() ([]*model.Room, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -42,24 +42,27 @@ func (s *RoomStore) List() []*model.Room {
 	for _, r := range s.rooms {
 		rooms = append(rooms, r)
 	}
-	return rooms
+	return rooms, nil
 }
 
-func (s *RoomStore) Get(id string) (*model.Room, bool) {
+func (s *MemoryRoomStore) Get(id string) (*model.Room, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	r, ok := s.rooms[id]
-	return r, ok
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return r, nil
 }
 
-func (s *RoomStore) Delete(id string) bool {
+func (s *MemoryRoomStore) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if _, ok := s.rooms[id]; !ok {
-		return false
+		return ErrNotFound
 	}
 	delete(s.rooms, id)
-	return true
+	return nil
 }
