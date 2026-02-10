@@ -1,13 +1,31 @@
-import type { Room } from "../types";
+import type { Room, User } from "../types";
+import { logout } from "../api/client";
 import RoomList from "./RoomList";
 
 interface Props {
+  user: User;
+  onLogout: () => void;
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
   children: React.ReactNode;
 }
 
-export default function Layout({ currentRoomId, onSelectRoom, children }: Props) {
+export default function Layout({
+  user,
+  onLogout,
+  currentRoomId,
+  onSelectRoom,
+  children,
+}: Props) {
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // ignore
+    }
+    onLogout();
+  };
+
   return (
     <div style={styles.layout}>
       <aside style={styles.sidebar}>
@@ -15,6 +33,15 @@ export default function Layout({ currentRoomId, onSelectRoom, children }: Props)
           <h1 style={styles.logo}>Banter</h1>
         </div>
         <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} />
+        <div style={styles.userPanel}>
+          <div style={styles.avatar}>
+            {user.username.charAt(0).toUpperCase()}
+          </div>
+          <span style={styles.username}>{user.username}</span>
+          <button onClick={handleLogout} style={styles.logoutBtn}>
+            Logout
+          </button>
+        </div>
       </aside>
       <main style={styles.main}>{children}</main>
     </div>
@@ -48,5 +75,39 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
+  },
+  userPanel: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "12px 16px",
+    borderTop: "1px solid var(--border)",
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: "50%",
+    background: "var(--accent)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontWeight: 700,
+    fontSize: 14,
+    flexShrink: 0,
+  },
+  username: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: 500,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  logoutBtn: {
+    background: "var(--bg-tertiary)",
+    color: "var(--text-secondary)",
+    padding: "4px 10px",
+    fontSize: 12,
+    flexShrink: 0,
   },
 };

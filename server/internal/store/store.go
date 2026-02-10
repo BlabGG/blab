@@ -2,15 +2,26 @@ package store
 
 import (
 	"errors"
+	"time"
 
 	"banter/server/internal/model"
 )
 
 var ErrNotFound = errors.New("not found")
+var ErrConflict = errors.New("conflict")
 
 type RoomStore interface {
 	Create(name string) (*model.Room, error)
 	List() ([]*model.Room, error)
 	Get(id string) (*model.Room, error)
 	Delete(id string) error
+}
+
+type UserStore interface {
+	Create(username, passwordHash string) (*model.User, error)
+	GetByUsername(username string) (*model.User, string, error) // user + passwordHash
+	GetByID(id string) (*model.User, error)
+	CreateSession(userID string, token string, expiresAt time.Time) error
+	GetSession(token string) (*model.User, error) // validates expiry
+	DeleteSession(token string) error
 }

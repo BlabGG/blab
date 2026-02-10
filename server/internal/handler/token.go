@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"banter/server/internal/middleware"
 	"banter/server/pkg/lkservice"
 )
 
@@ -16,16 +17,21 @@ func NewTokenHandler(lk *lkservice.Service) *TokenHandler {
 }
 
 func (h *TokenHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		RoomName string `json:"roomName"`
-		Identity string `json:"identity"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RoomName == "" || req.Identity == "" {
-		http.Error(w, `{"error":"roomName and identity are required"}`, http.StatusBadRequest)
+	user := middleware.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
 		return
 	}
 
-	token, err := h.lk.CreateToken(req.RoomName, req.Identity)
+	var req struct {
+		RoomName string `json:"roomName"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RoomName == "" {
+		http.Error(w, `{"error":"roomName is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	token, err := h.lk.CreateToken(req.RoomName, user.Username)
 	if err != nil {
 		http.Error(w, `{"error":"failed to generate token"}`, http.StatusInternalServerError)
 		return

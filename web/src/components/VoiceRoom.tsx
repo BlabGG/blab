@@ -12,7 +12,6 @@ import ControlBar from "./ControlBar";
 
 interface Props {
   room: Room;
-  username: string;
   onLeave: () => void;
 }
 
@@ -34,20 +33,20 @@ function AutoMicEnabler() {
   return null;
 }
 
-export default function VoiceRoom({ room, username, onLeave }: Props) {
+export default function VoiceRoom({ room, onLeave }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const fetchToken = useCallback(async () => {
     try {
-      const data = await getToken(room.name, username);
+      const data = await getToken(room.name);
       setToken(data.token);
       setWsUrl(data.wsUrl);
     } catch {
       setError("Failed to get voice token");
     }
-  }, [room.name, username]);
+  }, [room.name]);
 
   useEffect(() => {
     fetchToken();

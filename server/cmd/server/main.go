@@ -16,6 +16,7 @@ import (
 
 	"banter/server/internal/config"
 	"banter/server/internal/handler"
+	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 )
@@ -38,19 +39,21 @@ func main() {
 
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL)
 	roomStore := store.NewSQLiteRoomStore(db)
+	userStore := store.NewSQLiteUserStore(db)
 
 	roomHandler := handler.NewRoomHandler(roomStore, lk)
 	tokenHandler := handler.NewTokenHandler(lk)
+	authHandler := handler.NewAuthHandler(userStore)
 
 	r := chi.NewRouter()
 
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"*"},
+		AllowedOrigins:   []string{"https://chat.dlett.io", "http://localhost:5173"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type"},
-		AllowCredentials: false,
+		AllowCredentials: true,
 		MaxAge:           300,
 	}))
 
@@ -59,15 +62,26 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	r.Route("/api/rooms", func(r chi.Router) {
-		r.Get("/", roomHandler.List)
-		r.Post("/", roomHandler.Create)
-		r.Get("/{roomID}", roomHandler.Get)
-		r.Delete("/{roomID}", roomHandler.Delete)
-		r.Get("/{roomID}/participants", roomHandler.ListParticipants)
+	r.Route("/api/auth", func(r chi.Router) {
+		r.Post("/signup", authHandler.Signup)
+		r.Post("/login", authHandler.Login)
+		r.Post("/logout", authHandler.Logout)
+		r.With(authmw.RequireAuth(userStore)).Get("/me", authHandler.Me)
 	})
 
-	r.Post("/api/token", tokenHandler.Create)
+	r.Group(func(r chi.Router) {
+		r.Use(authmw.RequireAuth(userStore))
+
+		r.Route("/api/rooms", func(r chi.Router) {
+			r.Get("/", roomHandler.List)
+			r.Post("/", roomHandler.Create)
+			r.Get("/{roomID}", roomHandler.Get)
+			r.Delete("/{roomID}", roomHandler.Delete)
+			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
+		})
+
+		r.Post("/api/token", tokenHandler.Create)
+	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)
 	if err := http.ListenAndServe(":"+cfg.Port, r); err != nil {
