@@ -16,7 +16,7 @@ install-livekit:
 
 # Build
 build-server:
-	cd server && go build -o harmony-server ./cmd/server
+	cd server && go build -o banter-server ./cmd/server
 
 build-web:
 	cd web && npm run build

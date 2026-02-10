@@ -16,7 +16,7 @@ export default function UsernameModal({ onSubmit }: Props) {
   return (
     <div style={styles.overlay}>
       <form onSubmit={handleSubmit} style={styles.modal}>
-        <h2 style={styles.title}>Welcome to Harmony</h2>
+        <h2 style={styles.title}>Welcome to Banter</h2>
         <p style={styles.subtitle}>Choose a display name to get started</p>
         <input
           type="text"

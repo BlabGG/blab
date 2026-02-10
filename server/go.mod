@@ -1,4 +1,4 @@
-module harmony/server
+module banter/server
 
 go 1.25.7
 

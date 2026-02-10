@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"harmony/server/pkg/lkservice"
+	"banter/server/pkg/lkservice"
 )
 
 type TokenHandler struct {

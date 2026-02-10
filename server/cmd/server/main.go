@@ -8,10 +8,10 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
-	"harmony/server/internal/config"
-	"harmony/server/internal/handler"
-	"harmony/server/internal/store"
-	"harmony/server/pkg/lkservice"
+	"banter/server/internal/config"
+	"banter/server/internal/handler"
+	"banter/server/internal/store"
+	"banter/server/pkg/lkservice"
 )
 
 func main() {
@@ -50,7 +50,7 @@ func main() {
 
 	r.Post("/api/token", tokenHandler.Create)
 
-	log.Printf("Harmony server starting on :%s", cfg.Port)
+	log.Printf("Banter server starting on :%s", cfg.Port)
 	if err := http.ListenAndServe(":"+cfg.Port, r); err != nil {
 		log.Fatal(err)
 	}

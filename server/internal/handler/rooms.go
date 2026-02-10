@@ -6,8 +6,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"harmony/server/internal/store"
-	"harmony/server/pkg/lkservice"
+	"banter/server/internal/store"
+	"banter/server/pkg/lkservice"
 )
 
 type RoomHandler struct {

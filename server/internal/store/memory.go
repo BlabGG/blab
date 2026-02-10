@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"harmony/server/internal/model"
+	"banter/server/internal/model"
 )
 
 type RoomStore struct {

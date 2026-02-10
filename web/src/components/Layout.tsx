@@ -12,7 +12,7 @@ export default function Layout({ currentRoomId, onSelectRoom, children }: Props)
     <div style={styles.layout}>
       <aside style={styles.sidebar}>
         <div style={styles.brand}>
-          <h1 style={styles.logo}>Harmony</h1>
+          <h1 style={styles.logo}>Banter</h1>
         </div>
         <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} />
       </aside>
