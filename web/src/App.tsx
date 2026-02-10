@@ -1,19 +1,38 @@
-import { useState } from "react";
-import type { Room } from "./types";
-import UsernameModal from "./components/UsernameModal";
+import { useState, useEffect } from "react";
+import type { Room, User } from "./types";
+import { getMe } from "./api/client";
+import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
 
 export default function App() {
-  const [username, setUsername] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
 
-  if (!username) {
-    return <UsernameModal onSubmit={setUsername} />;
+  useEffect(() => {
+    getMe()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div style={styles.loading}>
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuth={setUser} />;
   }
 
   return (
     <Layout
+      user={user}
+      onLogout={() => setUser(null)}
       currentRoomId={currentRoom?.id ?? null}
       onSelectRoom={setCurrentRoom}
     >
@@ -21,7 +40,6 @@ export default function App() {
         <VoiceRoom
           key={currentRoom.id}
           room={currentRoom}
-          username={username}
           onLeave={() => setCurrentRoom(null)}
         />
       ) : (
@@ -34,6 +52,13 @@ export default function App() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  loading: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: "100vh",
+    color: "var(--text-secondary)",
+  },
   empty: {
     flex: 1,
     display: "flex",

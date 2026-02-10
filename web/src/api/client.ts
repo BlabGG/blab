@@ -1,9 +1,10 @@
-import type { Room, TokenResponse, Participant } from "../types";
+import type { Room, TokenResponse, Participant, User } from "../types";
 
 const API_BASE = "/api";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...options,
   });
@@ -14,6 +15,40 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (res.status === 204) return undefined as T;
   return res.json();
 }
+
+// Auth
+
+export function signup(
+  username: string,
+  password: string,
+  rememberMe: boolean
+): Promise<User> {
+  return request<User>("/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ username, password, rememberMe }),
+  });
+}
+
+export function login(
+  username: string,
+  password: string,
+  rememberMe: boolean
+): Promise<User> {
+  return request<User>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password, rememberMe }),
+  });
+}
+
+export function logout(): Promise<void> {
+  return request<void>("/auth/logout", { method: "POST" });
+}
+
+export function getMe(): Promise<User> {
+  return request<User>("/auth/me");
+}
+
+// Rooms
 
 export function listRooms(): Promise<Room[]> {
   return request<Room[]>("/rooms");
@@ -38,12 +73,9 @@ export function listParticipants(roomID: string): Promise<Participant[]> {
   return request<Participant[]>(`/rooms/${roomID}/participants`);
 }
 
-export function getToken(
-  roomName: string,
-  identity: string
-): Promise<TokenResponse> {
+export function getToken(roomName: string): Promise<TokenResponse> {
   return request<TokenResponse>("/token", {
     method: "POST",
-    body: JSON.stringify({ roomName, identity }),
+    body: JSON.stringify({ roomName }),
   });
 }
