@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Upper lip -->
+  <path d="M8 24 Q12 16 20 18 Q28 10 32 18 Q36 10 44 18 Q52 16 56 24 Q40 28 32 26 Q24 28 8 24Z" fill="#e74c3c" stroke="#c0392b" stroke-width="1.5"/>
+  <!-- Lower lip -->
+  <path d="M8 24 Q16 48 32 50 Q48 48 56 24 Q40 28 32 26 Q24 28 8 24Z" fill="#e74c3c" stroke="#c0392b" stroke-width="1.5"/>
+  <!-- Mouth interior -->
+  <ellipse cx="32" cy="34" rx="18" ry="10" fill="#2c1320"/>
+  <!-- Tongue -->
+  <ellipse cx="32" cy="42" rx="10" ry="6" fill="#ff6b81"/>
+  <!-- Teeth top -->
+  <rect x="22" y="24" width="6" height="6" rx="1" fill="white"/>
+  <rect x="29" y="23" width="6" height="7" rx="1" fill="white"/>
+  <rect x="36" y="24" width="6" height="6" rx="1" fill="white"/>
+  <!-- Sound lines -->
+  <path d="M2 18 L10 20" stroke="#f39c12" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M2 30 L8 28" stroke="#f39c12" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M54 20 L62 18" stroke="#f39c12" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M56 28 L62 30" stroke="#f39c12" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M4 10 L12 14" stroke="#f39c12" stroke-width="2" stroke-linecap="round"/>
+  <path d="M52 14 L60 10" stroke="#f39c12" stroke-width="2" stroke-linecap="round"/>
+</svg>
