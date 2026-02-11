@@ -44,7 +44,7 @@ export default function ParticipantTile({ participant }: Props) {
             type="range"
             className="volume-slider"
             min={0}
-            max={100}
+            max={200}
             value={volume}
             onChange={handleVolumeChange}
           />
