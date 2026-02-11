@@ -85,6 +85,11 @@ export function sendMessage(roomID: string, content: string): Promise<Message> {
   });
 }
 
+export function connectRoomWS(roomID: string): WebSocket {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return new WebSocket(`${proto}//${location.host}/api/rooms/${roomID}/ws`);
+}
+
 export function getToken(roomName: string): Promise<TokenResponse> {
   return request<TokenResponse>("/token", {
     method: "POST",
