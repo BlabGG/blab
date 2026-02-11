@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message } from "../types";
 import { listMessages, sendMessage, connectRoomWS } from "../api/client";
+import { UsersIcon } from "@heroicons/react/24/outline";
+import { useMembersDrawer } from "./MembersDrawerContext";
 
 interface Props {
   room: Room;
 }
 
 export default function TextRoom({ room }: Props) {
+  const { toggle, wide } = useMembersDrawer();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -118,6 +121,11 @@ export default function TextRoom({ room }: Props) {
       <div style={styles.header}>
         <span style={styles.icon}>#</span>
         <h2 style={styles.title}>{room.name}</h2>
+        {!wide && (
+          <button onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
+            <UsersIcon style={{ width: 20, height: 20 }} />
+          </button>
+        )}
       </div>
       <div style={styles.messages} onScroll={handleScroll}>
         {hasMore && messages.length > 0 && (
@@ -173,6 +181,16 @@ const styles: Record<string, React.CSSProperties> = {
   title: {
     fontSize: 18,
     fontWeight: 600,
+  },
+  membersBtn: {
+    marginLeft: "auto",
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    cursor: "pointer",
+    padding: 4,
+    display: "flex",
+    alignItems: "center",
   },
   messages: {
     flex: 1,

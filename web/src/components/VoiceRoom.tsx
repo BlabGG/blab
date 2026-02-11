@@ -7,6 +7,8 @@ import type { Room } from "../types";
 import { getToken } from "../api/client";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
+import { UsersIcon } from "@heroicons/react/24/outline";
+import { useMembersDrawer } from "./MembersDrawerContext";
 
 interface Props {
   room: Room;
@@ -14,6 +16,7 @@ interface Props {
 }
 
 export default function VoiceRoom({ room, onLeave }: Props) {
+  const { toggle, wide } = useMembersDrawer();
   const [token, setToken] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -69,6 +72,11 @@ export default function VoiceRoom({ room, onLeave }: Props) {
       <div style={styles.header}>
         <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>
+        {!wide && (
+          <button onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
+            <UsersIcon style={{ width: 20, height: 20 }} />
+          </button>
+        )}
       </div>
       <ParticipantList />
       <RoomAudioRenderer />
@@ -98,6 +106,16 @@ const styles: Record<string, React.CSSProperties> = {
   title: {
     fontSize: 18,
     fontWeight: 600,
+  },
+  membersBtn: {
+    marginLeft: "auto",
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    cursor: "pointer",
+    padding: 4,
+    display: "flex",
+    alignItems: "center",
   },
   center: {
     display: "flex",
