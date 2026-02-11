@@ -1,10 +1,5 @@
-import { useState, useEffect } from "react";
-import {
-  LiveKitRoom,
-  RoomAudioRenderer,
-} from "@livekit/components-react";
 import type { Room } from "../types";
-import { getToken } from "../api/client";
+import { useVoice } from "./VoiceContext";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
 import { UsersIcon } from "@heroicons/react/24/outline";
@@ -17,26 +12,7 @@ interface Props {
 
 export default function VoiceRoom({ room, onLeave }: Props) {
   const { toggle, wide } = useMembersDrawer();
-  const [token, setToken] = useState<string | null>(null);
-  const [wsUrl, setWsUrl] = useState<string | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let ignore = false;
-    getToken(room.name)
-      .then((data) => {
-        if (!ignore) {
-          setToken(data.token);
-          setWsUrl(data.wsUrl);
-        }
-      })
-      .catch(() => {
-        if (!ignore) setError("Failed to get voice token");
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [room.name]);
+  const { connecting, error } = useVoice();
 
   if (error) {
     return (
@@ -47,7 +23,7 @@ export default function VoiceRoom({ room, onLeave }: Props) {
     );
   }
 
-  if (!token || !wsUrl) {
+  if (connecting) {
     return (
       <div style={styles.center}>
         <p>Connecting to voice...</p>
@@ -56,20 +32,7 @@ export default function VoiceRoom({ room, onLeave }: Props) {
   }
 
   return (
-    <LiveKitRoom
-      serverUrl={wsUrl}
-      token={token}
-      connect={true}
-      audio={true}
-      video={false}
-      options={{ webAudioMix: true }}
-      style={styles.room}
-      onDisconnected={onLeave}
-      onError={(err) => {
-        console.error("[VoiceRoom] LiveKit error:", err);
-        setError(`Voice connection error: ${err.message}`);
-      }}
-    >
+    <div style={styles.room}>
       <div style={styles.header}>
         <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>
@@ -80,9 +43,8 @@ export default function VoiceRoom({ room, onLeave }: Props) {
         )}
       </div>
       <ParticipantList />
-      <RoomAudioRenderer />
       <ControlBar onLeave={onLeave} />
-    </LiveKitRoom>
+    </div>
   );
 }
 
