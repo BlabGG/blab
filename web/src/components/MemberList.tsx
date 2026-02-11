@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { listUsers } from "../api/client";
 import type { User } from "../types";
 import Avatar from "./Avatar";
+import { ArrowRightIcon } from "@heroicons/react/24/outline";
+import { useMembersDrawer } from "./MembersDrawerContext";
 
 const POLL_INTERVAL = 30_000;
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export default function MemberList({ refreshToken }: Props = {}) {
+  const { toggle, wide } = useMembersDrawer();
   const [users, setUsers] = useState<User[]>([]);
 
   useEffect(() => {
@@ -36,7 +39,12 @@ export default function MemberList({ refreshToken }: Props = {}) {
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        Members — {users.length}
+        <span>Members — {users.length}</span>
+        {!wide && (
+          <button onClick={toggle} style={styles.closeBtn} aria-label="Hide members">
+            <ArrowRightIcon style={{ width: 18, height: 18 }} />
+          </button>
+        )}
       </div>
       <div style={styles.list}>
         {users.map((u) => (
@@ -60,6 +68,8 @@ const styles: Record<string, React.CSSProperties> = {
     height: "100%",
   },
   header: {
+    display: "flex",
+    alignItems: "center",
     padding: "16px",
     fontSize: 13,
     fontWeight: 600,
@@ -68,6 +78,16 @@ const styles: Record<string, React.CSSProperties> = {
     textTransform: "uppercase",
     letterSpacing: "0.5px",
     borderBottom: "1px solid var(--border)",
+  },
+  closeBtn: {
+    marginLeft: "auto",
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    cursor: "pointer",
+    padding: 0,
+    display: "flex",
+    alignItems: "center",
   },
   list: {
     flex: 1,
