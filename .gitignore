@@ -1,5 +1,6 @@
 # Go
 server/banter-server
+server/server
 server/tmp/
 *.db
 *.db-shm
