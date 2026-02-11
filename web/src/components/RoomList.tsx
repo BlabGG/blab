@@ -17,6 +17,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
 
   const dragSection = useRef<"text" | "voice" | null>(null);
   const dragIndex = useRef<number>(-1);
+  const [dropTarget, setDropTarget] = useState<{ section: "text" | "voice"; index: number } | null>(null);
 
   const fetchRooms = useCallback(async () => {
     try {
@@ -54,6 +55,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     section: "text" | "voice",
     dropIndex: number,
   ) => {
+    setDropTarget(null);
     if (dragSection.current !== section || dragIndex.current === dropIndex) return;
 
     const sectionRooms = rooms
@@ -89,38 +91,77 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     section: "text" | "voice",
     sectionRooms: Room[],
   ) =>
-    sectionRooms.map((room, index) => (
-      <RoomItem
-        key={room.id}
-        room={room}
-        isActive={room.id === currentRoomId}
-        onClick={() => onSelectRoom(room)}
-        onSettings={() => onOpenSettings(room)}
-        onDragStart={() => {
-          dragSection.current = section;
-          dragIndex.current = index;
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          handleDrop(section, index);
-        }}
-      />
-    ));
+    sectionRooms.map((room, index) => {
+      const showBefore =
+        dropTarget?.section === section &&
+        dropTarget.index === index &&
+        dragSection.current === section &&
+        dragIndex.current !== index &&
+        dragIndex.current !== index - 1;
+      const showAfter =
+        index === sectionRooms.length - 1 &&
+        dropTarget?.section === section &&
+        dropTarget.index === sectionRooms.length &&
+        dragSection.current === section &&
+        dragIndex.current !== sectionRooms.length - 1;
+
+      return (
+        <div key={room.id} style={{ position: "relative" }}>
+          {showBefore && <div style={styles.indicator} />}
+          <RoomItem
+            room={room}
+            isActive={room.id === currentRoomId}
+            onClick={() => onSelectRoom(room)}
+            onSettings={() => onOpenSettings(room)}
+            onDragStart={() => {
+              dragSection.current = section;
+              dragIndex.current = index;
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              const rect = e.currentTarget.getBoundingClientRect();
+              const midY = rect.top + rect.height / 2;
+              const targetIndex = e.clientY < midY ? index : index + 1;
+              setDropTarget((prev) =>
+                prev?.section === section && prev.index === targetIndex
+                  ? prev
+                  : { section, index: targetIndex },
+              );
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const rect = e.currentTarget.getBoundingClientRect();
+              const midY = rect.top + rect.height / 2;
+              const targetIndex = e.clientY < midY ? index : index + 1;
+              const finalIndex =
+                dragIndex.current < targetIndex ? targetIndex - 1 : targetIndex;
+              handleDrop(section, finalIndex);
+            }}
+          />
+          {showAfter && <div style={styles.indicatorBottom} />}
+        </div>
+      );
+    });
 
   return (
     <div style={styles.container}>
       <div style={styles.list}>
         <h3 style={styles.header}>Text Channels</h3>
-        {renderSection("text", textRooms)}
+        <div onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null);
+        }}>
+          {renderSection("text", textRooms)}
+        </div>
         {textRooms.length === 0 && (
           <p style={styles.empty}>No text channels</p>
         )}
 
         <h3 style={{ ...styles.header, marginTop: 8 }}>Voice Channels</h3>
-        {renderSection("voice", voiceRooms)}
+        <div onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null);
+        }}>
+          {renderSection("voice", voiceRooms)}
+        </div>
         {voiceRooms.length === 0 && (
           <p style={styles.empty}>No voice channels</p>
         )}
@@ -224,5 +265,27 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--danger)",
     fontSize: 12,
     padding: "0 12px 8px",
+  },
+  indicator: {
+    position: "absolute",
+    top: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "#3b82f6",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 1,
+  },
+  indicatorBottom: {
+    position: "absolute",
+    bottom: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "#3b82f6",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 1,
   },
 };
