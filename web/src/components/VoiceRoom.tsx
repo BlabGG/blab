@@ -62,6 +62,7 @@ export default function VoiceRoom({ room, onLeave }: Props) {
       connect={true}
       audio={true}
       video={false}
+      options={{ webAudioMix: true }}
       style={styles.room}
       onDisconnected={onLeave}
       onError={(err) => {
