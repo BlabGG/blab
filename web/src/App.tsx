@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import type { Room, User } from "./types";
-import { getMe } from "./api/client";
+import { getMe, listRooms } from "./api/client";
 import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
@@ -13,7 +13,14 @@ export default function App() {
 
   useEffect(() => {
     getMe()
-      .then(setUser)
+      .then((u) => {
+        setUser(u);
+        return listRooms();
+      })
+      .then((rooms) => {
+        const firstText = rooms.find((r) => r.type === "text");
+        if (firstText) setCurrentRoom(firstText);
+      })
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
