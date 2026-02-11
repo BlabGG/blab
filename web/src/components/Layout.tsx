@@ -74,10 +74,22 @@ function LayoutInner({
           <MemberList refreshToken={memberRefresh} />
         </aside>
       )}
-      {!wide && open && (
+      {!wide && (
         <>
-          <div style={styles.backdrop} onClick={toggle} />
-          <aside style={styles.drawer}>
+          <div
+            style={{
+              ...styles.backdrop,
+              opacity: open ? 1 : 0,
+              pointerEvents: open ? "auto" : "none",
+            }}
+            onClick={toggle}
+          />
+          <aside
+            style={{
+              ...styles.drawer,
+              transform: open ? "translateX(0)" : "translateX(100%)",
+            }}
+          >
             <MemberList refreshToken={memberRefresh} />
           </aside>
         </>
@@ -168,6 +180,7 @@ const styles: Record<string, React.CSSProperties> = {
     inset: 0,
     background: "rgba(0, 0, 0, 0.5)",
     zIndex: 100,
+    transition: "opacity 0.25s ease",
   },
   drawer: {
     position: "fixed",
@@ -180,5 +193,6 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     zIndex: 101,
+    transition: "transform 0.25s ease",
   },
 };
