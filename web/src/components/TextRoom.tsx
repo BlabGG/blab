@@ -68,7 +68,15 @@ export default function TextRoom({ room }: Props) {
     return () => {
       unmounted = true;
       clearTimeout(reconnectTimer);
-      ws?.close();
+      if (ws) {
+        if (ws.readyState === WebSocket.CONNECTING) {
+          ws.onmessage = null;
+          ws.onclose = null;
+          ws.onopen = () => ws!.close();
+        } else {
+          ws.close();
+        }
+      }
     };
   }, [room.id]);
 
