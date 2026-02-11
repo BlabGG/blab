@@ -26,16 +26,22 @@ func (s *SQLiteRoomStore) Create(name string, roomType string) (*model.Room, err
 	id := fmt.Sprintf("room_%d", seq)
 	now := time.Now()
 
-	_, err = s.db.Exec("INSERT INTO rooms (id, name, type, created_at) VALUES (?, ?, ?, ?)", id, name, roomType, now)
+	var position int
+	err = s.db.QueryRow("SELECT COALESCE(MAX(position), 0) + 1 FROM rooms").Scan(&position)
+	if err != nil {
+		return nil, fmt.Errorf("get max position: %w", err)
+	}
+
+	_, err = s.db.Exec("INSERT INTO rooms (id, name, type, position, created_at) VALUES (?, ?, ?, ?, ?)", id, name, roomType, position, now)
 	if err != nil {
 		return nil, fmt.Errorf("insert room: %w", err)
 	}
 
-	return &model.Room{ID: id, Name: name, Type: roomType, CreatedAt: now}, nil
+	return &model.Room{ID: id, Name: name, Type: roomType, Position: position, CreatedAt: now}, nil
 }
 
 func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
-	rows, err := s.db.Query("SELECT id, name, type, created_at FROM rooms ORDER BY created_at")
+	rows, err := s.db.Query("SELECT id, name, type, position, created_at FROM rooms ORDER BY position, created_at")
 	if err != nil {
 		return nil, fmt.Errorf("query rooms: %w", err)
 	}
@@ -44,7 +50,7 @@ func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
 	var rooms []*model.Room
 	for rows.Next() {
 		r := &model.Room{}
-		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan room: %w", err)
 		}
 		rooms = append(rooms, r)
@@ -60,8 +66,8 @@ func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
 
 func (s *SQLiteRoomStore) Get(id string) (*model.Room, error) {
 	r := &model.Room{}
-	err := s.db.QueryRow("SELECT id, name, type, created_at FROM rooms WHERE id = ?", id).
-		Scan(&r.ID, &r.Name, &r.Type, &r.CreatedAt)
+	err := s.db.QueryRow("SELECT id, name, type, position, created_at FROM rooms WHERE id = ?", id).
+		Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -99,4 +105,26 @@ func (s *SQLiteRoomStore) Delete(id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *SQLiteRoomStore) Reorder(ids []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare("UPDATE rooms SET position = ? WHERE id = ?")
+	if err != nil {
+		return fmt.Errorf("prepare statement: %w", err)
+	}
+	defer stmt.Close()
+
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, id); err != nil {
+			return fmt.Errorf("update position for %s: %w", id, err)
+		}
+	}
+
+	return tx.Commit()
 }

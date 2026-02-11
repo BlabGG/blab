@@ -6,20 +6,44 @@ interface Props {
   isActive: boolean;
   onClick: () => void;
   onSettings: () => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
 }
 
-export default function RoomItem({ room, isActive, onClick, onSettings }: Props) {
+export default function RoomItem({
+  room,
+  isActive,
+  onClick,
+  onSettings,
+  onDragStart,
+  onDragOver,
+  onDrop,
+}: Props) {
   const [hovered, setHovered] = useState(false);
   const [cogHovered, setCogHovered] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   return (
     <button
+      draggable
+      onDragStart={(e) => {
+        setIsDragging(true);
+        onDragStart(e);
+      }}
+      onDragEnd={() => setIsDragging(false)}
+      onDragOver={onDragOver}
+      onDrop={(e) => {
+        setIsDragging(false);
+        onDrop(e);
+      }}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
         ...styles.item,
         background: isActive ? "var(--bg-tertiary)" : "transparent",
+        opacity: isDragging ? 0.4 : 1,
       }}
     >
       <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
@@ -57,6 +81,7 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: "left",
     fontSize: 14,
     position: "relative",
+    cursor: "grab",
   },
   icon: {
     color: "var(--text-secondary)",

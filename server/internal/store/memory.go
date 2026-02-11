@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -25,10 +26,17 @@ func (s *MemoryRoomStore) Create(name string, roomType string) (*model.Room, err
 	defer s.mu.Unlock()
 
 	s.seq++
+	maxPos := 0
+	for _, r := range s.rooms {
+		if r.Position >= maxPos {
+			maxPos = r.Position + 1
+		}
+	}
 	room := &model.Room{
 		ID:        fmt.Sprintf("room_%d", s.seq),
 		Name:      name,
 		Type:      roomType,
+		Position:  maxPos,
 		CreatedAt: time.Now(),
 	}
 	s.rooms[room.ID] = room
@@ -43,6 +51,12 @@ func (s *MemoryRoomStore) List() ([]*model.Room, error) {
 	for _, r := range s.rooms {
 		rooms = append(rooms, r)
 	}
+	sort.Slice(rooms, func(i, j int) bool {
+		if rooms[i].Position != rooms[j].Position {
+			return rooms[i].Position < rooms[j].Position
+		}
+		return rooms[i].CreatedAt.Before(rooms[j].CreatedAt)
+	})
 	return rooms, nil
 }
 
@@ -77,5 +91,17 @@ func (s *MemoryRoomStore) Delete(id string) error {
 		return ErrNotFound
 	}
 	delete(s.rooms, id)
+	return nil
+}
+
+func (s *MemoryRoomStore) Reorder(ids []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i, id := range ids {
+		if r, ok := s.rooms[id]; ok {
+			r.Position = i
+		}
+	}
 	return nil
 }

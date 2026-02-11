@@ -2,6 +2,7 @@ export interface Room {
   id: string;
   name: string;
   type: "voice" | "text";
+  position: number;
   createdAt: string;
 }
 

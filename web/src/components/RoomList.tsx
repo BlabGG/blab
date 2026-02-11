@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room } from "../types";
-import { listRooms, createRoom } from "../api/client";
+import { listRooms, createRoom, reorderRooms } from "../api/client";
 import RoomItem from "./RoomItem";
 
 interface Props {
@@ -14,6 +14,9 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState<"text" | "voice">("text");
   const [error, setError] = useState("");
+
+  const dragSection = useRef<"text" | "voice" | null>(null);
+  const dragIndex = useRef<number>(-1);
 
   const fetchRooms = useCallback(async () => {
     try {
@@ -45,36 +48,79 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     }
   };
 
-  const textRooms = rooms.filter((r) => r.type === "text");
-  const voiceRooms = rooms.filter((r) => r.type !== "text");
+  const sortByPosition = (a: Room, b: Room) => a.position - b.position;
+
+  const handleDrop = (
+    section: "text" | "voice",
+    dropIndex: number,
+  ) => {
+    if (dragSection.current !== section || dragIndex.current === dropIndex) return;
+
+    const sectionRooms = rooms
+      .filter((r) => (section === "text" ? r.type === "text" : r.type !== "text"))
+      .sort(sortByPosition);
+
+    const reordered = [...sectionRooms];
+    const [moved] = reordered.splice(dragIndex.current, 1);
+    reordered.splice(dropIndex, 0, moved);
+
+    const newIDs = reordered.map((r) => r.id);
+
+    // Optimistically update positions
+    const updatedRooms = rooms.map((r) => {
+      const idx = newIDs.indexOf(r.id);
+      if (idx !== -1) {
+        return { ...r, position: idx };
+      }
+      return r;
+    });
+    const prevRooms = rooms;
+    setRooms(updatedRooms);
+
+    reorderRooms(newIDs).catch(() => {
+      setRooms(prevRooms);
+    });
+  };
+
+  const textRooms = rooms.filter((r) => r.type === "text").sort(sortByPosition);
+  const voiceRooms = rooms.filter((r) => r.type !== "text").sort(sortByPosition);
+
+  const renderSection = (
+    section: "text" | "voice",
+    sectionRooms: Room[],
+  ) =>
+    sectionRooms.map((room, index) => (
+      <RoomItem
+        key={room.id}
+        room={room}
+        isActive={room.id === currentRoomId}
+        onClick={() => onSelectRoom(room)}
+        onSettings={() => onOpenSettings(room)}
+        onDragStart={() => {
+          dragSection.current = section;
+          dragIndex.current = index;
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          handleDrop(section, index);
+        }}
+      />
+    ));
 
   return (
     <div style={styles.container}>
       <div style={styles.list}>
         <h3 style={styles.header}>Text Channels</h3>
-        {textRooms.map((room) => (
-          <RoomItem
-            key={room.id}
-            room={room}
-            isActive={room.id === currentRoomId}
-            onClick={() => onSelectRoom(room)}
-            onSettings={() => onOpenSettings(room)}
-          />
-        ))}
+        {renderSection("text", textRooms)}
         {textRooms.length === 0 && (
           <p style={styles.empty}>No text channels</p>
         )}
 
         <h3 style={{ ...styles.header, marginTop: 8 }}>Voice Channels</h3>
-        {voiceRooms.map((room) => (
-          <RoomItem
-            key={room.id}
-            room={room}
-            isActive={room.id === currentRoomId}
-            onClick={() => onSelectRoom(room)}
-            onSettings={() => onOpenSettings(room)}
-          />
-        ))}
+        {renderSection("voice", voiceRooms)}
         {voiceRooms.length === 0 && (
           <p style={styles.empty}>No voice channels</p>
         )}

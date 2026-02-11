@@ -76,6 +76,13 @@ export function deleteRoom(roomID: string): Promise<void> {
   return request<void>(`/rooms/${roomID}`, { method: "DELETE" });
 }
 
+export function reorderRooms(roomIDs: string[]): Promise<void> {
+  return request<void>("/rooms/order", {
+    method: "PUT",
+    body: JSON.stringify({ roomIDs }),
+  });
+}
+
 export function listParticipants(roomID: string): Promise<Participant[]> {
   return request<Participant[]>(`/rooms/${roomID}/participants`);
 }
