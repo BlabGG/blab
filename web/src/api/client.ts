@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User } from "../types";
+import type { Room, TokenResponse, Participant, User, Message } from "../types";
 
 const API_BASE = "/api";
 
@@ -54,10 +54,10 @@ export function listRooms(): Promise<Room[]> {
   return request<Room[]>("/rooms");
 }
 
-export function createRoom(name: string): Promise<Room> {
+export function createRoom(name: string, type: "voice" | "text" = "voice"): Promise<Room> {
   return request<Room>("/rooms", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, type }),
   });
 }
 
@@ -71,6 +71,18 @@ export function deleteRoom(roomID: string): Promise<void> {
 
 export function listParticipants(roomID: string): Promise<Participant[]> {
   return request<Participant[]>(`/rooms/${roomID}/participants`);
+}
+
+export function listMessages(roomID: string, before?: string): Promise<Message[]> {
+  const params = before ? `?before=${before}` : "";
+  return request<Message[]>(`/rooms/${roomID}/messages${params}`);
+}
+
+export function sendMessage(roomID: string, content: string): Promise<Message> {
+  return request<Message>(`/rooms/${roomID}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
 }
 
 export function getToken(roomName: string): Promise<TokenResponse> {

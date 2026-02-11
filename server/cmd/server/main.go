@@ -40,8 +40,9 @@ func main() {
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL)
 	roomStore := store.NewSQLiteRoomStore(db)
 	userStore := store.NewSQLiteUserStore(db)
+	messageStore := store.NewSQLiteMessageStore(db)
 
-	roomHandler := handler.NewRoomHandler(roomStore, lk)
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk)
 	tokenHandler := handler.NewTokenHandler(lk)
 	authHandler := handler.NewAuthHandler(userStore)
 
@@ -78,6 +79,8 @@ func main() {
 			r.Get("/{roomID}", roomHandler.Get)
 			r.Delete("/{roomID}", roomHandler.Delete)
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
+			r.Get("/{roomID}/messages", roomHandler.ListMessages)
+			r.Post("/{roomID}/messages", roomHandler.SendMessage)
 		})
 
 		r.Post("/api/token", tokenHandler.Create)

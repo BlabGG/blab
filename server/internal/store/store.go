@@ -11,10 +11,15 @@ var ErrNotFound = errors.New("not found")
 var ErrConflict = errors.New("conflict")
 
 type RoomStore interface {
-	Create(name string) (*model.Room, error)
+	Create(name string, roomType string) (*model.Room, error)
 	List() ([]*model.Room, error)
 	Get(id string) (*model.Room, error)
 	Delete(id string) error
+}
+
+type MessageStore interface {
+	Create(roomID, userID, content string) (*model.Message, error)
+	List(roomID string, before string, limit int) ([]*model.Message, error)
 }
 
 type UserStore interface {

@@ -7,17 +7,19 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 )
 
 type RoomHandler struct {
-	store store.RoomStore
-	lk    *lkservice.Service
+	store    store.RoomStore
+	messages store.MessageStore
+	lk       *lkservice.Service
 }
 
-func NewRoomHandler(s store.RoomStore, lk *lkservice.Service) *RoomHandler {
-	return &RoomHandler{store: s, lk: lk}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, lk: lk}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -32,20 +34,29 @@ func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
+		Type string `json:"type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		http.Error(w, `{"error":"name is required"}`, http.StatusBadRequest)
 		return
 	}
 
-	// Create room in LiveKit
-	_, err := h.lk.CreateRoom(r.Context(), req.Name)
-	if err != nil {
-		http.Error(w, `{"error":"failed to create livekit room"}`, http.StatusInternalServerError)
+	if req.Type == "" {
+		req.Type = "voice"
+	}
+	if req.Type != "voice" && req.Type != "text" {
+		http.Error(w, `{"error":"type must be voice or text"}`, http.StatusBadRequest)
 		return
 	}
 
-	room, err := h.store.Create(req.Name)
+	if req.Type == "voice" {
+		if _, err := h.lk.CreateRoom(r.Context(), req.Name); err != nil {
+			http.Error(w, `{"error":"failed to create livekit room"}`, http.StatusInternalServerError)
+			return
+		}
+	}
+
+	room, err := h.store.Create(req.Name, req.Type)
 	if err != nil {
 		http.Error(w, `{"error":"failed to create room"}`, http.StatusInternalServerError)
 		return
@@ -79,8 +90,9 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete from LiveKit
-	_ = h.lk.DeleteRoom(r.Context(), room.Name)
+	if room.Type == "voice" {
+		_ = h.lk.DeleteRoom(r.Context(), room.Name)
+	}
 
 	if err := h.store.Delete(id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -120,6 +132,73 @@ func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 		out[i] = participantInfo{Identity: p.Identity, SID: p.Sid}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *RoomHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+	room, err := h.store.Get(roomID)
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		return
+	}
+	if room.Type != "text" {
+		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
+		return
+	}
+
+	before := r.URL.Query().Get("before")
+	messages, err := h.messages.List(roomID, before, 50)
+	if err != nil {
+		http.Error(w, `{"error":"failed to list messages"}`, http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, messages)
+}
+
+func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+	room, err := h.store.Get(roomID)
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		return
+	}
+	if room.Type != "text" {
+		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		Content string `json:"content"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+	if len(req.Content) == 0 || len(req.Content) > 2000 {
+		http.Error(w, `{"error":"content must be 1-2000 characters"}`, http.StatusBadRequest)
+		return
+	}
+
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		return
+	}
+
+	msg, err := h.messages.Create(roomID, user.ID, req.Content)
+	if err != nil {
+		http.Error(w, `{"error":"failed to send message"}`, http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusCreated, msg)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {

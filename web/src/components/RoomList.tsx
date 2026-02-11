@@ -11,6 +11,7 @@ interface Props {
 export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [newName, setNewName] = useState("");
+  const [newType, setNewType] = useState<"text" | "voice">("text");
   const [error, setError] = useState("");
 
   const fetchRooms = useCallback(async () => {
@@ -34,7 +35,7 @@ export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
     if (!trimmed) return;
     setError("");
     try {
-      const room = await createRoom(trimmed);
+      const room = await createRoom(trimmed, newType);
       setNewName("");
       setRooms((prev) => [...prev, room]);
       onSelectRoom(room);
@@ -43,11 +44,14 @@ export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
     }
   };
 
+  const textRooms = rooms.filter((r) => r.type === "text");
+  const voiceRooms = rooms.filter((r) => r.type !== "text");
+
   return (
     <div style={styles.container}>
-      <h3 style={styles.header}>Voice Channels</h3>
       <div style={styles.list}>
-        {rooms.map((room) => (
+        <h3 style={styles.header}>Text Channels</h3>
+        {textRooms.map((room) => (
           <RoomItem
             key={room.id}
             room={room}
@@ -55,15 +59,52 @@ export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
             onClick={() => onSelectRoom(room)}
           />
         ))}
-        {rooms.length === 0 && (
-          <p style={styles.empty}>No rooms yet</p>
+        {textRooms.length === 0 && (
+          <p style={styles.empty}>No text channels</p>
+        )}
+
+        <h3 style={{ ...styles.header, marginTop: 8 }}>Voice Channels</h3>
+        {voiceRooms.map((room) => (
+          <RoomItem
+            key={room.id}
+            room={room}
+            isActive={room.id === currentRoomId}
+            onClick={() => onSelectRoom(room)}
+          />
+        ))}
+        {voiceRooms.length === 0 && (
+          <p style={styles.empty}>No voice channels</p>
         )}
       </div>
       <form onSubmit={handleCreate} style={styles.form}>
+        <button
+          type="button"
+          onClick={() => setNewType("text")}
+          style={{
+            ...styles.typeBtn,
+            background: newType === "text" ? "var(--accent)" : "var(--bg-tertiary)",
+            color: newType === "text" ? "white" : "var(--text-secondary)",
+          }}
+          title="Text channel"
+        >
+          #
+        </button>
+        <button
+          type="button"
+          onClick={() => setNewType("voice")}
+          style={{
+            ...styles.typeBtn,
+            background: newType === "voice" ? "var(--accent)" : "var(--bg-tertiary)",
+            color: newType === "voice" ? "white" : "var(--text-secondary)",
+          }}
+          title="Voice channel"
+        >
+          {"\uD83D\uDD0A"}
+        </button>
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="New room name..."
+          placeholder="New channel name..."
           maxLength={48}
           style={styles.input}
         />
@@ -104,6 +145,19 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 8,
     padding: 12,
     borderTop: "1px solid var(--border)",
+  },
+  typeBtn: {
+    width: 32,
+    height: 32,
+    padding: 0,
+    fontSize: 14,
+    fontWeight: 700,
+    borderRadius: 4,
+    border: "none",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   input: {
     flex: 1,
