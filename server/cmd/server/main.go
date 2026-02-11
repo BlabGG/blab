@@ -16,6 +16,7 @@ import (
 
 	"banter/server/internal/config"
 	"banter/server/internal/handler"
+	"banter/server/internal/hub"
 	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
@@ -42,7 +43,8 @@ func main() {
 	userStore := store.NewSQLiteUserStore(db)
 	messageStore := store.NewSQLiteMessageStore(db)
 
-	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk)
+	chatHub := hub.New()
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk, chatHub)
 	tokenHandler := handler.NewTokenHandler(lk)
 	authHandler := handler.NewAuthHandler(userStore)
 
@@ -81,6 +83,7 @@ func main() {
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", roomHandler.ListMessages)
 			r.Post("/{roomID}/messages", roomHandler.SendMessage)
+			r.Get("/{roomID}/ws", roomHandler.HandleWebSocket)
 		})
 
 		r.Post("/api/token", tokenHandler.Create)

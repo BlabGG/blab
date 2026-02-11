@@ -3,23 +3,35 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/gorilla/websocket"
 
+	"banter/server/internal/hub"
 	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 )
 
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		return origin == "https://chat.dlett.io" ||
+			origin == "http://localhost:5173"
+	},
+}
+
 type RoomHandler struct {
 	store    store.RoomStore
 	messages store.MessageStore
 	lk       *lkservice.Service
+	hub      *hub.Hub
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, lk: lk}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service, h *hub.Hub) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, lk: lk, hub: h}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -198,7 +210,47 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to send message"}`, http.StatusInternalServerError)
 		return
 	}
+	go h.hub.Broadcast(roomID, msg)
 	writeJSON(w, http.StatusCreated, msg)
+}
+
+func (h *RoomHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+	room, err := h.store.Get(roomID)
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		return
+	}
+	if room.Type != "text" {
+		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
+		return
+	}
+
+	ws, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("websocket upgrade: %v", err)
+		return
+	}
+
+	conn := hub.WrapConn(ws)
+	h.hub.Subscribe(roomID, conn)
+
+	// Read pump: blocks until client disconnects or error.
+	go func() {
+		defer func() {
+			h.hub.Unsubscribe(roomID, conn)
+			conn.Close()
+		}()
+		for {
+			if _, _, err := ws.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
 }
 
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {

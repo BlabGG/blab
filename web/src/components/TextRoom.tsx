@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message } from "../types";
-import { listMessages, sendMessage } from "../api/client";
+import { listMessages, sendMessage, connectRoomWS } from "../api/client";
 
 interface Props {
   room: Room;
@@ -32,21 +32,41 @@ export default function TextRoom({ room }: Props) {
     loadMessages();
   }, [loadMessages]);
 
-  // Poll for new messages
+  // WebSocket subscription for real-time messages
   useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const data = await listMessages(room.id);
-        const reversed = data.slice().reverse();
-        setMessages(reversed);
-        if (data.length > 0) {
-          setOldestId(data[data.length - 1].id);
-        }
-      } catch {
-        /* ignore */
-      }
-    }, 3000);
-    return () => clearInterval(id);
+    let unmounted = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout>;
+    let backoff = 1000;
+
+    function connect() {
+      ws = connectRoomWS(room.id);
+      ws.onmessage = (ev) => {
+        const msg: Message = JSON.parse(ev.data);
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === msg.id)) return prev;
+          return [...prev, msg];
+        });
+        shouldScroll.current = true;
+      };
+      ws.onclose = () => {
+        if (unmounted) return;
+        reconnectTimer = setTimeout(() => {
+          backoff = Math.min(backoff * 2, 30000);
+          connect();
+        }, backoff);
+      };
+      ws.onopen = () => {
+        backoff = 1000;
+      };
+    }
+    connect();
+
+    return () => {
+      unmounted = true;
+      clearTimeout(reconnectTimer);
+      ws?.close();
+    };
   }, [room.id]);
 
   // Auto-scroll to bottom on new messages
