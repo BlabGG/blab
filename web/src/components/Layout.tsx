@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
 import type { Room, User } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
+import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext";
 
 interface Props {
   user: User;
@@ -13,9 +13,15 @@ interface Props {
   children: React.ReactNode;
 }
 
-const RIGHT_SIDEBAR_BREAKPOINT = 960;
+export default function Layout(props: Props) {
+  return (
+    <MembersDrawerProvider>
+      <LayoutInner {...props} />
+    </MembersDrawerProvider>
+  );
+}
 
-export default function Layout({
+function LayoutInner({
   user,
   onLogout,
   currentRoomId,
@@ -23,16 +29,7 @@ export default function Layout({
   onOpenSettings,
   children,
 }: Props) {
-  const [wide, setWide] = useState(
-    () => window.innerWidth >= RIGHT_SIDEBAR_BREAKPOINT
-  );
-
-  useEffect(() => {
-    const onResize = () =>
-      setWide(window.innerWidth >= RIGHT_SIDEBAR_BREAKPOINT);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const { open, toggle, wide } = useMembersDrawer();
 
   const handleLogout = async () => {
     try {
@@ -66,6 +63,14 @@ export default function Layout({
           <MemberList />
         </aside>
       )}
+      {!wide && open && (
+        <>
+          <div style={styles.backdrop} onClick={toggle} />
+          <aside style={styles.drawer}>
+            <MemberList />
+          </aside>
+        </>
+      )}
     </div>
   );
 }
@@ -74,6 +79,7 @@ const styles: Record<string, React.CSSProperties> = {
   layout: {
     display: "flex",
     height: "100vh",
+    position: "relative",
   },
   sidebar: {
     width: 260,
@@ -139,5 +145,23 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     flexShrink: 0,
+  },
+  backdrop: {
+    position: "fixed",
+    inset: 0,
+    background: "rgba(0, 0, 0, 0.5)",
+    zIndex: 100,
+  },
+  drawer: {
+    position: "fixed",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 260,
+    background: "var(--bg-secondary)",
+    borderLeft: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
+    zIndex: 101,
   },
 };
