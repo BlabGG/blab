@@ -71,6 +71,21 @@ func (s *SQLiteRoomStore) Get(id string) (*model.Room, error) {
 	return r, nil
 }
 
+func (s *SQLiteRoomStore) Update(id, name string) (*model.Room, error) {
+	res, err := s.db.Exec("UPDATE rooms SET name = ? WHERE id = ?", name, id)
+	if err != nil {
+		return nil, fmt.Errorf("update room: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("rows affected: %w", err)
+	}
+	if n == 0 {
+		return nil, ErrNotFound
+	}
+	return s.Get(id)
+}
+
 func (s *SQLiteRoomStore) Delete(id string) error {
 	res, err := s.db.Exec("DELETE FROM rooms WHERE id = ?", id)
 	if err != nil {

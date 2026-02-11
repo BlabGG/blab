@@ -7,6 +7,7 @@ interface Props {
   onLogout: () => void;
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
+  onOpenSettings: (room: Room) => void;
   children: React.ReactNode;
 }
 
@@ -15,6 +16,7 @@ export default function Layout({
   onLogout,
   currentRoomId,
   onSelectRoom,
+  onOpenSettings,
   children,
 }: Props) {
   const handleLogout = async () => {
@@ -32,7 +34,7 @@ export default function Layout({
         <div style={styles.brand}>
           <h1 style={styles.logo}>Banter</h1>
         </div>
-        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} />
+        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} />
         <div style={styles.userPanel}>
           <div style={styles.avatar}>
             {user.username.charAt(0).toUpperCase()}

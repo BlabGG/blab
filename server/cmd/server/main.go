@@ -54,7 +54,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"https://chat.dlett.io", "http://localhost:5173"},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type"},
 		AllowCredentials: true,
 		MaxAge:           300,
@@ -79,6 +79,7 @@ func main() {
 			r.Get("/", roomHandler.List)
 			r.Post("/", roomHandler.Create)
 			r.Get("/{roomID}", roomHandler.Get)
+			r.Patch("/{roomID}", roomHandler.Update)
 			r.Delete("/{roomID}", roomHandler.Delete)
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", roomHandler.ListMessages)

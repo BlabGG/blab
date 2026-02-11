@@ -57,6 +57,18 @@ func (s *MemoryRoomStore) Get(id string) (*model.Room, error) {
 	return r, nil
 }
 
+func (s *MemoryRoomStore) Update(id, name string) (*model.Room, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	r, ok := s.rooms[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	r.Name = name
+	return r, nil
+}
+
 func (s *MemoryRoomStore) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

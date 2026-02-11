@@ -65,6 +65,13 @@ export function getRoom(roomID: string): Promise<Room> {
   return request<Room>(`/rooms/${roomID}`);
 }
 
+export function updateRoom(roomID: string, data: { name: string }): Promise<Room> {
+  return request<Room>(`/rooms/${roomID}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
 export function deleteRoom(roomID: string): Promise<void> {
   return request<void>(`/rooms/${roomID}`, { method: "DELETE" });
 }
