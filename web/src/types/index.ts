@@ -21,6 +21,7 @@ export interface User {
   username: string;
   createdAt: string;
   lastSeenAt?: string;
+  avatarUrl?: string;
 }
 
 export interface Message {

@@ -7,4 +7,5 @@ type User struct {
 	Username   string     `json:"username"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	AvatarURL  string     `json:"avatarUrl,omitempty"`
 }

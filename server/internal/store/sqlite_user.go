@@ -17,6 +17,13 @@ func NewSQLiteUserStore(db *sql.DB) *SQLiteUserStore {
 	return &SQLiteUserStore{db: db}
 }
 
+func avatarURL(path sql.NullString) string {
+	if path.Valid && path.String != "" {
+		return "/api/avatars/" + path.String
+	}
+	return ""
+}
+
 func (s *SQLiteUserStore) Create(username, passwordHash string) (*model.User, error) {
 	var seq int
 	err := s.db.QueryRow("UPDATE user_seq SET value = value + 1 WHERE id = 1 RETURNING value").Scan(&seq)
@@ -45,10 +52,11 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 	u := &model.User{}
 	var hash string
 	var lastSeen sql.NullTime
+	var ap sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, password_hash, created_at, last_seen_at FROM users WHERE username = ?",
+		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path FROM users WHERE username = ?",
 		username,
-	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen)
+	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen, &ap)
 	if err == sql.ErrNoRows {
 		return nil, "", ErrNotFound
 	}
@@ -58,16 +66,18 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	u.AvatarURL = avatarURL(ap)
 	return u, hash, nil
 }
 
 func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 	u := &model.User{}
 	var lastSeen sql.NullTime
+	var ap sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, created_at, last_seen_at FROM users WHERE id = ?",
+		"SELECT id, username, created_at, last_seen_at, avatar_path FROM users WHERE id = ?",
 		id,
-	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen)
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -77,6 +87,7 @@ func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	u.AvatarURL = avatarURL(ap)
 	return u, nil
 }
 
@@ -94,12 +105,13 @@ func (s *SQLiteUserStore) CreateSession(userID string, token string, expiresAt t
 func (s *SQLiteUserStore) GetSession(token string) (*model.User, error) {
 	u := &model.User{}
 	var lastSeen sql.NullTime
+	var ap sql.NullString
 	err := s.db.QueryRow(
-		`SELECT u.id, u.username, u.created_at, u.last_seen_at
+		`SELECT u.id, u.username, u.created_at, u.last_seen_at, u.avatar_path
 		 FROM sessions s JOIN users u ON s.user_id = u.id
 		 WHERE s.token = ? AND s.expires_at > ?`,
 		token, time.Now(),
-	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen)
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -109,6 +121,7 @@ func (s *SQLiteUserStore) GetSession(token string) (*model.User, error) {
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	u.AvatarURL = avatarURL(ap)
 	return u, nil
 }
 
@@ -129,7 +142,7 @@ func (s *SQLiteUserStore) TouchLastSeen(userID string) error {
 }
 
 func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
-	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at FROM users ORDER BY last_seen_at DESC")
+	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at, avatar_path FROM users ORDER BY last_seen_at DESC")
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -139,15 +152,29 @@ func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
 	for rows.Next() {
 		u := &model.User{}
 		var lastSeen sql.NullTime
-		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen); err != nil {
+		var ap sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
 		if lastSeen.Valid {
 			u.LastSeenAt = &lastSeen.Time
 		}
+		u.AvatarURL = avatarURL(ap)
 		users = append(users, u)
 	}
 	return users, rows.Err()
+}
+
+func (s *SQLiteUserStore) SetAvatarPath(userID, avatarPath string) error {
+	var val interface{}
+	if avatarPath != "" {
+		val = avatarPath
+	}
+	_, err := s.db.Exec("UPDATE users SET avatar_path = ? WHERE id = ?", val, userID)
+	if err != nil {
+		return fmt.Errorf("set avatar path: %w", err)
+	}
+	return nil
 }
 
 func isUniqueViolation(err error) bool {

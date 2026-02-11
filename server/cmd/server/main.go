@@ -5,6 +5,7 @@ import (
 	"embed"
 	"log"
 	"net/http"
+	"path/filepath"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -43,10 +44,16 @@ func main() {
 	userStore := store.NewSQLiteUserStore(db)
 	messageStore := store.NewSQLiteMessageStore(db)
 
+	avatarDir := filepath.Join("uploads", "avatars")
+	if err := handler.EnsureDir(avatarDir); err != nil {
+		log.Fatalf("create avatar dir: %v", err)
+	}
+
 	chatHub := hub.New()
 	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk, chatHub)
 	tokenHandler := handler.NewTokenHandler(lk)
 	authHandler := handler.NewAuthHandler(userStore)
+	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
 
 	r := chi.NewRouter()
 
@@ -72,8 +79,13 @@ func main() {
 		r.With(authmw.RequireAuth(userStore)).Get("/me", authHandler.Me)
 	})
 
+	r.Get("/api/avatars/*", avatarHandler.ServeStatic())
+
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(userStore))
+
+		r.Post("/api/avatar", avatarHandler.Upload)
+		r.Delete("/api/avatar", avatarHandler.Delete)
 
 		r.Route("/api/rooms", func(r chi.Router) {
 			r.Get("/", roomHandler.List)

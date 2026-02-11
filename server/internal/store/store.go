@@ -33,4 +33,5 @@ type UserStore interface {
 	DeleteSession(token string) error
 	TouchLastSeen(userID string) error
 	ListAll() ([]*model.User, error)
+	SetAvatarPath(userID, avatarPath string) error
 }
