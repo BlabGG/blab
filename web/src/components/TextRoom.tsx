@@ -196,7 +196,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     color: "var(--text-secondary)",
     cursor: "pointer",
-    padding: 4,
+    padding: 0,
     display: "flex",
     alignItems: "center",
   },
