@@ -1,8 +1,21 @@
+import { useState, useEffect, useMemo } from "react";
 import { useParticipants } from "@livekit/components-react";
+import { listUsers } from "../api/client";
+import type { User } from "../types";
 import ParticipantTile from "./ParticipantTile";
 
 export default function ParticipantList() {
   const participants = useParticipants();
+  const [users, setUsers] = useState<User[]>([]);
+
+  useEffect(() => {
+    listUsers().then(setUsers).catch(() => {});
+  }, []);
+
+  const usersByName = useMemo(
+    () => new Map(users.map((u) => [u.username, u])),
+    [users]
+  );
 
   return (
     <div style={styles.container}>
@@ -11,7 +24,7 @@ export default function ParticipantList() {
       </h3>
       <div style={styles.list}>
         {participants.map((p) => (
-          <ParticipantTile key={p.sid} participant={p} />
+          <ParticipantTile key={p.sid} participant={p} user={usersByName.get(p.identity)} />
         ))}
       </div>
     </div>
