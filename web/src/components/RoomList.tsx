@@ -1,9 +1,14 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useParticipants, useRoomContext } from "@livekit/components-react";
+import { RoomEvent } from "livekit-client";
+import type { Participant as LKParticipant } from "livekit-client";
 import type { Room, Participant, User } from "../types";
 import { listRooms, listParticipants, listUsers, createRoom, reorderRooms } from "../api/client";
+import { useVoice } from "./VoiceContext";
 import RoomItem from "./RoomItem";
 import VoiceStatusBar from "./VoiceStatusBar";
 import ParticipantPopover from "./ParticipantPopover";
+import Avatar from "./Avatar";
 
 interface Props {
   currentRoomId: string | null;
@@ -20,6 +25,39 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
   const [users, setUsers] = useState<User[]>([]);
   const [volumeMap, setVolumeMap] = useState<Map<string, number>>(new Map());
   const [popover, setPopover] = useState<{ participant: Participant; room: Room; x: number; y: number } | null>(null);
+
+  const { voiceRoom } = useVoice();
+  const lkParticipants = useParticipants();
+  const lkRoom = useRoomContext();
+  const [speakingSet, setSpeakingSet] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const onSpeakersChanged = (speakers: LKParticipant[]) => {
+      setSpeakingSet(new Set(speakers.map((p) => p.identity)));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        // Re-sync from actual participant state after tab was backgrounded
+        setSpeakingSet(new Set(
+          lkRoom.activeSpeakers.map((p) => p.identity),
+        ));
+      } else {
+        // Clear when hidden — browser will throttle audio processing
+        setSpeakingSet(new Set());
+      }
+    };
+    lkRoom.on(RoomEvent.ActiveSpeakersChanged, onSpeakersChanged);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      lkRoom.off(RoomEvent.ActiveSpeakersChanged, onSpeakersChanged);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [lkRoom]);
+
+  const usersByName = useMemo(
+    () => new Map(users.map((u) => [u.username, u])),
+    [users],
+  );
 
   const dragSection = useRef<"text" | "voice" | null>(null);
   const dragIndex = useRef<number>(-1);
@@ -141,7 +179,12 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
         dragSection.current === section &&
         dragIndex.current !== sectionRooms.length - 1;
 
-      const participants = section === "voice" ? voiceParticipants.get(room.id) ?? [] : [];
+      // Use real-time LiveKit data for the connected room, polled API data for others
+      const participants: Participant[] = section === "voice"
+        ? (voiceRoom?.id === room.id
+          ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
+          : voiceParticipants.get(room.id) ?? [])
+        : [];
 
       return (
         <div key={room.id} style={{ position: "relative" }}>
@@ -178,15 +221,25 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
           />
           {section === "voice" && participants.length > 0 && (
             <div style={styles.participantList}>
-              {participants.map((p) => (
-                <button
-                  key={p.sid}
-                  style={styles.participantBtn}
-                  onClick={(e) => handleParticipantClick(e, p, room)}
-                >
-                  {p.identity}
-                </button>
-              ))}
+              {participants.map((p) => {
+                const isSpeaking = voiceRoom?.id === room.id && speakingSet.has(p.identity);
+                const pUser = usersByName.get(p.identity);
+                return (
+                  <button
+                    key={p.sid}
+                    style={styles.participantBtn}
+                    onClick={(e) => handleParticipantClick(e, p, room)}
+                  >
+                    <span style={{
+                      ...styles.avatarWrap,
+                      boxShadow: isSpeaking ? "0 0 0 2.5px #60a5fa, 0 0 6px #3b82f6" : "none",
+                    }}>
+                      <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={18} />
+                    </span>
+                    <span style={styles.participantName}>{p.identity}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
           {showAfter && <div style={styles.indicatorBottom} />}
@@ -356,19 +409,32 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     paddingLeft: 36,
-    gap: 1,
+    gap: 2,
+    padding: "4px 0 4px 36px",
   },
   participantBtn: {
     background: "none",
     border: "none",
     color: "var(--text-secondary)",
     fontSize: 12,
-    padding: "2px 8px",
+    padding: "4px 8px",
     textAlign: "left",
     cursor: "pointer",
     borderRadius: 4,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    overflow: "hidden",
+  },
+  avatarWrap: {
+    borderRadius: "50%",
+    flexShrink: 0,
+    display: "flex",
+    transition: "box-shadow 0.2s",
+  },
+  participantName: {
     overflow: "hidden",
     textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    whiteSpace: "nowrap" as const,
   },
 };
