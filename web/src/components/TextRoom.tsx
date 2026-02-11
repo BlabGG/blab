@@ -98,8 +98,7 @@ export default function TextRoom({ room }: Props) {
     if (!trimmed || sending) return;
     setSending(true);
     try {
-      const msg = await sendMessage(room.id, trimmed);
-      setMessages((prev) => [...prev, msg]);
+      await sendMessage(room.id, trimmed);
       setInput("");
       shouldScroll.current = true;
     } catch {
