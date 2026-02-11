@@ -20,6 +20,7 @@ export interface User {
   id: string;
   username: string;
   createdAt: string;
+  lastSeenAt?: string;
 }
 
 export interface Message {

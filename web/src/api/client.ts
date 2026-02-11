@@ -48,6 +48,12 @@ export function getMe(): Promise<User> {
   return request<User>("/auth/me");
 }
 
+// Users
+
+export function listUsers(): Promise<User[]> {
+  return request<User[]>("/users");
+}
+
 // Rooms
 
 export function listRooms(): Promise<Room[]> {

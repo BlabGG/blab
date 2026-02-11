@@ -27,6 +27,8 @@ func RequireAuth(users store.UserStore) func(http.Handler) http.Handler {
 				return
 			}
 
+			go users.TouchLastSeen(user.ID)
+
 			ctx := context.WithValue(r.Context(), userKey, user)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

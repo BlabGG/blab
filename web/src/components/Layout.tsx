@@ -1,6 +1,8 @@
+import { useState, useEffect } from "react";
 import type { Room, User } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
+import MemberList from "./MemberList";
 
 interface Props {
   user: User;
@@ -11,6 +13,8 @@ interface Props {
   children: React.ReactNode;
 }
 
+const RIGHT_SIDEBAR_BREAKPOINT = 960;
+
 export default function Layout({
   user,
   onLogout,
@@ -19,6 +23,17 @@ export default function Layout({
   onOpenSettings,
   children,
 }: Props) {
+  const [wide, setWide] = useState(
+    () => window.innerWidth >= RIGHT_SIDEBAR_BREAKPOINT
+  );
+
+  useEffect(() => {
+    const onResize = () =>
+      setWide(window.innerWidth >= RIGHT_SIDEBAR_BREAKPOINT);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -46,6 +61,11 @@ export default function Layout({
         </div>
       </aside>
       <main style={styles.main}>{children}</main>
+      {wide && (
+        <aside style={styles.rightSidebar}>
+          <MemberList />
+        </aside>
+      )}
     </div>
   );
 }
@@ -110,6 +130,14 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--text-secondary)",
     padding: "4px 10px",
     fontSize: 12,
+    flexShrink: 0,
+  },
+  rightSidebar: {
+    width: 220,
+    background: "var(--bg-secondary)",
+    borderLeft: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
     flexShrink: 0,
   },
 };
