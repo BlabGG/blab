@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useParticipantTracks } from "@livekit/components-react";
 import type { Participant as LKParticipant } from "livekit-client";
 import { Track, RemoteParticipant } from "livekit-client";
+import type { User } from "../types";
+import Avatar from "./Avatar";
 
 interface Props {
   participant: LKParticipant;
+  user?: User;
 }
 
-export default function ParticipantTile({ participant }: Props) {
+export default function ParticipantTile({ participant, user }: Props) {
   const [volume, setVolume] = useState(100);
   const tracks = useParticipantTracks(
     [Track.Source.Microphone],
@@ -32,9 +35,7 @@ export default function ParticipantTile({ participant }: Props) {
       borderColor: isSpeaking ? "var(--success)" : "var(--border)",
     }}>
       <div style={styles.row}>
-        <div style={styles.avatar}>
-          {participant.identity.charAt(0).toUpperCase()}
-        </div>
+        <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={36} />
         <span style={styles.name}>{participant.identity}</span>
         <span style={styles.mic}>{isMuted ? "🔇" : "🎤"}</span>
       </div>
@@ -70,17 +71,6 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 12,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: "50%",
-    background: "var(--accent)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontWeight: 700,
-    fontSize: 16,
   },
   name: {
     flex: 1,
