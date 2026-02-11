@@ -4,6 +4,7 @@ import { getMe } from "./api/client";
 import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
+import TextRoom from "./components/TextRoom";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -37,14 +38,18 @@ export default function App() {
       onSelectRoom={setCurrentRoom}
     >
       {currentRoom ? (
-        <VoiceRoom
-          key={currentRoom.id}
-          room={currentRoom}
-          onLeave={() => setCurrentRoom(null)}
-        />
+        currentRoom.type === "voice" ? (
+          <VoiceRoom
+            key={currentRoom.id}
+            room={currentRoom}
+            onLeave={() => setCurrentRoom(null)}
+          />
+        ) : (
+          <TextRoom key={currentRoom.id} room={currentRoom} />
+        )
       ) : (
         <div style={styles.empty}>
-          <p style={styles.emptyText}>Select a voice channel to join</p>
+          <p style={styles.emptyText}>Select a channel to get started</p>
         </div>
       )}
     </Layout>

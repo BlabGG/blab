@@ -81,7 +81,7 @@ export default function VoiceRoom({ room, onLeave }: Props) {
     >
       <AutoMicEnabler />
       <div style={styles.header}>
-        <span style={styles.icon}>#</span>
+        <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>
       </div>
       <ParticipantList />

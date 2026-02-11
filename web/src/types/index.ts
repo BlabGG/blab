@@ -1,6 +1,7 @@
 export interface Room {
   id: string;
   name: string;
+  type: "voice" | "text";
   createdAt: string;
 }
 
@@ -17,6 +18,15 @@ export interface Participant {
 export interface User {
   id: string;
   username: string;
+  createdAt: string;
+}
+
+export interface Message {
+  id: string;
+  roomId: string;
+  userId: string;
+  username: string;
+  content: string;
   createdAt: string;
 }
 

@@ -12,7 +12,7 @@ export default function RoomItem({ room, isActive, onClick }: Props) {
       ...styles.item,
       background: isActive ? "var(--bg-tertiary)" : "transparent",
     }}>
-      <span style={styles.icon}>#</span>
+      <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
       <span style={styles.name}>{room.name}</span>
     </button>
   );

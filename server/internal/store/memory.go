@@ -20,7 +20,7 @@ func NewMemoryRoomStore() *MemoryRoomStore {
 	}
 }
 
-func (s *MemoryRoomStore) Create(name string) (*model.Room, error) {
+func (s *MemoryRoomStore) Create(name string, roomType string) (*model.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -28,6 +28,7 @@ func (s *MemoryRoomStore) Create(name string) (*model.Room, error) {
 	room := &model.Room{
 		ID:        fmt.Sprintf("room_%d", s.seq),
 		Name:      name,
+		Type:      roomType,
 		CreatedAt: time.Now(),
 	}
 	s.rooms[room.ID] = room
