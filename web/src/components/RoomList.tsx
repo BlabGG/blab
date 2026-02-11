@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room } from "../types";
-import { listRooms, createRoom, reorderRooms } from "../api/client";
+import type { Room, Participant, User } from "../types";
+import { listRooms, listParticipants, listUsers, createRoom, reorderRooms } from "../api/client";
 import RoomItem from "./RoomItem";
+import VoiceStatusBar from "./VoiceStatusBar";
+import ParticipantPopover from "./ParticipantPopover";
 
 interface Props {
   currentRoomId: string | null;
@@ -14,6 +16,10 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState<"text" | "voice">("text");
   const [error, setError] = useState("");
+  const [voiceParticipants, setVoiceParticipants] = useState<Map<string, Participant[]>>(new Map());
+  const [users, setUsers] = useState<User[]>([]);
+  const [volumeMap, setVolumeMap] = useState<Map<string, number>>(new Map());
+  const [popover, setPopover] = useState<{ participant: Participant; room: Room; x: number; y: number } | null>(null);
 
   const dragSection = useRef<"text" | "voice" | null>(null);
   const dragIndex = useRef<number>(-1);
@@ -22,7 +28,21 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
   const fetchRooms = useCallback(async () => {
     try {
       const data = await listRooms();
-      setRooms(data ?? []);
+      const roomList = data ?? [];
+      setRooms(roomList);
+
+      const voiceRooms = roomList.filter((r) => r.type === "voice");
+      const entries = await Promise.all(
+        voiceRooms.map(async (r) => {
+          try {
+            const parts = await listParticipants(r.id);
+            return [r.id, parts] as const;
+          } catch {
+            return [r.id, []] as const;
+          }
+        }),
+      );
+      setVoiceParticipants(new Map(entries));
     } catch {
       /* ignore polling errors */
     }
@@ -33,6 +53,10 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     const id = setInterval(fetchRooms, 5000);
     return () => clearInterval(id);
   }, [fetchRooms]);
+
+  useEffect(() => {
+    listUsers().then(setUsers).catch(() => {});
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +108,18 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     });
   };
 
+  const handleVolumeChange = useCallback((identity: string, volume: number) => {
+    setVolumeMap((prev) => {
+      const next = new Map(prev);
+      next.set(identity, volume);
+      return next;
+    });
+  }, []);
+
+  const handleParticipantClick = (e: React.MouseEvent, participant: Participant, room: Room) => {
+    setPopover({ participant, room, x: e.clientX, y: e.clientY });
+  };
+
   const textRooms = rooms.filter((r) => r.type === "text").sort(sortByPosition);
   const voiceRooms = rooms.filter((r) => r.type !== "text").sort(sortByPosition);
 
@@ -104,6 +140,8 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
         dropTarget.index === sectionRooms.length &&
         dragSection.current === section &&
         dragIndex.current !== sectionRooms.length - 1;
+
+      const participants = section === "voice" ? voiceParticipants.get(room.id) ?? [] : [];
 
       return (
         <div key={room.id} style={{ position: "relative" }}>
@@ -138,6 +176,19 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
               handleDrop(section, finalIndex);
             }}
           />
+          {section === "voice" && participants.length > 0 && (
+            <div style={styles.participantList}>
+              {participants.map((p) => (
+                <button
+                  key={p.sid}
+                  style={styles.participantBtn}
+                  onClick={(e) => handleParticipantClick(e, p, room)}
+                >
+                  {p.identity}
+                </button>
+              ))}
+            </div>
+          )}
           {showAfter && <div style={styles.indicatorBottom} />}
         </div>
       );
@@ -166,6 +217,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
           <p style={styles.empty}>No voice channels</p>
         )}
       </div>
+      <VoiceStatusBar />
       <form onSubmit={handleCreate} style={styles.form}>
         <button
           type="button"
@@ -202,7 +254,19 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
           +
         </button>
       </form>
-      {error && <p style={styles.error}>{error}</p>}
+      {error && <p style={styles.errorText}>{error}</p>}
+      {popover && (
+        <ParticipantPopover
+          participant={popover.participant}
+          room={popover.room}
+          x={popover.x}
+          y={popover.y}
+          users={users}
+          volume={volumeMap.get(popover.participant.identity) ?? 100}
+          onVolumeChange={handleVolumeChange}
+          onClose={() => setPopover(null)}
+        />
+      )}
     </div>
   );
 }
@@ -261,7 +325,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 18,
     fontWeight: 700,
   },
-  error: {
+  errorText: {
     color: "var(--danger)",
     fontSize: 12,
     padding: "0 12px 8px",
@@ -287,5 +351,24 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 1,
     pointerEvents: "none",
     zIndex: 1,
+  },
+  participantList: {
+    display: "flex",
+    flexDirection: "column",
+    paddingLeft: 36,
+    gap: 1,
+  },
+  participantBtn: {
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    fontSize: 12,
+    padding: "2px 8px",
+    textAlign: "left",
+    cursor: "pointer",
+    borderRadius: 4,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
 };
