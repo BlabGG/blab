@@ -10,6 +10,7 @@ interface Props {
 
 export default function RoomItem({ room, isActive, onClick, onSettings }: Props) {
   const [hovered, setHovered] = useState(false);
+  const [cogHovered, setCogHovered] = useState(false);
 
   return (
     <button
@@ -30,7 +31,12 @@ export default function RoomItem({ room, isActive, onClick, onSettings }: Props)
             e.stopPropagation();
             onSettings();
           }}
-          style={styles.cog}
+          onMouseEnter={() => setCogHovered(true)}
+          onMouseLeave={() => setCogHovered(false)}
+          style={{
+            ...styles.cog,
+            color: cogHovered ? "white" : "var(--text-secondary)",
+          }}
         >
           ⚙
         </span>
@@ -65,9 +71,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   cog: {
     color: "var(--text-secondary)",
-    fontSize: 14,
+    fontSize: 18,
     cursor: "pointer",
-    flexShrink: 0,
-    padding: "0 2px",
+    position: "absolute",
+    right: 8,
+    top: "50%",
+    transform: "translateY(-50%)",
+    lineHeight: 1,
   },
 };
