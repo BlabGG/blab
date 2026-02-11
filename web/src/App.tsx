@@ -43,6 +43,7 @@ export default function App() {
     <Layout
       user={user}
       onLogout={() => setUser(null)}
+      onUserUpdate={setUser}
       currentRoomId={currentRoom?.id ?? null}
       onSelectRoom={(room) => {
         setSettingsRoom(null);

@@ -5,6 +5,7 @@ server/tmp/
 *.db
 *.db-shm
 *.db-wal
+uploads/
 
 # Node
 web/node_modules/

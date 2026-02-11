@@ -1,12 +1,16 @@
+import { useState } from "react";
 import type { Room, User } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
+import Avatar from "./Avatar";
+import AvatarUploadModal from "./AvatarUploadModal";
 import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext";
 
 interface Props {
   user: User;
   onLogout: () => void;
+  onUserUpdate: (user: User) => void;
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
   onOpenSettings: (room: Room) => void;
@@ -24,12 +28,15 @@ export default function Layout(props: Props) {
 function LayoutInner({
   user,
   onLogout,
+  onUserUpdate,
   currentRoomId,
   onSelectRoom,
   onOpenSettings,
   children,
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [memberRefresh, setMemberRefresh] = useState(0);
 
   const handleLogout = async () => {
     try {
@@ -48,9 +55,13 @@ function LayoutInner({
         </div>
         <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} />
         <div style={styles.userPanel}>
-          <div style={styles.avatar}>
-            {user.username.charAt(0).toUpperCase()}
-          </div>
+          <button
+            onClick={() => setShowAvatarModal(true)}
+            style={styles.avatarBtn}
+            title="Change avatar"
+          >
+            <Avatar user={user} size={32} />
+          </button>
           <span style={styles.username}>{user.username}</span>
           <button onClick={handleLogout} style={styles.logoutBtn}>
             Logout
@@ -60,16 +71,26 @@ function LayoutInner({
       <main style={styles.main}>{children}</main>
       {wide && (
         <aside style={styles.rightSidebar}>
-          <MemberList />
+          <MemberList refreshToken={memberRefresh} />
         </aside>
       )}
       {!wide && open && (
         <>
           <div style={styles.backdrop} onClick={toggle} />
           <aside style={styles.drawer}>
-            <MemberList />
+            <MemberList refreshToken={memberRefresh} />
           </aside>
         </>
+      )}
+      {showAvatarModal && (
+        <AvatarUploadModal
+          user={user}
+          onUpdate={(u) => {
+            onUserUpdate(u);
+            setMemberRefresh((n) => n + 1);
+          }}
+          onClose={() => setShowAvatarModal(false)}
+        />
       )}
     </div>
   );
@@ -111,16 +132,12 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 16px",
     borderTop: "1px solid var(--border)",
   },
-  avatar: {
-    width: 32,
-    height: 32,
+  avatarBtn: {
+    background: "none",
+    border: "none",
+    padding: 0,
+    cursor: "pointer",
     borderRadius: "50%",
-    background: "var(--accent)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontWeight: 700,
-    fontSize: 14,
     flexShrink: 0,
   },
   username: {

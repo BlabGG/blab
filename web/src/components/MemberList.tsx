@@ -1,11 +1,16 @@
 import { useState, useEffect } from "react";
 import { listUsers } from "../api/client";
 import type { User } from "../types";
+import Avatar from "./Avatar";
 
 const POLL_INTERVAL = 30_000;
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
 
-export default function MemberList() {
+interface Props {
+  refreshToken?: number;
+}
+
+export default function MemberList({ refreshToken }: Props = {}) {
   const [users, setUsers] = useState<User[]>([]);
 
   useEffect(() => {
@@ -21,7 +26,7 @@ export default function MemberList() {
       active = false;
       clearInterval(id);
     };
-  }, []);
+  }, [refreshToken]);
 
   const isActive = (u: User) => {
     if (!u.lastSeenAt) return false;
@@ -37,9 +42,7 @@ export default function MemberList() {
         {users.map((u) => (
           <div key={u.id} style={styles.member}>
             <div style={styles.avatarWrap}>
-              <div style={styles.avatar}>
-                {u.username.charAt(0).toUpperCase()}
-              </div>
+              <Avatar user={u} size={32} />
               {isActive(u) && <span style={styles.dot} />}
             </div>
             <span style={styles.username}>{u.username}</span>

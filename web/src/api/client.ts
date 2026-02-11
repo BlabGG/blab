@@ -116,3 +116,24 @@ export function getToken(roomName: string): Promise<TokenResponse> {
     body: JSON.stringify({ roomName }),
   });
 }
+
+// Avatar
+
+export async function uploadAvatar(file: File): Promise<User> {
+  const form = new FormData();
+  form.append("avatar", file);
+  const res = await fetch(`${API_BASE}/avatar`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`API error ${res.status}: ${body}`);
+  }
+  return res.json();
+}
+
+export function deleteAvatar(): Promise<User> {
+  return request<User>("/avatar", { method: "DELETE" });
+}
