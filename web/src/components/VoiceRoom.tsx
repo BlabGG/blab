@@ -1,10 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
-  useRoomContext,
 } from "@livekit/components-react";
-import { RoomEvent } from "livekit-client";
 import type { Room } from "../types";
 import { getToken } from "../api/client";
 import ParticipantList from "./ParticipantList";
@@ -15,42 +13,27 @@ interface Props {
   onLeave: () => void;
 }
 
-function AutoMicEnabler() {
-  const room = useRoomContext();
-  useEffect(() => {
-    const enable = () => {
-      room.localParticipant.setMicrophoneEnabled(true);
-    };
-    if (room.state === "connected") {
-      enable();
-    } else {
-      room.on(RoomEvent.Connected, enable);
-      return () => {
-        room.off(RoomEvent.Connected, enable);
-      };
-    }
-  }, [room]);
-  return null;
-}
-
 export default function VoiceRoom({ room, onLeave }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const fetchToken = useCallback(async () => {
-    try {
-      const data = await getToken(room.name);
-      setToken(data.token);
-      setWsUrl(data.wsUrl);
-    } catch {
-      setError("Failed to get voice token");
-    }
-  }, [room.name]);
-
   useEffect(() => {
-    fetchToken();
-  }, [fetchToken]);
+    let ignore = false;
+    getToken(room.name)
+      .then((data) => {
+        if (!ignore) {
+          setToken(data.token);
+          setWsUrl(data.wsUrl);
+        }
+      })
+      .catch(() => {
+        if (!ignore) setError("Failed to get voice token");
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [room.name]);
 
   if (error) {
     return (
@@ -78,8 +61,11 @@ export default function VoiceRoom({ room, onLeave }: Props) {
       video={false}
       style={styles.room}
       onDisconnected={onLeave}
+      onError={(err) => {
+        console.error("[VoiceRoom] LiveKit error:", err);
+        setError(`Voice connection error: ${err.message}`);
+      }}
     >
-      <AutoMicEnabler />
       <div style={styles.header}>
         <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>

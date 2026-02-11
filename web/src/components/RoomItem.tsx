@@ -81,7 +81,7 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: "left",
     fontSize: 14,
     position: "relative",
-    cursor: "grab",
+    cursor: "pointer",
   },
   icon: {
     color: "var(--text-secondary)",

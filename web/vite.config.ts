@@ -12,6 +12,11 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
+      '/rtc': {
+        target: 'http://localhost:7880',
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
 })

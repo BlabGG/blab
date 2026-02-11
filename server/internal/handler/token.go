@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 
 	"banter/server/internal/middleware"
 	"banter/server/pkg/lkservice"
@@ -37,14 +38,15 @@ func (h *TokenHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Build wsUrl from the request origin so it routes through nginx
 	wsUrl := h.lk.WSURL()
 	if origin := r.Header.Get("Origin"); origin != "" {
-		scheme := "wss"
-		if r.Header.Get("X-Forwarded-Proto") == "http" {
-			scheme = "ws"
+		if originURL, err := url.Parse(origin); err == nil {
+			if originURL.Scheme == "https" {
+				wsUrl = "wss://" + originURL.Host
+			} else {
+				wsUrl = "ws://" + originURL.Host
+			}
 		}
-		wsUrl = scheme + "://" + r.Host
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{
