@@ -89,6 +89,7 @@ func main() {
 		})
 
 		r.Post("/api/token", tokenHandler.Create)
+		r.Get("/api/users", authHandler.ListUsers)
 	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)

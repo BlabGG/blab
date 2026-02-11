@@ -31,4 +31,6 @@ type UserStore interface {
 	CreateSession(userID string, token string, expiresAt time.Time) error
 	GetSession(token string) (*model.User, error) // validates expiry
 	DeleteSession(token string) error
+	TouchLastSeen(userID string) error
+	ListAll() ([]*model.User, error)
 }
