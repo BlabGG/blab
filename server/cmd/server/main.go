@@ -78,6 +78,7 @@ func main() {
 		r.Route("/api/rooms", func(r chi.Router) {
 			r.Get("/", roomHandler.List)
 			r.Post("/", roomHandler.Create)
+			r.Put("/order", roomHandler.Reorder)
 			r.Get("/{roomID}", roomHandler.Get)
 			r.Patch("/{roomID}", roomHandler.Update)
 			r.Delete("/{roomID}", roomHandler.Delete)

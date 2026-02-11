@@ -16,6 +16,7 @@ type RoomStore interface {
 	Get(id string) (*model.Room, error)
 	Update(id, name string) (*model.Room, error)
 	Delete(id string) error
+	Reorder(ids []string) error
 }
 
 type MessageStore interface {

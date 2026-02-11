@@ -138,6 +138,21 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RoomIDs []string `json:"roomIDs"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.RoomIDs) == 0 {
+		http.Error(w, `{"error":"roomIDs is required"}`, http.StatusBadRequest)
+		return
+	}
+	if err := h.store.Reorder(req.RoomIDs); err != nil {
+		http.Error(w, `{"error":"failed to reorder rooms"}`, http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)
