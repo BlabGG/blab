@@ -5,11 +5,13 @@ import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
 import TextRoom from "./components/TextRoom";
+import RoomSettings from "./components/RoomSettings";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
+  const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
 
   useEffect(() => {
     getMe()
@@ -42,9 +44,23 @@ export default function App() {
       user={user}
       onLogout={() => setUser(null)}
       currentRoomId={currentRoom?.id ?? null}
-      onSelectRoom={setCurrentRoom}
+      onSelectRoom={(room) => {
+        setSettingsRoom(null);
+        setCurrentRoom(room);
+      }}
+      onOpenSettings={setSettingsRoom}
     >
-      {currentRoom ? (
+      {settingsRoom ? (
+        <RoomSettings
+          key={settingsRoom.id}
+          room={settingsRoom}
+          onRoomUpdated={(updated) => {
+            if (currentRoom?.id === updated.id) setCurrentRoom(updated);
+            setSettingsRoom(null);
+          }}
+          onClose={() => setSettingsRoom(null)}
+        />
+      ) : currentRoom ? (
         currentRoom.type === "voice" ? (
           <VoiceRoom
             key={currentRoom.id}

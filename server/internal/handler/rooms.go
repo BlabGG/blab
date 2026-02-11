@@ -90,6 +90,27 @@ func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, room)
 }
 
+func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "roomID")
+	var req struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
+		http.Error(w, `{"error":"name is required"}`, http.StatusBadRequest)
+		return
+	}
+	room, err := h.store.Update(id, req.Name)
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to update room"}`, http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, room)
+}
+
 func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)

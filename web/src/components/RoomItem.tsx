@@ -1,19 +1,40 @@
+import { useState } from "react";
 import type { Room } from "../types";
 
 interface Props {
   room: Room;
   isActive: boolean;
   onClick: () => void;
+  onSettings: () => void;
 }
 
-export default function RoomItem({ room, isActive, onClick }: Props) {
+export default function RoomItem({ room, isActive, onClick, onSettings }: Props) {
+  const [hovered, setHovered] = useState(false);
+
   return (
-    <button onClick={onClick} style={{
-      ...styles.item,
-      background: isActive ? "var(--bg-tertiary)" : "transparent",
-    }}>
+    <button
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        ...styles.item,
+        background: isActive ? "var(--bg-tertiary)" : "transparent",
+      }}
+    >
       <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
       <span style={styles.name}>{room.name}</span>
+      {hovered && (
+        <span
+          role="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSettings();
+          }}
+          style={styles.cog}
+        >
+          ⚙
+        </span>
+      )}
     </button>
   );
 }
@@ -29,6 +50,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--text-primary)",
     textAlign: "left",
     fontSize: 14,
+    position: "relative",
   },
   icon: {
     color: "var(--text-secondary)",
@@ -39,5 +61,13 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    flex: 1,
+  },
+  cog: {
+    color: "var(--text-secondary)",
+    fontSize: 14,
+    cursor: "pointer",
+    flexShrink: 0,
+    padding: "0 2px",
   },
 };

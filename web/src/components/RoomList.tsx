@@ -6,9 +6,10 @@ import RoomItem from "./RoomItem";
 interface Props {
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
+  onOpenSettings: (room: Room) => void;
 }
 
-export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
+export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }: Props) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState<"text" | "voice">("text");
@@ -57,6 +58,7 @@ export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
             room={room}
             isActive={room.id === currentRoomId}
             onClick={() => onSelectRoom(room)}
+            onSettings={() => onOpenSettings(room)}
           />
         ))}
         {textRooms.length === 0 && (
@@ -70,6 +72,7 @@ export default function RoomList({ currentRoomId, onSelectRoom }: Props) {
             room={room}
             isActive={room.id === currentRoomId}
             onClick={() => onSelectRoom(room)}
+            onSettings={() => onOpenSettings(room)}
           />
         ))}
         {voiceRooms.length === 0 && (
