@@ -1,0 +1,68 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { RoomEvent, RemoteParticipant } from "livekit-client";
+import type { Room as LKRoom, Participant as LKParticipant } from "livekit-client";
+import { listVolumePrefs, setVolumePref } from "../api/client";
+
+export function useVolumeControl(
+  lkParticipants: LKParticipant[],
+  lkRoom: LKRoom,
+) {
+  const [volumeMap, setVolumeMap] = useState<Map<string, number>>(new Map());
+  const saveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    listVolumePrefs()
+      .then((prefs) => {
+        if (prefs && prefs.length > 0) {
+          setVolumeMap(new Map(prefs.map((p) => [p.targetUsername, p.volume])));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleVolumeChange = useCallback((identity: string, volume: number) => {
+    setVolumeMap((prev) => {
+      const next = new Map(prev);
+      next.set(identity, volume);
+      return next;
+    });
+
+    const existing = saveTimers.current.get(identity);
+    if (existing) clearTimeout(existing);
+    saveTimers.current.set(
+      identity,
+      setTimeout(() => {
+        saveTimers.current.delete(identity);
+        setVolumePref(identity, volume).catch(() => {});
+      }, 500),
+    );
+  }, []);
+
+  useEffect(() => {
+    // Apply saved volumes to all current remote participants
+    for (const p of lkParticipants) {
+      if (p instanceof RemoteParticipant) {
+        const saved = volumeMap.get(p.identity);
+        if (saved !== undefined) {
+          p.setVolume(saved / 100);
+        }
+      }
+    }
+
+    // Apply saved volume to newly joining participants
+    const onParticipantConnected = (participant: LKParticipant) => {
+      if (participant instanceof RemoteParticipant) {
+        const saved = volumeMap.get(participant.identity);
+        if (saved !== undefined) {
+          participant.setVolume(saved / 100);
+        }
+      }
+    };
+    lkRoom.on(RoomEvent.ParticipantConnected, onParticipantConnected);
+    return () => {
+      lkRoom.off(RoomEvent.ParticipantConnected, onParticipantConnected);
+    };
+  }, [lkParticipants, volumeMap, lkRoom]);
+
+  return { volumeMap, handleVolumeChange };
+}

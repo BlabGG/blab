@@ -38,6 +38,8 @@ button {
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
+  background: none;
+  outline: none;
   transition: background 0.2s;
 }
 

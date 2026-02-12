@@ -1,0 +1,145 @@
+import type { Participant as LKParticipant } from "livekit-client";
+import type { Room, Participant, User } from "../types";
+import RoomItem from "./RoomItem";
+import VoiceChannelParticipants from "./VoiceChannelParticipants";
+
+interface Props {
+  title: string;
+  section: "text" | "voice";
+  rooms: Room[];
+  currentRoomId: string | null;
+  voiceRoom: Room | null;
+  voiceParticipants: Map<string, Participant[]>;
+  lkParticipants: LKParticipant[];
+  speakingSet: Set<string>;
+  usersByName: Map<string, User>;
+  dropTarget: { section: "text" | "voice"; index: number } | null;
+  dragSection: React.RefObject<"text" | "voice" | null>;
+  dragIndex: React.RefObject<number>;
+  onSelectRoom: (room: Room) => void;
+  onOpenSettings: (room: Room) => void;
+  onDragStart: (section: "text" | "voice", index: number) => void;
+  onDragOver: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
+  onDrop: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
+  onDragLeave: (e: React.DragEvent) => void;
+  onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
+}
+
+export default function RoomSection({
+  title,
+  section,
+  rooms,
+  currentRoomId,
+  voiceRoom,
+  voiceParticipants,
+  lkParticipants,
+  speakingSet,
+  usersByName,
+  dropTarget,
+  dragSection,
+  dragIndex,
+  onSelectRoom,
+  onOpenSettings,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragLeave,
+  onParticipantClick,
+}: Props) {
+  return (
+    <>
+      <h3 style={{ ...styles.header, ...(section === "voice" ? { marginTop: 8 } : {}) }}>
+        {title}
+      </h3>
+      <div onDragLeave={onDragLeave}>
+        {rooms.map((room, index) => {
+          const showBefore =
+            dropTarget?.section === section &&
+            dropTarget.index === index &&
+            dragSection.current === section &&
+            dragIndex.current !== index &&
+            dragIndex.current !== index - 1;
+          const showAfter =
+            index === rooms.length - 1 &&
+            dropTarget?.section === section &&
+            dropTarget.index === rooms.length &&
+            dragSection.current === section &&
+            dragIndex.current !== rooms.length - 1;
+
+          // Use real-time LiveKit data for the connected room, polled API data for others
+          const participants: Participant[] = section === "voice"
+            ? (voiceRoom?.id === room.id
+              ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
+              : voiceParticipants.get(room.id) ?? [])
+            : [];
+
+          return (
+            <div key={room.id} style={{ position: "relative" }}>
+              {showBefore && <div style={styles.indicator} />}
+              <RoomItem
+                room={room}
+                isActive={room.id === currentRoomId}
+                onClick={() => onSelectRoom(room)}
+                onSettings={() => onOpenSettings(room)}
+                onDragStart={() => onDragStart(section, index)}
+                onDragOver={(e) => onDragOver(e, section, index)}
+                onDrop={(e) => onDrop(e, section, index)}
+              />
+              {section === "voice" && (
+                <VoiceChannelParticipants
+                  participants={participants}
+                  room={room}
+                  isConnectedRoom={voiceRoom?.id === room.id}
+                  speakingSet={speakingSet}
+                  usersByName={usersByName}
+                  onParticipantClick={onParticipantClick}
+                />
+              )}
+              {showAfter && <div style={styles.indicatorBottom} />}
+            </div>
+          );
+        })}
+      </div>
+      {rooms.length === 0 && (
+        <p style={styles.empty}>No {section} channels</p>
+      )}
+    </>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  header: {
+    padding: "16px 16px 8px",
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    color: "var(--text-secondary)",
+  },
+  empty: {
+    padding: "12px 8px",
+    color: "var(--text-secondary)",
+    fontSize: 13,
+  },
+  indicator: {
+    position: "absolute",
+    top: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "#3b82f6",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 1,
+  },
+  indicatorBottom: {
+    position: "absolute",
+    bottom: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "#3b82f6",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 1,
+  },
+};
