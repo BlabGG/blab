@@ -22,6 +22,7 @@ type RoomStore interface {
 type MessageStore interface {
 	Create(roomID, userID, content string) (*model.Message, error)
 	List(roomID string, before string, limit int) ([]*model.Message, error)
+	LatestIDs(roomIDs []string) (map[string]string, error)
 }
 
 type UserStore interface {
@@ -44,4 +45,14 @@ type VolumePref struct {
 type VolumePrefsStore interface {
 	Set(userID, targetUsername string, volume int) error
 	List(userID string) ([]VolumePref, error)
+}
+
+type ReadPosition struct {
+	RoomID        string
+	LastReadMsgID string
+}
+
+type ReadPositionStore interface {
+	Set(userID, roomID, lastReadMsgID string) error
+	List(userID string) ([]ReadPosition, error)
 }

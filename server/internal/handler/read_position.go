@@ -1,0 +1,113 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	authmw "banter/server/internal/middleware"
+	"banter/server/internal/store"
+)
+
+type ReadPositionHandler struct {
+	store        store.ReadPositionStore
+	roomStore    store.RoomStore
+	messageStore store.MessageStore
+}
+
+func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms store.MessageStore) *ReadPositionHandler {
+	return &ReadPositionHandler{store: s, roomStore: rs, messageStore: ms}
+}
+
+func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		return
+	}
+
+	rooms, err := h.roomStore.List()
+	if err != nil {
+		http.Error(w, `{"error":"failed to list rooms"}`, http.StatusInternalServerError)
+		return
+	}
+
+	var textRoomIDs []string
+	for _, room := range rooms {
+		if room.Type == "text" {
+			textRoomIDs = append(textRoomIDs, room.ID)
+		}
+	}
+
+	if len(textRoomIDs) == 0 {
+		writeJSON(w, http.StatusOK, []struct{}{})
+		return
+	}
+
+	positions, err := h.store.List(user.ID)
+	if err != nil {
+		http.Error(w, `{"error":"failed to list read positions"}`, http.StatusInternalServerError)
+		return
+	}
+
+	latestIDs, err := h.messageStore.LatestIDs(textRoomIDs)
+	if err != nil {
+		http.Error(w, `{"error":"failed to get latest message IDs"}`, http.StatusInternalServerError)
+		return
+	}
+
+	posMap := map[string]string{}
+	for _, p := range positions {
+		posMap[p.RoomID] = p.LastReadMsgID
+	}
+
+	type roomUnreadJSON struct {
+		RoomID        string `json:"roomId"`
+		LastReadMsgID string `json:"lastReadMsgId"`
+		LatestMsgID   string `json:"latestMsgId"`
+	}
+
+	out := []roomUnreadJSON{}
+	for _, roomID := range textRoomIDs {
+		latestMsgID, hasMessages := latestIDs[roomID]
+		if !hasMessages {
+			continue
+		}
+		out = append(out, roomUnreadJSON{
+			RoomID:        roomID,
+			LastReadMsgID: posMap[roomID],
+			LatestMsgID:   latestMsgID,
+		})
+	}
+
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		return
+	}
+
+	roomID := chi.URLParam(r, "roomID")
+
+	var req struct {
+		LastReadMsgID string `json:"lastReadMsgId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+	if req.LastReadMsgID == "" {
+		http.Error(w, `{"error":"lastReadMsgId is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID); err != nil {
+		http.Error(w, `{"error":"failed to set read position"}`, http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

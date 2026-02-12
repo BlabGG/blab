@@ -24,6 +24,7 @@ interface Props {
   onDrop: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
   onDragLeave: (e: React.DragEvent) => void;
   onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
+  hasUnread: (roomId: string) => boolean;
 }
 
 export default function RoomSection({
@@ -47,6 +48,7 @@ export default function RoomSection({
   onDrop,
   onDragLeave,
   onParticipantClick,
+  hasUnread,
 }: Props) {
   return (
     <>
@@ -85,6 +87,7 @@ export default function RoomSection({
               <RoomItem
                 room={room}
                 isActive={room.id === currentRoomId}
+                hasUnread={section === "text" && hasUnread(room.id)}
                 onClick={() => onSelectRoom(room)}
                 onSettings={() => onOpenSettings(room)}
                 onDragStart={() => onDragStart(section, index)}

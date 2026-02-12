@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"banter/server/internal/model"
@@ -95,4 +96,44 @@ func (s *SQLiteMessageStore) List(roomID string, before string, limit int) ([]*m
 		messages = []*model.Message{}
 	}
 	return messages, nil
+}
+
+func (s *SQLiteMessageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
+	if len(roomIDs) == 0 {
+		return map[string]string{}, nil
+	}
+
+	placeholders := make([]string, len(roomIDs))
+	args := make([]interface{}, len(roomIDs))
+	for i, id := range roomIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+
+	query := fmt.Sprintf(
+		`SELECT room_id, id FROM messages
+		 WHERE rowid IN (
+		   SELECT MAX(rowid) FROM messages WHERE room_id IN (%s) GROUP BY room_id
+		 )`,
+		strings.Join(placeholders, ","),
+	)
+
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query latest message IDs: %w", err)
+	}
+	defer rows.Close()
+
+	result := map[string]string{}
+	for rows.Next() {
+		var roomID, msgID string
+		if err := rows.Scan(&roomID, &msgID); err != nil {
+			return nil, fmt.Errorf("scan latest message ID: %w", err)
+		}
+		result[roomID] = msgID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate latest message IDs: %w", err)
+	}
+	return result, nil
 }
