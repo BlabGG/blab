@@ -48,7 +48,7 @@ interface InnerProps {
 function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
   const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
-  const { voiceRoom, token, wsUrl, joinVoice, leaveVoice } = useVoice();
+  const { voiceRoom, token, wsUrl, joinVoice, leaveVoice, handleDisconnected } = useVoice();
 
   // Select first text channel on mount
   useEffect(() => {
@@ -85,10 +85,6 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         .catch(() => setCurrentRoom(null));
     }
   }, [leaveVoice, currentRoom]);
-
-  const handleDisconnected = useCallback(() => {
-    leaveVoice();
-  }, [leaveVoice]);
 
   return (
     <LiveKitRoom
