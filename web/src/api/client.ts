@@ -137,3 +137,18 @@ export async function uploadAvatar(file: File): Promise<User> {
 export function deleteAvatar(): Promise<User> {
   return request<User>("/avatar", { method: "DELETE" });
 }
+
+// Volume Prefs
+
+export interface VolumePref { targetUsername: string; volume: number }
+
+export function listVolumePrefs(): Promise<VolumePref[]> {
+  return request<VolumePref[]>("/volume-prefs");
+}
+
+export function setVolumePref(targetUsername: string, volume: number): Promise<void> {
+  return request<void>("/volume-prefs", {
+    method: "PUT",
+    body: JSON.stringify({ targetUsername, volume }),
+  });
+}
