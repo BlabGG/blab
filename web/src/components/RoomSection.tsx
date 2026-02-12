@@ -11,6 +11,7 @@ interface Props {
   voiceRoom: Room | null;
   voiceParticipants: Map<string, Participant[]>;
   lkParticipants: LKParticipant[];
+  localIdentity: string | undefined;
   speakingSet: Set<string>;
   usersByName: Map<string, User>;
   dropTarget: { section: "text" | "voice"; index: number } | null;
@@ -33,6 +34,7 @@ export default function RoomSection({
   voiceRoom,
   voiceParticipants,
   lkParticipants,
+  localIdentity,
   speakingSet,
   usersByName,
   dropTarget,
@@ -66,11 +68,15 @@ export default function RoomSection({
             dragSection.current === section &&
             dragIndex.current !== rooms.length - 1;
 
-          // Use real-time LiveKit data for the connected room, polled API data for others
+          // Use real-time LiveKit data for the connected room, polled API data for others.
+          // Filter the local user out of polled lists for non-connected rooms — the server
+          // may still report them briefly after a room switch, causing a duplicate appearance.
           const participants: Participant[] = section === "voice"
             ? (voiceRoom?.id === room.id
               ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
-              : voiceParticipants.get(room.id) ?? [])
+              : (voiceParticipants.get(room.id) ?? []).filter(
+                  (p) => !voiceRoom || p.identity !== localIdentity
+                ))
             : [];
 
           return (

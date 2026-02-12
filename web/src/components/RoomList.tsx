@@ -40,11 +40,14 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     onSelectRoom(room);
   };
 
+  const localIdentity = lkRoom.localParticipant?.identity || undefined;
+
   const sectionProps = {
     currentRoomId,
     voiceRoom,
     voiceParticipants,
     lkParticipants,
+    localIdentity,
     speakingSet,
     usersByName,
     dropTarget,

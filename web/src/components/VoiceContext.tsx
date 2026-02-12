@@ -10,6 +10,7 @@ interface VoiceState {
   error: string;
   joinVoice: (room: Room) => void;
   leaveVoice: () => void;
+  handleDisconnected: () => void;
 }
 
 const VoiceContext = createContext<VoiceState | null>(null);
@@ -27,9 +28,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
   const requestId = useRef(0);
+  const voiceRoomRef = useRef<Room | null>(null);
 
   const leaveVoice = useCallback(() => {
     requestId.current++;
+    voiceRoomRef.current = null;
     setVoiceRoom(null);
     setToken(null);
     setWsUrl(null);
@@ -39,9 +42,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
   const joinVoice = useCallback((room: Room) => {
     const id = ++requestId.current;
+    voiceRoomRef.current = room;
     setVoiceRoom(room);
-    setToken(null);
-    setWsUrl(null);
+    // Keep current token/wsUrl so LiveKit stays connected to the old room
+    // until the new token arrives. This avoids an intermediate disconnected
+    // state (token=null) that causes LiveKit's effect cleanup to abort the
+    // new connection attempt.
     setConnecting(true);
     setError("");
 
@@ -54,13 +60,26 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {
         if (requestId.current !== id) return;
+        voiceRoomRef.current = null;
+        setVoiceRoom(null);
+        setToken(null);
+        setWsUrl(null);
         setError("Failed to get voice token");
         setConnecting(false);
       });
   }, []);
 
+  // Called when LiveKit fires onDisconnected. During a room switch, the old
+  // room tears down and fires this. If the user still intends to be in a
+  // voice room (voiceRoomRef is set), this is an expected transient disconnect
+  // and the new connection will take over.
+  const handleDisconnected = useCallback(() => {
+    if (voiceRoomRef.current) return;
+    leaveVoice();
+  }, [leaveVoice]);
+
   return (
-    <VoiceContext.Provider value={{ voiceRoom, token, wsUrl, connecting, error, joinVoice, leaveVoice }}>
+    <VoiceContext.Provider value={{ voiceRoom, token, wsUrl, connecting, error, joinVoice, leaveVoice, handleDisconnected }}>
       {children}
     </VoiceContext.Provider>
   );
