@@ -8,6 +8,7 @@ import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
 import TextRoom from "./components/TextRoom";
 import RoomSettings from "./components/RoomSettings";
+import { useUnreadTracking } from "./hooks/useUnreadTracking";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -49,6 +50,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
   const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
   const { voiceRoom, token, wsUrl, joinVoice, leaveVoice, handleDisconnected } = useVoice();
+  const { hasUnread, getLastReadMsgId, markRead } = useUnreadTracking(currentRoom?.id);
 
   // Select first text channel on mount
   useEffect(() => {
@@ -107,6 +109,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         onSelectRoom={handleSelectRoom}
         onOpenSettings={setSettingsRoom}
         onLeaveVoice={handleLeaveVoice}
+        hasUnread={hasUnread}
       >
         {settingsRoom ? (
           <RoomSettings
@@ -126,7 +129,12 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
               onLeave={handleLeaveVoice}
             />
           ) : (
-            <TextRoom key={currentRoom.id} room={currentRoom} />
+            <TextRoom
+              key={currentRoom.id}
+              room={currentRoom}
+              lastReadMsgId={getLastReadMsgId(currentRoom.id)}
+              onMarkRead={markRead}
+            />
           )
         ) : (
           <div style={styles.empty}>

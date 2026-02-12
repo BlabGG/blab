@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, RoomUnread } from "../types";
 
 const API_BASE = "/api";
 
@@ -150,5 +150,18 @@ export function setVolumePref(targetUsername: string, volume: number): Promise<v
   return request<void>("/volume-prefs", {
     method: "PUT",
     body: JSON.stringify({ targetUsername, volume }),
+  });
+}
+
+// Read Positions
+
+export function listReadPositions(): Promise<RoomUnread[]> {
+  return request<RoomUnread[]>("/read-positions");
+}
+
+export function markRoomRead(roomID: string, lastReadMsgId: string): Promise<void> {
+  return request<void>(`/rooms/${roomID}/read-position`, {
+    method: "PUT",
+    body: JSON.stringify({ lastReadMsgId }),
   });
 }

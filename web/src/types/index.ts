@@ -38,3 +38,9 @@ export interface AuthResponse {
   username: string;
   createdAt: string;
 }
+
+export interface RoomUnread {
+  roomId: string;
+  lastReadMsgId: string;
+  latestMsgId: string;
+}

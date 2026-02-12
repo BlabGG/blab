@@ -6,9 +6,11 @@ import { useMembersDrawer } from "./MembersDrawerContext";
 
 interface Props {
   room: Room;
+  lastReadMsgId: string | null;
+  onMarkRead: (roomId: string, msgId: string) => void;
 }
 
-export default function TextRoom({ room }: Props) {
+export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
   const { toggle, wide } = useMembersDrawer();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -17,19 +19,23 @@ export default function TextRoom({ room }: Props) {
   const [hasMore, setHasMore] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
+  const lastReadRef = useRef(lastReadMsgId);
 
   const loadMessages = useCallback(async () => {
     try {
       const data = await listMessages(room.id);
-      setMessages(data.slice().reverse());
+      const reversed = data.slice().reverse();
+      setMessages(reversed);
       if (data.length > 0) {
         setOldestId(data[data.length - 1].id);
+        // Mark as read — data[0] is the latest message (API returns newest-first)
+        onMarkRead(room.id, data[0].id);
       }
       setHasMore(data.length === 50);
     } catch {
       /* ignore */
     }
-  }, [room.id]);
+  }, [room.id, onMarkRead]);
 
   useEffect(() => {
     loadMessages();
@@ -51,6 +57,7 @@ export default function TextRoom({ room }: Props) {
           return [...prev, msg];
         });
         shouldScroll.current = true;
+        onMarkRead(room.id, msg.id);
       };
       ws.onclose = () => {
         if (unmounted) return;
@@ -78,7 +85,7 @@ export default function TextRoom({ room }: Props) {
         }
       }
     };
-  }, [room.id]);
+  }, [room.id, onMarkRead]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -141,15 +148,33 @@ export default function TextRoom({ room }: Props) {
             Load older messages
           </button>
         )}
-        {messages.map((msg) => (
-          <div key={msg.id} style={styles.message}>
-            <span style={styles.username}>{msg.username}</span>
-            <span style={styles.timestamp}>
-              {new Date(msg.createdAt).toLocaleTimeString()}
-            </span>
-            <div style={styles.content}>{msg.content}</div>
-          </div>
-        ))}
+        {messages.map((msg, i) => {
+          const showSeparator =
+            lastReadRef.current &&
+            msg.id !== lastReadRef.current &&
+            i > 0 &&
+            messages[i - 1].id === lastReadRef.current &&
+            lastReadRef.current !== messages[messages.length - 1].id;
+
+          return (
+            <div key={msg.id}>
+              {showSeparator && (
+                <div style={styles.unreadSeparator}>
+                  <div style={styles.unreadLine} />
+                  <span style={styles.unreadLabel}>unread</span>
+                  <div style={styles.unreadLine} />
+                </div>
+              )}
+              <div style={styles.message}>
+                <span style={styles.username}>{msg.username}</span>
+                <span style={styles.timestamp}>
+                  {new Date(msg.createdAt).toLocaleTimeString()}
+                </span>
+                <div style={styles.content}>{msg.content}</div>
+              </div>
+            </div>
+          );
+        })}
         <div ref={bottomRef} />
       </div>
       <form onSubmit={handleSend} style={styles.inputBar}>
@@ -217,6 +242,24 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 4,
     cursor: "pointer",
     fontSize: 13,
+  },
+  unreadSeparator: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    margin: "4px 0",
+  },
+  unreadLine: {
+    flex: 1,
+    height: 1,
+    background: "var(--danger)",
+  },
+  unreadLabel: {
+    color: "var(--danger)",
+    fontSize: 11,
+    fontWeight: 600,
+    textTransform: "uppercase" as const,
+    flexShrink: 0,
   },
   message: {
     lineHeight: 1.4,

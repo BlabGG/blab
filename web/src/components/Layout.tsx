@@ -15,6 +15,7 @@ interface Props {
   onSelectRoom: (room: Room) => void;
   onOpenSettings: (room: Room) => void;
   onLeaveVoice: () => void;
+  hasUnread: (roomId: string) => boolean;
   children: React.ReactNode;
 }
 
@@ -34,6 +35,7 @@ function LayoutInner({
   onSelectRoom,
   onOpenSettings,
   onLeaveVoice,
+  hasUnread,
   children,
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
@@ -55,7 +57,7 @@ function LayoutInner({
         <div style={styles.brand}>
           <h1 style={styles.logo}>Banter</h1>
         </div>
-        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} />
+        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} />
         <div style={styles.userPanel}>
           <button
             onClick={() => setShowAvatarModal(true)}

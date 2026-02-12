@@ -4,6 +4,7 @@ import type { Room } from "../types";
 interface Props {
   room: Room;
   isActive: boolean;
+  hasUnread?: boolean;
   onClick: () => void;
   onSettings: () => void;
   onDragStart: (e: React.DragEvent) => void;
@@ -14,6 +15,7 @@ interface Props {
 export default function RoomItem({
   room,
   isActive,
+  hasUnread,
   onClick,
   onSettings,
   onDragStart,
@@ -48,6 +50,9 @@ export default function RoomItem({
     >
       <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
       <span style={styles.name}>{room.name}</span>
+      {hasUnread && !isActive && !hovered && (
+        <span style={styles.unreadDot} />
+      )}
       {hovered && (
         <span
           role="button"
@@ -93,6 +98,13 @@ const styles: Record<string, React.CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     flex: 1,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: "50%",
+    background: "var(--danger)",
+    flexShrink: 0,
   },
   cog: {
     color: "var(--text-secondary)",
