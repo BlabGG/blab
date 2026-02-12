@@ -106,6 +106,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         currentRoomId={currentRoom?.id ?? null}
         onSelectRoom={handleSelectRoom}
         onOpenSettings={setSettingsRoom}
+        onLeaveVoice={handleLeaveVoice}
       >
         {settingsRoom ? (
           <RoomSettings

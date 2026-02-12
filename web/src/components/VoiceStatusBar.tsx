@@ -3,9 +3,13 @@ import { ConnectionState } from "livekit-client";
 import { MicrophoneIcon, PhoneXMarkIcon } from "@heroicons/react/24/outline";
 import { useVoice } from "./VoiceContext";
 
-export default function VoiceStatusBar() {
+interface Props {
+  onLeave: () => void;
+}
+
+export default function VoiceStatusBar({ onLeave }: Props) {
   const connectionState = useConnectionState();
-  const { voiceRoom, leaveVoice } = useVoice();
+  const { voiceRoom } = useVoice();
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
 
   if (connectionState !== ConnectionState.Connected || !voiceRoom) return null;
@@ -29,7 +33,7 @@ export default function VoiceStatusBar() {
             color: isMicrophoneEnabled ? "var(--text-secondary)" : "var(--danger)",
           }} />
         </button>
-        <button onClick={leaveVoice} style={styles.iconBtn} title="Leave voice">
+        <button onClick={onLeave} style={styles.iconBtn} title="Leave voice">
           <PhoneXMarkIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
         </button>
       </div>

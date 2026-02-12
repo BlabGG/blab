@@ -16,9 +16,10 @@ interface Props {
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
   onOpenSettings: (room: Room) => void;
+  onLeaveVoice: () => void;
 }
 
-export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }: Props) {
+export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice }: Props) {
   const { voiceRoom } = useVoice();
   const lkParticipants = useParticipants();
   const lkRoom = useRoomContext();
@@ -68,7 +69,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
         <RoomSection title="Text Channels" section="text" rooms={textRooms} {...sectionProps} />
         <RoomSection title="Voice Channels" section="voice" rooms={voiceRooms} {...sectionProps} />
       </div>
-      <VoiceStatusBar />
+      <VoiceStatusBar onLeave={onLeaveVoice} />
       <CreateRoomForm onRoomCreated={handleRoomCreated} />
       {popover && (
         <ParticipantPopover
