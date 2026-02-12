@@ -43,6 +43,7 @@ func main() {
 	roomStore := store.NewSQLiteRoomStore(db)
 	userStore := store.NewSQLiteUserStore(db)
 	messageStore := store.NewSQLiteMessageStore(db)
+	volumePrefsStore := store.NewSQLiteVolumePrefsStore(db)
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
@@ -54,6 +55,7 @@ func main() {
 	tokenHandler := handler.NewTokenHandler(lk)
 	authHandler := handler.NewAuthHandler(userStore)
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
+	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 
 	r := chi.NewRouter()
 
@@ -102,6 +104,9 @@ func main() {
 
 		r.Post("/api/token", tokenHandler.Create)
 		r.Get("/api/users", authHandler.ListUsers)
+
+		r.Get("/api/volume-prefs", volumePrefsHandler.List)
+		r.Put("/api/volume-prefs", volumePrefsHandler.Set)
 	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)

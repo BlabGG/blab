@@ -35,3 +35,13 @@ type UserStore interface {
 	ListAll() ([]*model.User, error)
 	SetAvatarPath(userID, avatarPath string) error
 }
+
+type VolumePref struct {
+	TargetUsername string
+	Volume        int
+}
+
+type VolumePrefsStore interface {
+	Set(userID, targetUsername string, volume int) error
+	List(userID string) ([]VolumePref, error)
+}

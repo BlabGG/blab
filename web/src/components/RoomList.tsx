@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParticipants, useRoomContext } from "@livekit/components-react";
-import { RoomEvent } from "livekit-client";
+import { RoomEvent, RemoteParticipant } from "livekit-client";
 import type { Participant as LKParticipant } from "livekit-client";
 import type { Room, Participant, User } from "../types";
-import { listRooms, listParticipants, listUsers, createRoom, reorderRooms } from "../api/client";
+import { listRooms, listParticipants, listUsers, createRoom, reorderRooms, listVolumePrefs, setVolumePref } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import RoomItem from "./RoomItem";
 import VoiceStatusBar from "./VoiceStatusBar";
@@ -59,6 +59,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
     [users],
   );
 
+  const saveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const dragSection = useRef<"text" | "voice" | null>(null);
   const dragIndex = useRef<number>(-1);
   const [dropTarget, setDropTarget] = useState<{ section: "text" | "voice"; index: number } | null>(null);
@@ -94,6 +95,16 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
 
   useEffect(() => {
     listUsers().then(setUsers).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    listVolumePrefs()
+      .then((prefs) => {
+        if (prefs && prefs.length > 0) {
+          setVolumeMap(new Map(prefs.map((p) => [p.targetUsername, p.volume])));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -152,7 +163,43 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings }
       next.set(identity, volume);
       return next;
     });
+
+    const existing = saveTimers.current.get(identity);
+    if (existing) clearTimeout(existing);
+    saveTimers.current.set(
+      identity,
+      setTimeout(() => {
+        saveTimers.current.delete(identity);
+        setVolumePref(identity, volume).catch(() => {});
+      }, 500),
+    );
   }, []);
+
+  useEffect(() => {
+    // Apply saved volumes to all current remote participants
+    for (const p of lkParticipants) {
+      if (p instanceof RemoteParticipant) {
+        const saved = volumeMap.get(p.identity);
+        if (saved !== undefined) {
+          p.setVolume(saved / 100);
+        }
+      }
+    }
+
+    // Apply saved volume to newly joining participants
+    const onParticipantConnected = (participant: LKParticipant) => {
+      if (participant instanceof RemoteParticipant) {
+        const saved = volumeMap.get(participant.identity);
+        if (saved !== undefined) {
+          participant.setVolume(saved / 100);
+        }
+      }
+    };
+    lkRoom.on(RoomEvent.ParticipantConnected, onParticipantConnected);
+    return () => {
+      lkRoom.off(RoomEvent.ParticipantConnected, onParticipantConnected);
+    };
+  }, [lkParticipants, volumeMap, lkRoom]);
 
   const handleParticipantClick = (e: React.MouseEvent, participant: Participant, room: Room) => {
     setPopover({ participant, room, x: e.clientX, y: e.clientY });
