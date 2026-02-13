@@ -41,7 +41,7 @@ func (s *SQLiteRoomStore) Create(name string, roomType string) (*model.Room, err
 }
 
 func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
-	rows, err := s.db.Query("SELECT id, name, type, position, created_at FROM rooms ORDER BY position, created_at")
+	rows, err := s.db.Query("SELECT id, name, type, position, created_at FROM rooms WHERE type != 'dm' ORDER BY position, created_at")
 	if err != nil {
 		return nil, fmt.Errorf("query rooms: %w", err)
 	}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Room, User } from "../types";
+import type { Room, User, Conversation } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
@@ -17,6 +17,8 @@ interface Props {
   onLeaveVoice: () => void;
   hasUnread: (roomId: string) => boolean;
   getMentionCount: (roomId: string) => number;
+  onSendMessage: (user: User) => void;
+  conversations: Conversation[];
   children: React.ReactNode;
 }
 
@@ -38,6 +40,8 @@ function LayoutInner({
   onLeaveVoice,
   hasUnread,
   getMentionCount,
+  onSendMessage,
+  conversations,
   children,
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
@@ -59,7 +63,7 @@ function LayoutInner({
         <div style={styles.brand}>
           <h1 style={styles.logo}>Banter</h1>
         </div>
-        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} />
+        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} currentUser={user} conversations={conversations} />
         <div style={styles.userPanel}>
           <button
             onClick={() => setShowAvatarModal(true)}
@@ -77,7 +81,7 @@ function LayoutInner({
       <main style={styles.main}>{children}</main>
       {wide && (
         <aside style={styles.rightSidebar}>
-          <MemberList refreshToken={memberRefresh} />
+          <MemberList refreshToken={memberRefresh} currentUserId={user.id} onSendMessage={onSendMessage} />
         </aside>
       )}
       {!wide && (
@@ -96,7 +100,7 @@ function LayoutInner({
               transform: open ? "translateX(0)" : "translateX(100%)",
             }}
           >
-            <MemberList refreshToken={memberRefresh} />
+            <MemberList refreshToken={memberRefresh} currentUserId={user.id} onSendMessage={onSendMessage} />
           </aside>
         </>
       )}

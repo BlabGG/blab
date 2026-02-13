@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParticipants, useRoomContext } from "@livekit/components-react";
-import type { Room, Participant } from "../types";
+import type { Room, Participant, Conversation, User } from "../types";
 import { useVoice } from "./VoiceContext";
 import { useRooms } from "../hooks/useRooms";
 import { useUsers } from "../hooks/useUsers";
@@ -11,6 +11,7 @@ import RoomSection from "./RoomSection";
 import CreateRoomForm from "./CreateRoomForm";
 import VoiceStatusBar from "./VoiceStatusBar";
 import ParticipantPopover from "./ParticipantPopover";
+import DMItem from "./DMItem";
 
 interface Props {
   currentRoomId: string | null;
@@ -19,9 +20,11 @@ interface Props {
   onLeaveVoice: () => void;
   hasUnread: (roomId: string) => boolean;
   getMentionCount: (roomId: string) => number;
+  currentUser: User;
+  conversations: Conversation[];
 }
 
-export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, hasUnread, getMentionCount }: Props) {
+export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, hasUnread, getMentionCount, currentUser, conversations }: Props) {
   const { voiceRoom } = useVoice();
   const lkParticipants = useParticipants();
   const lkRoom = useRoomContext();
@@ -72,6 +75,22 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
       <div style={styles.list}>
         <RoomSection title="Text Channels" section="text" rooms={textRooms} {...sectionProps} />
         <RoomSection title="Voice Channels" section="voice" rooms={voiceRooms} {...sectionProps} />
+        {conversations.length > 0 && (
+          <>
+            <h3 style={dmStyles.header}>Direct Messages</h3>
+            {conversations.map((conv) => (
+              <DMItem
+                key={conv.room.id}
+                conversation={conv}
+                currentUserId={currentUser.id}
+                isActive={conv.room.id === currentRoomId}
+                hasUnread={hasUnread(conv.room.id)}
+                mentionCount={getMentionCount(conv.room.id)}
+                onClick={() => onSelectRoom(conv.room)}
+              />
+            ))}
+          </>
+        )}
       </div>
       <VoiceStatusBar onLeave={onLeaveVoice} />
       <CreateRoomForm onRoomCreated={handleRoomCreated} />
@@ -101,5 +120,16 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     overflow: "auto",
     padding: "4px 8px",
+  },
+};
+
+const dmStyles: Record<string, React.CSSProperties> = {
+  header: {
+    padding: "16px 16px 8px",
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    color: "var(--text-secondary)",
+    marginTop: 8,
   },
 };

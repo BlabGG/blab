@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation } from "../types";
 
 const API_BASE = "/api";
 
@@ -202,6 +202,19 @@ export function fetchLinkPreview(url: string): Promise<LinkPreviewData> {
 
   linkPreviewCache.set(url, promise);
   return promise;
+}
+
+// Conversations
+
+export function listConversations(): Promise<Conversation[]> {
+  return request<Conversation[]>("/conversations");
+}
+
+export function findOrCreateConversation(memberIds: string[]): Promise<Conversation & { created: boolean }> {
+  return request<Conversation & { created: boolean }>("/conversations", {
+    method: "POST",
+    body: JSON.stringify({ memberIds }),
+  });
 }
 
 // Voice Status

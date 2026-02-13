@@ -27,18 +27,19 @@ var upgrader = websocket.Upgrader{
 var mentionRegex = regexp.MustCompile(`@(\w+)`)
 
 type RoomHandler struct {
-	store     store.RoomStore
-	messages  store.MessageStore
-	users     store.UserStore
-	mentions  store.MentionStore
-	reactions store.ReactionStore
-	lk        *lkservice.Service
-	hub       *hub.Hub
-	globalHub *hub.GlobalHub
+	store         store.RoomStore
+	messages      store.MessageStore
+	users         store.UserStore
+	mentions      store.MentionStore
+	reactions     store.ReactionStore
+	conversations store.ConversationStore
+	lk            *lkservice.Service
+	hub           *hub.Hub
+	globalHub     *hub.GlobalHub
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, rs store.ReactionStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, reactions: rs, lk: lk, hub: h, globalHub: g}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, rs store.ReactionStore, cs store.ConversationStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, reactions: rs, conversations: cs, lk: lk, hub: h, globalHub: g}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -204,9 +205,20 @@ func (h *RoomHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
-	if room.Type != "text" {
+	if room.Type != "text" && room.Type != "dm" {
 		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
 		return
+	}
+	if room.Type == "dm" {
+		user := authmw.UserFromContext(r.Context())
+		if user == nil {
+			http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+			return
+		}
+		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+			return
+		}
 	}
 
 	before := r.URL.Query().Get("before")
@@ -247,9 +259,20 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
-	if room.Type != "text" {
+	if room.Type != "text" && room.Type != "dm" {
 		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
 		return
+	}
+	if room.Type == "dm" {
+		user := authmw.UserFromContext(r.Context())
+		if user == nil {
+			http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+			return
+		}
+		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+			return
+		}
 	}
 
 	var req struct {
@@ -312,6 +335,16 @@ func (h *RoomHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
 	messageID := chi.URLParam(r, "messageID")
 
+	room, err := h.store.Get(roomID)
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		return
+	}
+
 	var req struct {
 		Emoji string `json:"emoji"`
 	}
@@ -324,6 +357,13 @@ func (h *RoomHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) {
 	if user == nil {
 		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
 		return
+	}
+
+	if room.Type == "dm" {
+		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+			return
+		}
 	}
 
 	added, err := h.reactions.Toggle(messageID, user.ID, req.Emoji)
@@ -364,9 +404,20 @@ func (h *RoomHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
 		return
 	}
-	if room.Type != "text" {
+	if room.Type != "text" && room.Type != "dm" {
 		http.Error(w, `{"error":"not a text channel"}`, http.StatusBadRequest)
 		return
+	}
+	if room.Type == "dm" {
+		user := authmw.UserFromContext(r.Context())
+		if user == nil {
+			http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+			return
+		}
+		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+			return
+		}
 	}
 
 	ws, err := upgrader.Upgrade(w, r, nil)
