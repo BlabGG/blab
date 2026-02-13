@@ -131,6 +131,15 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     }
   }, [leaveVoice, currentRoom]);
 
+  // Update browser tab title with current channel
+  useEffect(() => {
+    if (currentRoom) {
+      document.title = `#${currentRoom.name} - Banter`;
+    } else {
+      document.title = "Banter";
+    }
+  }, [currentRoom]);
+
   // Browser notifications for mentions
   useEffect(() => {
     return addListener("new_message", (payload) => {
