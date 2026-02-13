@@ -61,3 +61,8 @@ type MentionStore interface {
 	Create(messageID, userID, roomID string) error
 	CountUnreadByRoom(userID string) (map[string]int, error)
 }
+
+type ReactionStore interface {
+	Toggle(messageID, userID, emoji string) (added bool, err error)
+	ListForMessages(messageIDs []string) (map[string][]model.Reaction, error)
+}

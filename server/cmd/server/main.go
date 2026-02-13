@@ -46,6 +46,7 @@ func main() {
 	volumePrefsStore := store.NewSQLiteVolumePrefsStore(db)
 	readPositionStore := store.NewSQLiteReadPositionStore(db)
 	mentionStore := store.NewSQLiteMentionStore(db)
+	reactionStore := store.NewSQLiteReactionStore(db)
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
@@ -54,7 +55,7 @@ func main() {
 
 	chatHub := hub.New()
 	globalHub := hub.NewGlobal()
-	roomHandler := handler.NewRoomHandler(roomStore, messageStore, userStore, mentionStore, lk, chatHub, globalHub)
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, userStore, mentionStore, reactionStore, lk, chatHub, globalHub)
 	mentionHandler := handler.NewMentionHandler(mentionStore)
 	eventsHandler := handler.NewEventsHandler(globalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
@@ -109,6 +110,7 @@ func main() {
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", roomHandler.ListMessages)
 			r.Post("/{roomID}/messages", roomHandler.SendMessage)
+			r.Put("/{roomID}/messages/{messageID}/reactions", roomHandler.ToggleReaction)
 			r.Get("/{roomID}/ws", roomHandler.HandleWebSocket)
 			r.Post("/{roomID}/voice-join", voiceStatusHandler.Join)
 			r.Post("/{roomID}/voice-leave", voiceStatusHandler.Leave)

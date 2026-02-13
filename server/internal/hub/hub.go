@@ -5,8 +5,6 @@ import (
 	"sync"
 
 	"github.com/gorilla/websocket"
-
-	"banter/server/internal/model"
 )
 
 // Conn wraps a websocket.Conn with a mutex to serialize writes.
@@ -24,6 +22,12 @@ func (c *Conn) writeMessage(msgType int, data []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.Conn.WriteMessage(msgType, data)
+}
+
+// RoomEvent is the envelope for per-room WebSocket payloads.
+type RoomEvent struct {
+	Type    string      `json:"type"`
+	Payload interface{} `json:"payload"`
 }
 
 // Hub manages per-room WebSocket connections and broadcasts.
@@ -61,10 +65,9 @@ func (h *Hub) Unsubscribe(roomID string, c *Conn) {
 	}
 }
 
-// Broadcast sends a message to all connections in a room.
-// JSON-marshals once, snapshots conn set under RLock, writes outside the lock.
-func (h *Hub) Broadcast(roomID string, msg *model.Message) {
-	data, err := json.Marshal(msg)
+// BroadcastEvent sends a RoomEvent to all connections in a room.
+func (h *Hub) BroadcastEvent(roomID string, event RoomEvent) {
+	data, err := json.Marshal(event)
 	if err != nil {
 		return
 	}
@@ -81,4 +84,9 @@ func (h *Hub) Broadcast(roomID string, msg *model.Message) {
 			c.Close()
 		}
 	}
+}
+
+// Broadcast sends a message wrapped in a RoomEvent envelope.
+func (h *Hub) Broadcast(roomID string, msg interface{}) {
+	h.BroadcastEvent(roomID, RoomEvent{Type: "new_message", Payload: msg})
 }
