@@ -103,10 +103,10 @@ export default function AddMembersModal({
 
   return (
     <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.modal} onClick={(e) => { e.stopPropagation(); setShowDropdown(false); }}>
         <h2 style={styles.title}>Add Members</h2>
 
-        <div style={styles.inputArea}>
+        <div style={styles.inputArea} onClick={(e) => e.stopPropagation()}>
           <div style={styles.pillContainer}>
             {selected.map((u) => (
               <span key={u.id} style={styles.pill}>
@@ -136,7 +136,7 @@ export default function AddMembersModal({
           </div>
 
           {showDropdown && visible.length > 0 && (
-            <div style={styles.dropdown}>
+            <div style={styles.dropdown} onClick={(e) => e.stopPropagation()}>
               {visible.map((user, i) => (
                 <div
                   key={user.id}
