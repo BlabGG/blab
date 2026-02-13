@@ -10,10 +10,13 @@ interface Props {
 
 export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
   const [name, setName] = useState(room.name);
+  const [audioQuality, setAudioQuality] = useState(room.audioQuality || "medium");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const isDirty = name.trim() !== "" && name.trim() !== room.name;
+  const isDirty =
+    (name.trim() !== "" && name.trim() !== room.name) ||
+    (room.type === "voice" && audioQuality !== (room.audioQuality || "medium"));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,10 +24,14 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
     setSaving(true);
     setError("");
     try {
-      const updated = await updateRoom(room.id, { name: name.trim() });
+      const data: { name: string; audioQuality?: string } = { name: name.trim() };
+      if (room.type === "voice") {
+        data.audioQuality = audioQuality;
+      }
+      const updated = await updateRoom(room.id, data);
       onRoomUpdated(updated);
     } catch {
-      setError("Failed to update channel name");
+      setError("Failed to update channel settings");
     } finally {
       setSaving(false);
     }
@@ -41,18 +48,30 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
       <div style={styles.content}>
         <form onSubmit={handleSubmit} style={styles.section}>
           <label style={styles.label}>Channel Name</label>
-          <div style={styles.row}>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={48}
-              style={styles.input}
-            />
-            <button type="submit" disabled={!isDirty || saving} style={styles.saveBtn}>
-              {saving ? "Saving..." : "Save"}
-            </button>
-          </div>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={48}
+            style={styles.input}
+          />
+          {room.type === "voice" && (
+            <>
+              <label style={{ ...styles.label, marginTop: 16 }}>Audio Quality</label>
+              <select
+                value={audioQuality}
+                onChange={(e) => setAudioQuality(e.target.value)}
+                style={styles.input}
+              >
+                <option value="low">Low (24 kbps)</option>
+                <option value="medium">Medium (48 kbps)</option>
+                <option value="high">High (96 kbps)</option>
+              </select>
+            </>
+          )}
           {error && <p style={styles.error}>{error}</p>}
+          <button type="submit" disabled={!isDirty || saving} style={{ ...styles.saveBtn, marginTop: 16 }}>
+            {saving ? "Saving..." : "Save"}
+          </button>
         </form>
       </div>
     </div>
@@ -102,12 +121,7 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
     color: "var(--text-secondary)",
   },
-  row: {
-    display: "flex",
-    gap: 8,
-  },
   input: {
-    flex: 1,
     padding: "8px 12px",
     fontSize: 14,
   },
@@ -118,6 +132,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 14,
     fontWeight: 600,
     cursor: "pointer",
+    alignSelf: "flex-start",
   },
   error: {
     color: "var(--danger)",

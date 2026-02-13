@@ -41,7 +41,7 @@ func (s *SQLiteRoomStore) Create(name string, roomType string) (*model.Room, err
 }
 
 func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
-	rows, err := s.db.Query("SELECT id, name, type, position, created_at FROM rooms WHERE type != 'dm' ORDER BY position, created_at")
+	rows, err := s.db.Query("SELECT id, name, type, position, audio_quality, created_at FROM rooms WHERE type != 'dm' ORDER BY position, created_at")
 	if err != nil {
 		return nil, fmt.Errorf("query rooms: %w", err)
 	}
@@ -50,7 +50,7 @@ func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
 	var rooms []*model.Room
 	for rows.Next() {
 		r := &model.Room{}
-		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.AudioQuality, &r.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan room: %w", err)
 		}
 		rooms = append(rooms, r)
@@ -66,8 +66,8 @@ func (s *SQLiteRoomStore) List() ([]*model.Room, error) {
 
 func (s *SQLiteRoomStore) Get(id string) (*model.Room, error) {
 	r := &model.Room{}
-	err := s.db.QueryRow("SELECT id, name, type, position, created_at FROM rooms WHERE id = ?", id).
-		Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.CreatedAt)
+	err := s.db.QueryRow("SELECT id, name, type, position, audio_quality, created_at FROM rooms WHERE id = ?", id).
+		Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.AudioQuality, &r.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -77,8 +77,8 @@ func (s *SQLiteRoomStore) Get(id string) (*model.Room, error) {
 	return r, nil
 }
 
-func (s *SQLiteRoomStore) Update(id, name string) (*model.Room, error) {
-	res, err := s.db.Exec("UPDATE rooms SET name = ? WHERE id = ?", name, id)
+func (s *SQLiteRoomStore) Update(id, name, audioQuality string) (*model.Room, error) {
+	res, err := s.db.Exec("UPDATE rooms SET name = ?, audio_quality = ? WHERE id = ?", name, audioQuality, id)
 	if err != nil {
 		return nil, fmt.Errorf("update room: %w", err)
 	}

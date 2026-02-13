@@ -3,6 +3,7 @@ export interface Room {
   name: string;
   type: "voice" | "text" | "dm";
   position: number;
+  audioQuality?: string;
   createdAt: string;
 }
 
