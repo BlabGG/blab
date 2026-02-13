@@ -5,6 +5,8 @@ import { UsersIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import MessageContent from "./MessageContent";
 import MentionAutocomplete from "./MentionAutocomplete";
+import Avatar from "./Avatar";
+import UserPopover from "./UserPopover";
 
 interface Props {
   room: Room;
@@ -21,6 +23,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const [oldestId, setOldestId] = useState<string | undefined>(undefined);
   const [hasMore, setHasMore] = useState(true);
   const [users, setUsers] = useState<User[]>([]);
+  const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
@@ -164,6 +167,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             i > 0 &&
             messages[i - 1].id === lastReadRef.current &&
             lastReadRef.current !== messages[messages.length - 1].id;
+          const sender = users.find((u) => u.id === msg.userId);
 
           return (
             <div key={msg.id}>
@@ -182,15 +186,37 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
                     : {}),
                 }}
               >
-                <span style={styles.username}>{msg.username}</span>
-                <span style={styles.timestamp}>
-                  {new Date(msg.createdAt).toLocaleTimeString()}
-                </span>
-                <MessageContent content={msg.content} users={users} />
+                {sender && <Avatar user={sender} size={32} />}
+                <div style={styles.messageBody}>
+                  <div style={styles.messageHeader}>
+                    <span
+                      style={styles.username}
+                      onClick={(e) => {
+                        if (sender) {
+                          setPopover({ user: sender, x: e.clientX, y: e.clientY });
+                        }
+                      }}
+                    >
+                      {msg.username}
+                    </span>
+                    <span style={styles.timestamp}>
+                      {new Date(msg.createdAt).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <MessageContent content={msg.content} users={users} />
+                </div>
               </div>
             </div>
           );
         })}
+        {popover && (
+          <UserPopover
+            user={popover.user}
+            x={popover.x}
+            y={popover.y}
+            onClose={() => setPopover(null)}
+          />
+        )}
         <div ref={bottomRef} />
       </div>
       <form onSubmit={handleSend} style={styles.inputBar}>
@@ -281,6 +307,9 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   message: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 8,
     lineHeight: 1.4,
     padding: "4px 8px",
     borderRadius: 4,
@@ -289,9 +318,18 @@ const styles: Record<string, React.CSSProperties> = {
   mentionHighlight: {
     background: "rgba(124, 58, 237, 0.08)",
   },
+  messageBody: {
+    minWidth: 0,
+    flex: 1,
+  },
+  messageHeader: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: 6,
+  },
   username: {
     fontWeight: 600,
-    marginRight: 8,
+    cursor: "pointer",
   },
   timestamp: {
     color: "var(--text-secondary)",
