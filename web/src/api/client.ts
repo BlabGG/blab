@@ -166,6 +166,31 @@ export function markRoomRead(roomID: string, lastReadMsgId: string): Promise<voi
   });
 }
 
+// Link Previews
+
+export interface LinkPreviewData {
+  title: string;
+  description: string;
+  image: string;
+}
+
+const linkPreviewCache = new Map<string, Promise<LinkPreviewData>>();
+
+export function fetchLinkPreview(url: string): Promise<LinkPreviewData> {
+  const cached = linkPreviewCache.get(url);
+  if (cached) return cached;
+
+  const promise = request<LinkPreviewData>(
+    `/link-preview?url=${encodeURIComponent(url)}`
+  ).catch((err) => {
+    linkPreviewCache.delete(url);
+    throw err;
+  });
+
+  linkPreviewCache.set(url, promise);
+  return promise;
+}
+
 // Voice Status
 
 export function voiceJoin(roomID: string): Promise<void> {

@@ -61,6 +61,7 @@ func main() {
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore)
+	linkPreviewHandler := handler.NewLinkPreviewHandler()
 
 	r := chi.NewRouter()
 
@@ -119,6 +120,8 @@ func main() {
 		r.Put("/api/volume-prefs", volumePrefsHandler.Set)
 
 		r.Get("/api/read-positions", readPositionHandler.List)
+
+		r.Get("/api/link-preview", linkPreviewHandler.GetPreview)
 	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)
