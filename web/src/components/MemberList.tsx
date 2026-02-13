@@ -4,6 +4,7 @@ import type { User } from "../types";
 import Avatar from "./Avatar";
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
+import UserPopover from "./UserPopover";
 
 const POLL_INTERVAL = 30_000;
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
@@ -15,6 +16,7 @@ interface Props {
 export default function MemberList({ refreshToken }: Props = {}) {
   const { toggle, wide } = useMembersDrawer();
   const [users, setUsers] = useState<User[]>([]);
+  const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -48,7 +50,13 @@ export default function MemberList({ refreshToken }: Props = {}) {
       </div>
       <div style={styles.list}>
         {users.map((u) => (
-          <div key={u.id} style={styles.member}>
+          <div
+            key={u.id}
+            style={styles.member}
+            onClick={(e) => {
+              setPopover({ user: u, x: e.clientX, y: e.clientY });
+            }}
+          >
             <div style={styles.avatarWrap}>
               <Avatar user={u} size={32} />
               {isActive(u) && <span style={styles.dot} />}
@@ -57,6 +65,14 @@ export default function MemberList({ refreshToken }: Props = {}) {
           </div>
         ))}
       </div>
+      {popover && (
+        <UserPopover
+          user={popover.user}
+          x={popover.x}
+          y={popover.y}
+          onClose={() => setPopover(null)}
+        />
+      )}
     </div>
   );
 }
@@ -99,6 +115,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     gap: 10,
     padding: "6px 16px",
+    cursor: "pointer",
   },
   avatarWrap: {
     position: "relative",
