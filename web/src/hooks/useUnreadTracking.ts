@@ -42,6 +42,7 @@ export function useUnreadTracking(currentRoomId: string | null | undefined) {
   useEffect(() => {
     return addListener("new_message", (payload) => {
       const { roomId, msgId } = payload as { roomId: string; msgId: string };
+      if (roomId === currentRoomRef.current) return;
       setUnreadMap((prev) => {
         const next = new Map(prev);
         const existing = next.get(roomId);
