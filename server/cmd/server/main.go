@@ -45,6 +45,7 @@ func main() {
 	messageStore := store.NewSQLiteMessageStore(db)
 	volumePrefsStore := store.NewSQLiteVolumePrefsStore(db)
 	readPositionStore := store.NewSQLiteReadPositionStore(db)
+	mentionStore := store.NewSQLiteMentionStore(db)
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
@@ -53,7 +54,8 @@ func main() {
 
 	chatHub := hub.New()
 	globalHub := hub.NewGlobal()
-	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk, chatHub, globalHub)
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, userStore, mentionStore, lk, chatHub, globalHub)
+	mentionHandler := handler.NewMentionHandler(mentionStore)
 	eventsHandler := handler.NewEventsHandler(globalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
 	tokenHandler := handler.NewTokenHandler(lk)
@@ -120,6 +122,8 @@ func main() {
 		r.Put("/api/volume-prefs", volumePrefsHandler.Set)
 
 		r.Get("/api/read-positions", readPositionHandler.List)
+
+		r.Get("/api/mention-counts", mentionHandler.List)
 
 		r.Get("/api/link-preview", linkPreviewHandler.GetPreview)
 	})

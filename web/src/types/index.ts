@@ -31,6 +31,7 @@ export interface Message {
   username: string;
   content: string;
   createdAt: string;
+  mentions?: string[];
 }
 
 export interface AuthResponse {

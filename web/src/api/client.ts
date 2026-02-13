@@ -166,6 +166,12 @@ export function markRoomRead(roomID: string, lastReadMsgId: string): Promise<voi
   });
 }
 
+// Mention Counts
+
+export function listMentionCounts(): Promise<Record<string, number>> {
+  return request<Record<string, number>>("/mention-counts");
+}
+
 // Link Previews
 
 export interface LinkPreviewData {

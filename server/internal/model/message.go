@@ -9,4 +9,5 @@ type Message struct {
 	Username  string    `json:"username"`
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"createdAt"`
+	Mentions  []string  `json:"mentions,omitempty"`
 }

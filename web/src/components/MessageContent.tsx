@@ -1,6 +1,10 @@
+import { useState } from "react";
+import type { User } from "../types";
 import LinkPreview from "./LinkPreview";
+import UserPopover from "./UserPopover";
 
 const URL_REGEX = /(https?:\/\/[^\s<>'")\]]+)/g;
+const MENTION_REGEX = /@(\w+)/g;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const MAX_EMBEDS = 5;
 
@@ -31,20 +35,33 @@ function getYouTubeVideoId(url: string): { id: string; start?: number } | null {
 }
 
 interface Segment {
-  type: "text" | "url";
+  type: "text" | "url" | "mention";
   value: string;
 }
 
-function parseContent(content: string): Segment[] {
+function parseContent(content: string, validUsernames: Set<string>): Segment[] {
+  const COMBINED = /(?:https?:\/\/[^\s<>'")\]]+)|(?:@(\w+))/g;
+
   const segments: Segment[] = [];
   let lastIndex = 0;
 
-  for (const match of content.matchAll(URL_REGEX)) {
+  for (const match of content.matchAll(COMBINED)) {
     const index = match.index!;
     if (index > lastIndex) {
       segments.push({ type: "text", value: content.slice(lastIndex, index) });
     }
-    segments.push({ type: "url", value: match[0] });
+    if (match[1]) {
+      // Mention match — group 1 is the username
+      const username = match[1];
+      if (validUsernames.has(username)) {
+        segments.push({ type: "mention", value: username });
+      } else {
+        segments.push({ type: "text", value: match[0] });
+      }
+    } else {
+      // URL match
+      segments.push({ type: "url", value: match[0] });
+    }
     lastIndex = index + match[0].length;
   }
 
@@ -57,10 +74,13 @@ function parseContent(content: string): Segment[] {
 
 interface Props {
   content: string;
+  users?: User[];
 }
 
-export default function MessageContent({ content }: Props) {
-  const segments = parseContent(content);
+export default function MessageContent({ content, users = [] }: Props) {
+  const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
+  const validUsernames = new Set(users.map((u) => u.username));
+  const segments = parseContent(content, validUsernames);
   const urls = segments.filter((s) => s.type === "url").map((s) => s.value);
   const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
   const youtubeUrls = youtubeData.filter((d) => d.yt !== null);
@@ -76,12 +96,27 @@ export default function MessageContent({ content }: Props) {
   );
   let embeddedSoFar = 0;
 
+  const handleMentionClick = (e: React.MouseEvent, username: string) => {
+    const user = users.find((u) => u.username === username);
+    if (user) {
+      setPopover({ user, x: e.clientX, y: e.clientY });
+    }
+  };
+
   return (
     <div style={styles.wrapper}>
       <div style={styles.text}>
         {segments.map((seg, i) =>
           seg.type === "text" ? (
             <span key={i}>{seg.value}</span>
+          ) : seg.type === "mention" ? (
+            <span
+              key={i}
+              style={styles.mention}
+              onClick={(e) => handleMentionClick(e, seg.value)}
+            >
+              @{seg.value}
+            </span>
           ) : (
             <a
               key={i}
@@ -95,6 +130,14 @@ export default function MessageContent({ content }: Props) {
           )
         )}
       </div>
+      {popover && (
+        <UserPopover
+          user={popover.user}
+          x={popover.x}
+          y={popover.y}
+          onClose={() => setPopover(null)}
+        />
+      )}
       {imageUrls.map((url, i) => {
         if (embeddedSoFar >= embedCount) return null;
         embeddedSoFar++;
@@ -143,6 +186,14 @@ const styles: Record<string, React.CSSProperties> = {
   link: {
     color: "var(--accent)",
     textDecoration: "none",
+  },
+  mention: {
+    color: "var(--accent)",
+    fontWeight: 600,
+    cursor: "pointer",
+    borderRadius: 3,
+    padding: "0 2px",
+    backgroundColor: "rgba(124, 58, 237, 0.12)",
   },
   youtubeContainer: {
     maxWidth: 480,

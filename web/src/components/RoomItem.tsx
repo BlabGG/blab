@@ -5,6 +5,7 @@ interface Props {
   room: Room;
   isActive: boolean;
   hasUnread?: boolean;
+  mentionCount?: number;
   onClick: () => void;
   onSettings: () => void;
   onDragStart: (e: React.DragEvent) => void;
@@ -16,6 +17,7 @@ export default function RoomItem({
   room,
   isActive,
   hasUnread,
+  mentionCount,
   onClick,
   onSettings,
   onDragStart,
@@ -50,9 +52,11 @@ export default function RoomItem({
     >
       <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
       <span style={styles.name}>{room.name}</span>
-      {hasUnread && !isActive && !hovered && (
+      {!isActive && !hovered && mentionCount && mentionCount > 0 ? (
+        <span style={styles.mentionBadge}>{mentionCount}</span>
+      ) : hasUnread && !isActive && !hovered ? (
         <span style={styles.unreadDot} />
-      )}
+      ) : null}
       {hovered && (
         <span
           role="button"
@@ -105,6 +109,21 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "50%",
     background: "var(--danger)",
     flexShrink: 0,
+  },
+  mentionBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    background: "var(--danger)",
+    color: "white",
+    fontSize: 11,
+    fontWeight: 700,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0 5px",
+    flexShrink: 0,
+    lineHeight: 1,
   },
   cog: {
     color: "var(--text-secondary)",
