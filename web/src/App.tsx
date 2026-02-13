@@ -70,6 +70,19 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     [conversations, user.id],
   );
 
+  const currentConversation = currentRoom?.type === "dm"
+    ? conversations.find((c) => c.room.id === currentRoom.id)
+    : undefined;
+
+  const handleMembersUpdated = useCallback(
+    (updated: { room: Room; members: User[] }) => {
+      setConversations((prev) =>
+        prev.map((c) => (c.room.id === updated.room.id ? updated : c))
+      );
+    },
+    [setConversations],
+  );
+
   // Sync room selection with URL on mount
   useEffect(() => {
     const dmMatch = window.location.pathname.match(/^\/dm\/(.+)$/);
@@ -187,15 +200,24 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   useEffect(() => {
     if (currentRoom) {
       if (currentRoom.type === "dm") {
-        const recipient = getDMRecipient(currentRoom);
-        document.title = recipient ? `${recipient.username} - Banter` : "DM - Banter";
+        const conv = conversations.find((c) => c.room.id === currentRoom.id);
+        if (conv && conv.members.length > 2) {
+          const names = conv.members
+            .filter((m) => m.id !== user.id)
+            .map((m) => m.username)
+            .join(", ");
+          document.title = `${names} - Banter`;
+        } else {
+          const recipient = getDMRecipient(currentRoom);
+          document.title = recipient ? `${recipient.username} - Banter` : "DM - Banter";
+        }
       } else {
         document.title = `#${currentRoom.name} - Banter`;
       }
     } else {
       document.title = "Banter";
     }
-  }, [currentRoom, getDMRecipient]);
+  }, [currentRoom, getDMRecipient, conversations, user.id]);
 
   // Browser notifications for mentions and DMs
   useEffect(() => {
@@ -211,8 +233,9 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       // Check if this is a DM
       const dmConv = conversations.find((c) => c.room.id === roomId);
       if (dmConv) {
-        const sender = dmConv.members.find((m) => m.id !== user.id);
-        const notification = new Notification(`Message from ${sender?.username ?? "someone"}`, {
+        const others = dmConv.members.filter((m) => m.id !== user.id);
+        const senderLabel = others.map((m) => m.username).join(", ") || "someone";
+        const notification = new Notification(`Message from ${senderLabel}`, {
           body: "You received a direct message",
           tag: `dm-${roomId}`,
         });
@@ -294,6 +317,8 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
               currentUserId={user.id}
               dmRecipient={getDMRecipient(currentRoom)}
               onSendMessage={handleSendDM}
+              conversation={currentConversation}
+              onMembersUpdated={handleMembersUpdated}
             />
           )
         ) : (

@@ -127,6 +127,7 @@ func main() {
 
 		r.Get("/api/conversations", conversationHandler.List)
 		r.Post("/api/conversations", conversationHandler.FindOrCreate)
+		r.Post("/api/conversations/{roomID}/members", conversationHandler.AddMembers)
 
 		r.Get("/api/read-positions", readPositionHandler.List)
 

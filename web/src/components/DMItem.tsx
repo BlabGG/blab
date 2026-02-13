@@ -1,4 +1,5 @@
-import type { Conversation, User } from "../types";
+import type { Conversation } from "../types";
+import { UsersIcon } from "@heroicons/react/24/outline";
 import Avatar from "./Avatar";
 
 interface Props {
@@ -11,12 +12,23 @@ interface Props {
 }
 
 export default function DMItem({ conversation, currentUserId, isActive, hasUnread, mentionCount, onClick }: Props) {
-  const other = conversation.members.find((m) => m.id !== currentUserId) ?? conversation.members[0];
+  const others = conversation.members.filter((m) => m.id !== currentUserId);
+  const isGroup = others.length > 1;
 
   return (
     <button onClick={onClick} style={{ ...styles.item, background: isActive ? "var(--bg-tertiary)" : "transparent" }}>
-      <Avatar user={other} size={24} />
-      <span style={styles.name}>{other.username}</span>
+      {isGroup ? (
+        <span style={styles.groupIcon}>
+          <UsersIcon style={{ width: 16, height: 16 }} />
+        </span>
+      ) : (
+        <Avatar user={others[0] ?? conversation.members[0]} size={24} />
+      )}
+      <span style={styles.name}>
+        {isGroup
+          ? others.map((m) => m.username).join(", ")
+          : (others[0] ?? conversation.members[0]).username}
+      </span>
       {!isActive && mentionCount && mentionCount > 0 ? (
         <span style={styles.mentionBadge}>{mentionCount}</span>
       ) : hasUnread && !isActive ? (
@@ -38,6 +50,17 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: "left",
     fontSize: 14,
     cursor: "pointer",
+  },
+  groupIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: "50%",
+    background: "var(--accent)",
+    color: "white",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   name: {
     overflow: "hidden",

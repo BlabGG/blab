@@ -152,3 +152,25 @@ func (s *SQLiteConversationStore) IsMember(roomID, userID string) (bool, error) 
 	}
 	return count > 0, nil
 }
+
+func (s *SQLiteConversationStore) AddMembers(roomID string, userIDs []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare("INSERT OR IGNORE INTO conversation_members (room_id, user_id) VALUES (?, ?)")
+	if err != nil {
+		return fmt.Errorf("prepare insert member: %w", err)
+	}
+	defer stmt.Close()
+
+	for _, uid := range userIDs {
+		if _, err := stmt.Exec(roomID, uid); err != nil {
+			return fmt.Errorf("insert member %s: %w", uid, err)
+		}
+	}
+
+	return tx.Commit()
+}

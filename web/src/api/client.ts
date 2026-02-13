@@ -217,6 +217,13 @@ export function findOrCreateConversation(memberIds: string[]): Promise<Conversat
   });
 }
 
+export function addConversationMembers(roomId: string, userIds: string[]): Promise<Conversation> {
+  return request<Conversation>(`/conversations/${roomId}/members`, {
+    method: "POST",
+    body: JSON.stringify({ userIds }),
+  });
+}
+
 // Voice Status
 
 export function voiceJoin(roomID: string): Promise<void> {

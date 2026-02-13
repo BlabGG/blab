@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room, Message, Reaction, User } from "../types";
+import type { Room, Message, Reaction, User, Conversation } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
-import { UsersIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
+import { UsersIcon, FaceSmileIcon, UserPlusIcon } from "@heroicons/react/24/outline";
+import AddMembersModal from "./AddMembersModal";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import MessageContent from "./MessageContent";
@@ -16,10 +17,13 @@ interface Props {
   currentUserId: string;
   dmRecipient?: User;
   onSendMessage?: (user: User) => void;
+  conversation?: Conversation;
+  onMembersUpdated?: (conv: Conversation) => void;
 }
 
-export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserId, dmRecipient, onSendMessage }: Props) {
+export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserId, dmRecipient, onSendMessage, conversation, onMembersUpdated }: Props) {
   const { toggle, wide } = useMembersDrawer();
+  const [showAddMembers, setShowAddMembers] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -181,7 +185,17 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        {dmRecipient ? (
+        {room.type === "dm" && conversation && conversation.members.length > 2 ? (
+          <>
+            <UsersIcon style={{ width: 24, height: 24, color: "var(--text-secondary)" }} />
+            <h2 style={styles.title}>
+              {conversation.members
+                .filter((m) => m.id !== currentUserId)
+                .map((m) => m.username)
+                .join(", ")}
+            </h2>
+          </>
+        ) : dmRecipient ? (
           <>
             <Avatar user={dmRecipient} size={24} />
             <h2 style={styles.title}>{dmRecipient.username}</h2>
@@ -192,12 +206,26 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             <h2 style={styles.title}>{room.name}</h2>
           </>
         )}
+        {room.type === "dm" && conversation && (
+          <button onClick={() => setShowAddMembers(true)} style={styles.membersBtn} aria-label="Add members">
+            <UserPlusIcon style={{ width: 20, height: 20 }} />
+          </button>
+        )}
         {!wide && (
           <button onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
             <UsersIcon style={{ width: 20, height: 20 }} />
           </button>
         )}
       </div>
+      {showAddMembers && conversation && (
+        <AddMembersModal
+          conversationRoomId={conversation.room.id}
+          existingMemberIds={conversation.members.map((m) => m.id)}
+          currentUserId={currentUserId}
+          onMembersAdded={(updated) => onMembersUpdated?.(updated)}
+          onClose={() => setShowAddMembers(false)}
+        />
+      )}
       <div style={styles.messages} onScroll={handleScroll}>
         {hasMore && messages.length > 0 && (
           <button onClick={handleLoadOlder} style={styles.loadMore}>
@@ -317,7 +345,15 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             handleSend({ preventDefault: () => { } } as React.FormEvent);
           }}
           users={users}
-          placeholder={dmRecipient ? `Message @${dmRecipient.username}` : `Message #${room.name}`}
+          placeholder={
+            room.type === "dm"
+              ? conversation && conversation.members.length > 2
+                ? "Message group"
+                : dmRecipient
+                  ? `Message @${dmRecipient.username}`
+                  : "Message"
+              : `Message #${room.name}`
+          }
           disabled={sending}
           sending={sending}
         />

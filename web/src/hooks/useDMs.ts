@@ -25,5 +25,22 @@ export function useDMs(currentUserId: string) {
     });
   }, [addListener, currentUserId]);
 
+  useEffect(() => {
+    return addListener("conversation_members_added", (payload) => {
+      const data = payload as { room: Conversation["room"]; members: Conversation["members"] };
+      if (!data.members.some((m) => m.id === currentUserId)) return;
+      setConversations((prev) => {
+        const idx = prev.findIndex((c) => c.room.id === data.room.id);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = { room: data.room, members: data.members };
+          return updated;
+        }
+        // New to this user (they were just added)
+        return [{ room: data.room, members: data.members }, ...prev];
+      });
+    });
+  }, [addListener, currentUserId]);
+
   return { conversations, setConversations };
 }
