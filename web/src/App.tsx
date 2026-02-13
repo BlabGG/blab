@@ -58,14 +58,40 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const currentRoomRef = useRef(currentRoom);
   currentRoomRef.current = currentRoom;
 
-  // Select first text channel on mount
+  // Sync room selection with URL on mount
   useEffect(() => {
     listRooms()
       .then((rooms) => {
-        const firstText = rooms.find((r) => r.type === "text");
-        if (firstText) setCurrentRoom(firstText);
+        const match = window.location.pathname.match(/^\/channels\/(.+)$/);
+        const name = match ? decodeURIComponent(match[1]) : null;
+        const target = name ? rooms.find((r) => r.name === name) : null;
+        if (target) {
+          setCurrentRoom(target);
+        } else {
+          const firstText = rooms.find((r) => r.type === "text");
+          if (firstText) {
+            setCurrentRoom(firstText);
+            history.replaceState(null, "", "/channels/" + encodeURIComponent(firstText.name));
+          }
+        }
       })
       .catch(() => {});
+  }, []);
+
+  // Handle browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const match = window.location.pathname.match(/^\/channels\/(.+)$/);
+      const name = match ? decodeURIComponent(match[1]) : null;
+      if (name) {
+        listRooms().then((rooms) => {
+          const target = rooms.find((r) => r.name === name);
+          if (target) setCurrentRoom(target);
+        });
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   // Request notification permission on mount
@@ -84,6 +110,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         }
       }
       setCurrentRoom(room);
+      history.pushState(null, "", "/channels/" + encodeURIComponent(room.name));
     },
     [voiceRoom, joinVoice],
   );
@@ -96,6 +123,9 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         .then((rooms) => {
           const firstText = rooms.find((r) => r.type === "text");
           setCurrentRoom(firstText ?? null);
+          if (firstText) {
+            history.replaceState(null, "", "/channels/" + encodeURIComponent(firstText.name));
+          }
         })
         .catch(() => setCurrentRoom(null));
     }
