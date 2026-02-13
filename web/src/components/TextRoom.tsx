@@ -57,6 +57,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
           return [...prev, msg];
         });
         shouldScroll.current = true;
+        lastReadRef.current = msg.id;
         onMarkRead(room.id, msg.id);
       };
       ws.onclose = () => {
