@@ -1,5 +1,17 @@
+import { useState, useRef, useEffect } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
-import { VideoCameraIcon, VideoCameraSlashIcon } from "@heroicons/react/24/outline";
+import { VideoPresets, Track, type VideoPreset } from "livekit-client";
+import type LocalVideoTrack from "livekit-client/dist/src/room/track/LocalVideoTrack";
+import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon } from "@heroicons/react/24/outline";
+
+const qualityOptions: { label: string; preset: VideoPreset }[] = [
+  { label: "360p", preset: VideoPresets.h360 },
+  { label: "540p", preset: VideoPresets.h540 },
+  { label: "720p", preset: VideoPresets.h720 },
+  { label: "1080p", preset: VideoPresets.h1080 },
+];
+
+const DEFAULT_QUALITY = "720p";
 
 interface Props {
   onLeave: () => void;
@@ -7,13 +19,46 @@ interface Props {
 
 export default function ControlBar({ onLeave }: Props) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [showQualityMenu, setShowQualityMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const selectedPreset = qualityOptions.find((o) => o.label === quality)!.preset;
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowQualityMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
 
   const toggleMute = async () => {
     await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
   };
 
   const toggleCamera = async () => {
-    await localParticipant.setCameraEnabled(!isCameraEnabled);
+    await localParticipant.setCameraEnabled(
+      !isCameraEnabled,
+      { resolution: selectedPreset.resolution },
+      { videoEncoding: selectedPreset.encoding },
+    );
+  };
+
+  const changeQuality = async (label: string) => {
+    setQuality(label);
+    setShowQualityMenu(false);
+    const preset = qualityOptions.find((o) => o.label === label)!.preset;
+
+    if (isCameraEnabled) {
+      const camPub = localParticipant.getTrackPublication(Track.Source.Camera);
+      const track = camPub?.track as LocalVideoTrack | undefined;
+      if (track) {
+        await track.restartTrack({ resolution: preset.resolution });
+      }
+    }
   };
 
   return (
@@ -24,15 +69,49 @@ export default function ControlBar({ onLeave }: Props) {
       }}>
         {isMicrophoneEnabled ? "🎤 Mute" : "🔇 Unmute"}
       </button>
-      <button onClick={toggleCamera} style={{
-        ...styles.button,
-        background: isCameraEnabled ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
-      }}>
-        {isCameraEnabled
-          ? <><VideoCameraIcon style={{ width: 18, height: 18, verticalAlign: "middle" }} /> Camera Off</>
-          : <><VideoCameraSlashIcon style={{ width: 18, height: 18, verticalAlign: "middle" }} /> Camera On</>
-        }
-      </button>
+      <div style={styles.cameraGroup}>
+        <button onClick={toggleCamera} style={{
+          ...styles.button,
+          ...styles.cameraButton,
+          background: isCameraEnabled ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
+        }}>
+          {isCameraEnabled
+            ? <><VideoCameraIcon style={{ width: 16, height: 16 }} /> Camera Off</>
+            : <><VideoCameraSlashIcon style={{ width: 16, height: 16 }} /> Camera On</>
+          }
+        </button>
+        <div style={styles.qualityWrapper} ref={menuRef}>
+          <button
+            onClick={() => setShowQualityMenu((v) => !v)}
+            style={{ ...styles.button, ...styles.qualityToggle }}
+            title="Video quality"
+          >
+            <span style={styles.qualityLabel}>{quality}</span>
+            <ChevronUpIcon style={{
+              width: 14,
+              height: 14,
+              transition: "transform 0.15s",
+              transform: showQualityMenu ? "rotate(0deg)" : "rotate(180deg)",
+            }} />
+          </button>
+          {showQualityMenu && (
+            <div style={styles.qualityMenu}>
+              {qualityOptions.map((o) => (
+                <button
+                  key={o.label}
+                  onClick={() => changeQuality(o.label)}
+                  style={{
+                    ...styles.menuItem,
+                    background: o.label === quality ? "var(--bg-tertiary)" : "transparent",
+                  }}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
       <button onClick={onLeave} style={{ ...styles.button, background: "var(--danger)" }}>
         Leave
       </button>
@@ -47,11 +126,64 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 16,
     borderTop: "1px solid var(--border)",
     justifyContent: "center",
+    alignItems: "center",
   },
   button: {
     color: "white",
     padding: "10px 24px",
     fontSize: 14,
     fontWeight: 500,
+  },
+  cameraGroup: {
+    display: "flex",
+    gap: 0,
+    alignItems: "stretch",
+  },
+  cameraButton: {
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+  },
+  qualityWrapper: {
+    position: "relative",
+    display: "flex",
+  },
+  qualityToggle: {
+    padding: "0 8px",
+    height: "100%",
+    background: "var(--bg-tertiary)",
+    borderTopLeftRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderLeft: "1px solid rgba(255,255,255,0.1)",
+    display: "flex",
+    alignItems: "center",
+    gap: 4,
+  },
+  qualityLabel: {
+    fontSize: 12,
+    minWidth: 36,
+    textAlign: "center",
+  },
+  qualityMenu: {
+    position: "absolute",
+    bottom: "calc(100% + 4px)",
+    right: 0,
+    background: "var(--bg-secondary)",
+    border: "1px solid var(--border)",
+    borderRadius: 6,
+    overflow: "hidden",
+    minWidth: 80,
+    zIndex: 10,
+  },
+  menuItem: {
+    width: "100%",
+    padding: "8px 16px",
+    fontSize: 13,
+    color: "white",
+    border: "none",
+    cursor: "pointer",
+    textAlign: "left",
   },
 };
