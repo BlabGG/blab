@@ -14,10 +14,11 @@ type ReadPositionHandler struct {
 	store        store.ReadPositionStore
 	roomStore    store.RoomStore
 	messageStore store.MessageStore
+	convStore    store.ConversationStore
 }
 
-func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms store.MessageStore) *ReadPositionHandler {
-	return &ReadPositionHandler{store: s, roomStore: rs, messageStore: ms}
+func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms store.MessageStore, cs store.ConversationStore) *ReadPositionHandler {
+	return &ReadPositionHandler{store: s, roomStore: rs, messageStore: ms, convStore: cs}
 }
 
 func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -36,6 +37,14 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 	var textRoomIDs []string
 	for _, room := range rooms {
 		if room.Type == "text" {
+			textRoomIDs = append(textRoomIDs, room.ID)
+		}
+	}
+
+	// Include DM rooms the user belongs to
+	dmRooms, err := h.convStore.ListForUser(user.ID)
+	if err == nil {
+		for _, room := range dmRooms {
 			textRoomIDs = append(textRoomIDs, room.ID)
 		}
 	}

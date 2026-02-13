@@ -66,3 +66,10 @@ type ReactionStore interface {
 	Toggle(messageID, userID, emoji string) (added bool, err error)
 	ListForMessages(messageIDs []string) (map[string][]model.Reaction, error)
 }
+
+type ConversationStore interface {
+	FindOrCreate(memberIDs []string) (roomID string, created bool, err error)
+	ListForUser(userID string) ([]*model.Room, error)
+	GetMembers(roomID string) ([]string, error)
+	IsMember(roomID, userID string) (bool, error)
+}

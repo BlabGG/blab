@@ -1,7 +1,7 @@
 export interface Room {
   id: string;
   name: string;
-  type: "voice" | "text";
+  type: "voice" | "text" | "dm";
   position: number;
   createdAt: string;
 }
@@ -51,4 +51,9 @@ export interface RoomUnread {
   roomId: string;
   lastReadMsgId: string;
   latestMsgId: string;
+}
+
+export interface Conversation {
+  room: Room;
+  members: User[];
 }

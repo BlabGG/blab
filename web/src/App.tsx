@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import type { Room, User } from "./types";
-import { getMe, listRooms } from "./api/client";
+import { getMe, listRooms, getRoom, findOrCreateConversation } from "./api/client";
 import { VoiceProvider, useVoice } from "./components/VoiceContext";
 import { GlobalEventsProvider, useGlobalEvents } from "./contexts/GlobalEventsContext";
 import AuthScreen from "./components/AuthScreen";
@@ -10,6 +10,7 @@ import VoiceRoom from "./components/VoiceRoom";
 import TextRoom from "./components/TextRoom";
 import RoomSettings from "./components/RoomSettings";
 import { useUnreadTracking } from "./hooks/useUnreadTracking";
+import { useDMs } from "./hooks/useDMs";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -55,11 +56,31 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const { voiceRoom, token, wsUrl, joinVoice, leaveVoice, handleDisconnected } = useVoice();
   const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
   const { addListener } = useGlobalEvents();
+  const { conversations, setConversations } = useDMs(user.id);
   const currentRoomRef = useRef(currentRoom);
   currentRoomRef.current = currentRoom;
 
+  // Helper to find the DM recipient for the current room
+  const getDMRecipient = useCallback(
+    (room: Room): User | undefined => {
+      if (room.type !== "dm") return undefined;
+      const conv = conversations.find((c) => c.room.id === room.id);
+      return conv?.members.find((m) => m.id !== user.id) ?? conv?.members[0];
+    },
+    [conversations, user.id],
+  );
+
   // Sync room selection with URL on mount
   useEffect(() => {
+    const dmMatch = window.location.pathname.match(/^\/dm\/(.+)$/);
+    if (dmMatch) {
+      const roomId = decodeURIComponent(dmMatch[1]);
+      getRoom(roomId)
+        .then((room) => setCurrentRoom(room))
+        .catch(() => {});
+      return;
+    }
+
     listRooms()
       .then((rooms) => {
         const match = window.location.pathname.match(/^\/channels\/(.+)$/);
@@ -81,6 +102,15 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   // Handle browser back/forward navigation
   useEffect(() => {
     const handlePopState = () => {
+      const dmMatch = window.location.pathname.match(/^\/dm\/(.+)$/);
+      if (dmMatch) {
+        const roomId = decodeURIComponent(dmMatch[1]);
+        getRoom(roomId)
+          .then((room) => setCurrentRoom(room))
+          .catch(() => {});
+        return;
+      }
+
       const match = window.location.pathname.match(/^\/channels\/(.+)$/);
       const name = match ? decodeURIComponent(match[1]) : null;
       if (name) {
@@ -110,9 +140,31 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         }
       }
       setCurrentRoom(room);
-      history.pushState(null, "", "/channels/" + encodeURIComponent(room.name));
+      if (room.type === "dm") {
+        history.pushState(null, "", "/dm/" + room.id);
+      } else {
+        history.pushState(null, "", "/channels/" + encodeURIComponent(room.name));
+      }
     },
     [voiceRoom, joinVoice],
+  );
+
+  const handleSendDM = useCallback(
+    async (targetUser: User) => {
+      try {
+        const { room, members } = await findOrCreateConversation([user.id, targetUser.id]);
+        // Ensure conversation is in the list
+        setConversations((prev) => {
+          if (prev.some((c) => c.room.id === room.id)) return prev;
+          return [{ room, members }, ...prev];
+        });
+        setCurrentRoom(room);
+        history.pushState(null, "", "/dm/" + room.id);
+      } catch {
+        // ignore
+      }
+    },
+    [user.id, setConversations],
   );
 
   const handleLeaveVoice = useCallback(() => {
@@ -134,13 +186,18 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   // Update browser tab title with current channel
   useEffect(() => {
     if (currentRoom) {
-      document.title = `#${currentRoom.name} - Banter`;
+      if (currentRoom.type === "dm") {
+        const recipient = getDMRecipient(currentRoom);
+        document.title = recipient ? `${recipient.username} - Banter` : "DM - Banter";
+      } else {
+        document.title = `#${currentRoom.name} - Banter`;
+      }
     } else {
       document.title = "Banter";
     }
-  }, [currentRoom]);
+  }, [currentRoom, getDMRecipient]);
 
-  // Browser notifications for mentions
+  // Browser notifications for mentions and DMs
   useEffect(() => {
     return addListener("new_message", (payload) => {
       const { roomId, mentions } = payload as {
@@ -148,10 +205,27 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         msgId: string;
         mentions?: string[];
       };
-      if (!mentions?.includes(user.id)) return;
       if (currentRoomRef.current?.id === roomId) return;
       if (!("Notification" in window) || Notification.permission !== "granted") return;
 
+      // Check if this is a DM
+      const dmConv = conversations.find((c) => c.room.id === roomId);
+      if (dmConv) {
+        const sender = dmConv.members.find((m) => m.id !== user.id);
+        const notification = new Notification(`Message from ${sender?.username ?? "someone"}`, {
+          body: "You received a direct message",
+          tag: `dm-${roomId}`,
+        });
+        notification.onclick = () => {
+          window.focus();
+          handleSelectRoom(dmConv.room);
+          notification.close();
+        };
+        return;
+      }
+
+      // Regular channel mention notification
+      if (!mentions?.includes(user.id)) return;
       listRooms().then((rooms) => {
         const room = rooms.find((r) => r.id === roomId);
         const channelName = room ? `#${room.name}` : "a channel";
@@ -166,7 +240,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         };
       });
     });
-  }, [addListener, user.id, handleSelectRoom]);
+  }, [addListener, user.id, handleSelectRoom, conversations]);
 
   return (
     <LiveKitRoom
@@ -191,6 +265,8 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         onLeaveVoice={handleLeaveVoice}
         hasUnread={hasUnread}
         getMentionCount={getMentionCount}
+        onSendMessage={handleSendDM}
+        conversations={conversations}
       >
         {settingsRoom ? (
           <RoomSettings
@@ -216,6 +292,8 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
               lastReadMsgId={getLastReadMsgId(currentRoom.id)}
               onMarkRead={markRead}
               currentUserId={user.id}
+              dmRecipient={getDMRecipient(currentRoom)}
+              onSendMessage={handleSendDM}
             />
           )
         ) : (

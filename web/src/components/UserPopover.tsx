@@ -9,9 +9,11 @@ interface Props {
   x: number;
   y: number;
   onClose: () => void;
+  currentUserId?: string;
+  onSendMessage?: (user: User) => void;
 }
 
-export default function UserPopover({ user, x, y, onClose }: Props) {
+export default function UserPopover({ user, x, y, onClose, currentUserId, onSendMessage }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,8 +26,9 @@ export default function UserPopover({ user, x, y, onClose }: Props) {
     return () => document.removeEventListener("mousedown", handle);
   }, [onClose]);
 
+  const showMessageBtn = onSendMessage && currentUserId && user.id !== currentUserId;
   const cardW = 220;
-  const cardH = 100;
+  const cardH = showMessageBtn ? 140 : 100;
   const left = Math.min(x, window.innerWidth - cardW - 8);
   const top = Math.min(y, window.innerHeight - cardH - 8);
 
@@ -52,6 +55,17 @@ export default function UserPopover({ user, x, y, onClose }: Props) {
           </div>
         </div>
       </div>
+      {showMessageBtn && (
+        <button
+          style={styles.messageBtn}
+          onClick={() => {
+            onSendMessage(user);
+            onClose();
+          }}
+        >
+          Message
+        </button>
+      )}
     </div>
   );
 }
@@ -102,5 +116,16 @@ const styles: Record<string, React.CSSProperties> = {
   statusText: {
     fontSize: 12,
     color: "var(--text-secondary)",
+  },
+  messageBtn: {
+    width: "100%",
+    padding: "6px 0",
+    background: "var(--accent)",
+    color: "white",
+    border: "none",
+    borderRadius: 4,
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: "pointer",
   },
 };

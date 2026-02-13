@@ -11,9 +11,11 @@ const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
 
 interface Props {
   refreshToken?: number;
+  currentUserId?: string;
+  onSendMessage?: (user: User) => void;
 }
 
-export default function MemberList({ refreshToken }: Props = {}) {
+export default function MemberList({ refreshToken, currentUserId, onSendMessage }: Props) {
   const { toggle, wide } = useMembersDrawer();
   const [users, setUsers] = useState<User[]>([]);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
@@ -71,6 +73,8 @@ export default function MemberList({ refreshToken }: Props = {}) {
           x={popover.x}
           y={popover.y}
           onClose={() => setPopover(null)}
+          currentUserId={currentUserId}
+          onSendMessage={onSendMessage}
         />
       )}
     </div>
