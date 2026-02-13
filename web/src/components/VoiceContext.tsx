@@ -1,6 +1,6 @@
-import { createContext, useContext, useState, useRef, useCallback } from "react";
+import { createContext, useContext, useState, useRef, useCallback, useEffect } from "react";
 import type { Room } from "../types";
-import { getToken } from "../api/client";
+import { getToken, voiceJoin, voiceLeave } from "../api/client";
 
 interface VoiceState {
   voiceRoom: Room | null;
@@ -31,6 +31,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const voiceRoomRef = useRef<Room | null>(null);
 
   const leaveVoice = useCallback(() => {
+    const oldRoom = voiceRoomRef.current;
+    if (oldRoom) {
+      voiceLeave(oldRoom.id).catch(() => {});
+    }
     requestId.current++;
     voiceRoomRef.current = null;
     setVoiceRoom(null);
@@ -41,6 +45,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const joinVoice = useCallback((room: Room) => {
+    const oldRoom = voiceRoomRef.current;
+    if (oldRoom && oldRoom.id !== room.id) {
+      voiceLeave(oldRoom.id).catch(() => {});
+    }
+
     const id = ++requestId.current;
     voiceRoomRef.current = room;
     setVoiceRoom(room);
@@ -54,6 +63,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     getToken(room.name)
       .then((data) => {
         if (requestId.current !== id) return;
+        voiceJoin(room.id).catch(() => {});
         setToken(data.token);
         setWsUrl(data.wsUrl);
         setConnecting(false);
@@ -77,6 +87,18 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     if (voiceRoomRef.current) return;
     leaveVoice();
   }, [leaveVoice]);
+
+  // Notify server on tab close via sendBeacon
+  useEffect(() => {
+    const handler = () => {
+      const room = voiceRoomRef.current;
+      if (room) {
+        navigator.sendBeacon(`/api/rooms/${room.id}/voice-leave`);
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
 
   return (
     <VoiceContext.Provider value={{ voiceRoom, token, wsUrl, connecting, error, joinVoice, leaveVoice, handleDisconnected }}>

@@ -3,6 +3,7 @@ import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import type { Room, User } from "./types";
 import { getMe, listRooms } from "./api/client";
 import { VoiceProvider, useVoice } from "./components/VoiceContext";
+import { GlobalEventsProvider } from "./contexts/GlobalEventsContext";
 import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
@@ -35,7 +36,9 @@ export default function App() {
 
   return (
     <VoiceProvider>
-      <AppInner user={user} onLogout={() => setUser(null)} onUserUpdate={setUser} />
+      <GlobalEventsProvider>
+        <AppInner user={user} onLogout={() => setUser(null)} onUserUpdate={setUser} />
+      </GlobalEventsProvider>
     </VoiceProvider>
   );
 }
