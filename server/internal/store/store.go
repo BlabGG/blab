@@ -72,4 +72,5 @@ type ConversationStore interface {
 	ListForUser(userID string) ([]*model.Room, error)
 	GetMembers(roomID string) ([]string, error)
 	IsMember(roomID, userID string) (bool, error)
+	AddMembers(roomID string, userIDs []string) error
 }
