@@ -56,3 +56,8 @@ type ReadPositionStore interface {
 	Set(userID, roomID, lastReadMsgID string) error
 	List(userID string) ([]ReadPosition, error)
 }
+
+type MentionStore interface {
+	Create(messageID, userID, roomID string) error
+	CountUnreadByRoom(userID string) (map[string]int, error)
+}

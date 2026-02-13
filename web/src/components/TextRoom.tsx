@@ -1,26 +1,33 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room, Message } from "../types";
-import { listMessages, sendMessage, connectRoomWS } from "../api/client";
+import type { Room, Message, User } from "../types";
+import { listMessages, sendMessage, connectRoomWS, listUsers } from "../api/client";
 import { UsersIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import MessageContent from "./MessageContent";
+import MentionAutocomplete from "./MentionAutocomplete";
 
 interface Props {
   room: Room;
   lastReadMsgId: string | null;
   onMarkRead: (roomId: string, msgId: string) => void;
+  currentUserId: string;
 }
 
-export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
+export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserId }: Props) {
   const { toggle, wide } = useMembersDrawer();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [oldestId, setOldestId] = useState<string | undefined>(undefined);
   const [hasMore, setHasMore] = useState(true);
+  const [users, setUsers] = useState<User[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
+
+  useEffect(() => {
+    listUsers().then(setUsers).catch(() => {});
+  }, []);
 
   const loadMessages = useCallback(async () => {
     try {
@@ -167,12 +174,19 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
                   <div style={styles.unreadLine} />
                 </div>
               )}
-              <div style={styles.message}>
+              <div
+                style={{
+                  ...styles.message,
+                  ...(msg.mentions?.includes(currentUserId)
+                    ? styles.mentionHighlight
+                    : {}),
+                }}
+              >
                 <span style={styles.username}>{msg.username}</span>
                 <span style={styles.timestamp}>
                   {new Date(msg.createdAt).toLocaleTimeString()}
                 </span>
-                <MessageContent content={msg.content} />
+                <MessageContent content={msg.content} users={users} />
               </div>
             </div>
           );
@@ -180,12 +194,17 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
         <div ref={bottomRef} />
       </div>
       <form onSubmit={handleSend} style={styles.inputBar}>
-        <input
+        <MentionAutocomplete
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={setInput}
+          onSubmit={() => {
+            const trimmed = input.trim();
+            if (!trimmed || sending) return;
+            handleSend({ preventDefault: () => {} } as React.FormEvent);
+          }}
+          users={users}
           placeholder={`Message #${room.name}`}
-          maxLength={2000}
-          style={styles.input}
+          disabled={sending}
         />
         <button type="submit" disabled={!input.trim() || sending} style={styles.sendBtn}>
           Send
@@ -265,6 +284,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   message: {
     lineHeight: 1.4,
+    padding: "4px 8px",
+    borderRadius: 4,
+    margin: "0 -8px",
+  },
+  mentionHighlight: {
+    background: "rgba(124, 58, 237, 0.08)",
   },
   username: {
     fontWeight: 600,

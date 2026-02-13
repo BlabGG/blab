@@ -25,6 +25,7 @@ interface Props {
   onDragLeave: (e: React.DragEvent) => void;
   onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
   hasUnread: (roomId: string) => boolean;
+  getMentionCount: (roomId: string) => number;
 }
 
 export default function RoomSection({
@@ -49,6 +50,7 @@ export default function RoomSection({
   onDragLeave,
   onParticipantClick,
   hasUnread,
+  getMentionCount,
 }: Props) {
   return (
     <>
@@ -88,6 +90,7 @@ export default function RoomSection({
                 room={room}
                 isActive={room.id === currentRoomId}
                 hasUnread={section === "text" && hasUnread(room.id)}
+                mentionCount={section === "text" ? getMentionCount(room.id) : undefined}
                 onClick={() => onSelectRoom(room)}
                 onSettings={() => onOpenSettings(room)}
                 onDragStart={() => onDragStart(section, index)}

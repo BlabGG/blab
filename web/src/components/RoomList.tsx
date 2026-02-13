@@ -18,9 +18,10 @@ interface Props {
   onOpenSettings: (room: Room) => void;
   onLeaveVoice: () => void;
   hasUnread: (roomId: string) => boolean;
+  getMentionCount: (roomId: string) => number;
 }
 
-export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, hasUnread }: Props) {
+export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, hasUnread, getMentionCount }: Props) {
   const { voiceRoom } = useVoice();
   const lkParticipants = useParticipants();
   const lkRoom = useRoomContext();
@@ -63,6 +64,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
     onDragLeave: handleDragLeave,
     onParticipantClick: handleParticipantClick,
     hasUnread,
+    getMentionCount,
   };
 
   return (

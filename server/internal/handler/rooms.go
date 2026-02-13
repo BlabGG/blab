@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/websocket"
@@ -23,16 +24,20 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+var mentionRegex = regexp.MustCompile(`@(\w+)`)
+
 type RoomHandler struct {
 	store     store.RoomStore
 	messages  store.MessageStore
+	users     store.UserStore
+	mentions  store.MentionStore
 	lk        *lkservice.Service
 	hub       *hub.Hub
 	globalHub *hub.GlobalHub
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, lk: lk, hub: h, globalHub: g}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, lk: lk, hub: h, globalHub: g}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -251,8 +256,36 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to send message"}`, http.StatusInternalServerError)
 		return
 	}
+
+	// Parse @mentions from content
+	var mentionedUserIDs []string
+	matches := mentionRegex.FindAllStringSubmatch(req.Content, -1)
+	if len(matches) > 0 {
+		seen := make(map[string]bool)
+		for _, m := range matches {
+			username := m[1]
+			if seen[username] {
+				continue
+			}
+			seen[username] = true
+			mentioned, _, err := h.users.GetByUsername(username)
+			if err != nil {
+				continue
+			}
+			if err := h.mentions.Create(msg.ID, mentioned.ID, roomID); err != nil {
+				log.Printf("create mention: %v", err)
+			}
+			mentionedUserIDs = append(mentionedUserIDs, mentioned.ID)
+		}
+	}
+	msg.Mentions = mentionedUserIDs
+
 	go h.hub.Broadcast(roomID, msg)
-	go h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]string{"roomId": roomID, "msgId": msg.ID}})
+	go h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{
+		"roomId":   roomID,
+		"msgId":    msg.ID,
+		"mentions": mentionedUserIDs,
+	}})
 	writeJSON(w, http.StatusCreated, msg)
 }
 

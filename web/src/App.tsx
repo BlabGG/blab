@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import type { Room, User } from "./types";
 import { getMe, listRooms } from "./api/client";
 import { VoiceProvider, useVoice } from "./components/VoiceContext";
-import { GlobalEventsProvider } from "./contexts/GlobalEventsContext";
+import { GlobalEventsProvider, useGlobalEvents } from "./contexts/GlobalEventsContext";
 import AuthScreen from "./components/AuthScreen";
 import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
@@ -53,7 +53,10 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
   const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
   const { voiceRoom, token, wsUrl, joinVoice, leaveVoice, handleDisconnected } = useVoice();
-  const { hasUnread, getLastReadMsgId, markRead } = useUnreadTracking(currentRoom?.id);
+  const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
+  const { addListener } = useGlobalEvents();
+  const currentRoomRef = useRef(currentRoom);
+  currentRoomRef.current = currentRoom;
 
   // Select first text channel on mount
   useEffect(() => {
@@ -63,6 +66,13 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         if (firstText) setCurrentRoom(firstText);
       })
       .catch(() => {});
+  }, []);
+
+  // Request notification permission on mount
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
   }, []);
 
   const handleSelectRoom = useCallback(
@@ -91,6 +101,34 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     }
   }, [leaveVoice, currentRoom]);
 
+  // Browser notifications for mentions
+  useEffect(() => {
+    return addListener("new_message", (payload) => {
+      const { roomId, mentions } = payload as {
+        roomId: string;
+        msgId: string;
+        mentions?: string[];
+      };
+      if (!mentions?.includes(user.id)) return;
+      if (currentRoomRef.current?.id === roomId) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      listRooms().then((rooms) => {
+        const room = rooms.find((r) => r.id === roomId);
+        const channelName = room ? `#${room.name}` : "a channel";
+        const notification = new Notification(`Mentioned in ${channelName}`, {
+          body: "You were mentioned in a message",
+          tag: `mention-${roomId}`,
+        });
+        notification.onclick = () => {
+          window.focus();
+          if (room) handleSelectRoom(room);
+          notification.close();
+        };
+      });
+    });
+  }, [addListener, user.id, handleSelectRoom]);
+
   return (
     <LiveKitRoom
       serverUrl={wsUrl ?? undefined}
@@ -113,6 +151,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         onOpenSettings={setSettingsRoom}
         onLeaveVoice={handleLeaveVoice}
         hasUnread={hasUnread}
+        getMentionCount={getMentionCount}
       >
         {settingsRoom ? (
           <RoomSettings
@@ -137,6 +176,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
               room={currentRoom}
               lastReadMsgId={getLastReadMsgId(currentRoom.id)}
               onMarkRead={markRead}
+              currentUserId={user.id}
             />
           )
         ) : (
