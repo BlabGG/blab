@@ -31,13 +31,14 @@ type RoomHandler struct {
 	messages  store.MessageStore
 	users     store.UserStore
 	mentions  store.MentionStore
+	reactions store.ReactionStore
 	lk        *lkservice.Service
 	hub       *hub.Hub
 	globalHub *hub.GlobalHub
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, lk: lk, hub: h, globalHub: g}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, rs store.ReactionStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, reactions: rs, lk: lk, hub: h, globalHub: g}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -214,6 +215,24 @@ func (h *RoomHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to list messages"}`, http.StatusInternalServerError)
 		return
 	}
+
+	if len(messages) > 0 {
+		msgIDs := make([]string, len(messages))
+		for i, m := range messages {
+			msgIDs[i] = m.ID
+		}
+		reactionMap, err := h.reactions.ListForMessages(msgIDs)
+		if err != nil {
+			log.Printf("list reactions: %v", err)
+		} else {
+			for _, m := range messages {
+				if r, ok := reactionMap[m.ID]; ok {
+					m.Reactions = r
+				}
+			}
+		}
+	}
+
 	writeJSON(w, http.StatusOK, messages)
 }
 
@@ -287,6 +306,51 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		"mentions": mentionedUserIDs,
 	}})
 	writeJSON(w, http.StatusCreated, msg)
+}
+
+func (h *RoomHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+	messageID := chi.URLParam(r, "messageID")
+
+	var req struct {
+		Emoji string `json:"emoji"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Emoji == "" {
+		http.Error(w, `{"error":"emoji is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		return
+	}
+
+	added, err := h.reactions.Toggle(messageID, user.ID, req.Emoji)
+	if err != nil {
+		http.Error(w, `{"error":"failed to toggle reaction"}`, http.StatusInternalServerError)
+		return
+	}
+
+	reactionMap, err := h.reactions.ListForMessages([]string{messageID})
+	if err != nil {
+		http.Error(w, `{"error":"failed to load reactions"}`, http.StatusInternalServerError)
+		return
+	}
+	reactions := reactionMap[messageID]
+
+	go h.hub.BroadcastEvent(roomID, hub.RoomEvent{
+		Type: "reaction_update",
+		Payload: map[string]interface{}{
+			"messageId": messageID,
+			"reactions": reactions,
+		},
+	})
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"added":     added,
+		"reactions": reactions,
+	})
 }
 
 func (h *RoomHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {

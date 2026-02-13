@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room, Message, User } from "../types";
-import { listMessages, sendMessage, connectRoomWS, listUsers } from "../api/client";
-import { UsersIcon } from "@heroicons/react/24/outline";
+import type { Room, Message, Reaction, User } from "../types";
+import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
+import { UsersIcon, FaceSmileIcon } from "@heroicons/react/24/outline";
+import EmojiPicker, { Theme } from "emoji-picker-react";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import MessageContent from "./MessageContent";
 import MentionAutocomplete from "./MentionAutocomplete";
@@ -24,6 +25,9 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const [hasMore, setHasMore] = useState(true);
   const [users, setUsers] = useState<User[]>([]);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
+  const [hoveredMsgId, setHoveredMsgId] = useState<string | null>(null);
+  const [pickerMsgId, setPickerMsgId] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
@@ -62,14 +66,22 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
     function connect() {
       ws = connectRoomWS(room.id);
       ws.onmessage = (ev) => {
-        const msg: Message = JSON.parse(ev.data);
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === msg.id)) return prev;
-          return [...prev, msg];
-        });
-        shouldScroll.current = true;
-        lastReadRef.current = msg.id;
-        onMarkRead(room.id, msg.id);
+        const event = JSON.parse(ev.data) as { type: string; payload: unknown };
+        if (event.type === "new_message") {
+          const msg = event.payload as Message;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === msg.id)) return prev;
+            return [...prev, msg];
+          });
+          shouldScroll.current = true;
+          lastReadRef.current = msg.id;
+          onMarkRead(room.id, msg.id);
+        } else if (event.type === "reaction_update") {
+          const { messageId, reactions } = event.payload as { messageId: string; reactions: Reaction[] | null };
+          setMessages((prev) =>
+            prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
+          );
+        }
       };
       ws.onclose = () => {
         if (unmounted) return;
@@ -143,6 +155,27 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
     shouldScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50;
   };
 
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
+    try {
+      const { reactions } = await toggleReaction(room.id, messageId, emoji);
+      setMessages((prev) =>
+        prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
+      );
+    } catch { /* ignore */ }
+  };
+
+  // Close emoji picker on outside click
+  useEffect(() => {
+    if (!pickerMsgId) return;
+    const handler = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPickerMsgId(null);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [pickerMsgId]);
+
   return (
     <div style={styles.container}>
       <div style={styles.header}>
@@ -168,9 +201,15 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             messages[i - 1].id === lastReadRef.current &&
             lastReadRef.current !== messages[messages.length - 1].id;
           const sender = users.find((u) => u.id === msg.userId);
+          const isHovered = hoveredMsgId === msg.id;
 
           return (
-            <div key={msg.id}>
+            <div
+              key={msg.id}
+              onMouseEnter={() => setHoveredMsgId(msg.id)}
+              onMouseLeave={() => { if (pickerMsgId !== msg.id) setHoveredMsgId(null); }}
+              style={{ position: "relative" }}
+            >
               {showSeparator && (
                 <div style={styles.unreadSeparator}>
                   <div style={styles.unreadLine} />
@@ -184,6 +223,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
                   ...(msg.mentions?.includes(currentUserId)
                     ? styles.mentionHighlight
                     : {}),
+                  ...(isHovered ? styles.messageHovered : {}),
                 }}
               >
                 {sender && <Avatar user={sender} size={32} />}
@@ -204,8 +244,43 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
                     </span>
                   </div>
                   <MessageContent content={msg.content} users={users} />
+                  {msg.reactions && msg.reactions.length > 0 && (
+                    <div style={styles.reactionsRow}>
+                      {msg.reactions.map((r) => (
+                        <ReactionChip
+                          key={r.emoji}
+                          reaction={r}
+                          active={r.userIds.includes(currentUserId)}
+                          users={users}
+                          onClick={() => handleToggleReaction(msg.id, r.emoji)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
+                {isHovered && (
+                  <button
+                    style={styles.reactionBtn}
+                    onClick={() => setPickerMsgId(pickerMsgId === msg.id ? null : msg.id)}
+                    aria-label="Add reaction"
+                  >
+                    <FaceSmileIcon style={{ width: 18, height: 18 }} />
+                  </button>
+                )}
               </div>
+              {pickerMsgId === msg.id && (
+                <div ref={pickerRef} style={styles.pickerWrap}>
+                  <EmojiPicker
+                    theme={Theme.DARK}
+                    onEmojiClick={(emojiData) => {
+                      handleToggleReaction(msg.id, emojiData.emoji);
+                      setPickerMsgId(null);
+                    }}
+                    width={320}
+                    height={400}
+                  />
+                </div>
+              )}
             </div>
           );
         })}
@@ -234,6 +309,38 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
           sending={sending}
         />
       </form>
+    </div>
+  );
+}
+
+function ReactionChip({ reaction, active, users, onClick }: {
+  reaction: Reaction;
+  active: boolean;
+  users: User[];
+  onClick: () => void;
+}) {
+  const [showTooltip, setShowTooltip] = useState(false);
+  const names = reaction.userIds
+    .map((id) => users.find((u) => u.id === id)?.username ?? "Unknown")
+    .join(", ");
+
+  return (
+    <div style={{ position: "relative", display: "inline-block" }}>
+      <button
+        style={{
+          ...styles.reactionChip,
+          ...(active ? styles.reactionChipActive : {}),
+        }}
+        onClick={onClick}
+        onMouseEnter={() => setShowTooltip(true)}
+        onMouseLeave={() => setShowTooltip(false)}
+      >
+        <span>{reaction.emoji}</span>
+        <span style={styles.reactionCount}>{reaction.count}</span>
+      </button>
+      {showTooltip && (
+        <div style={styles.reactionTooltip}>{names}</div>
+      )}
     </div>
   );
 }
@@ -342,5 +449,71 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inputBar: {
     padding: "8px 8px",
+  },
+  messageHovered: {
+    background: "rgba(255,255,255,0.02)",
+  },
+  reactionBtn: {
+    position: "absolute" as const,
+    top: 2,
+    right: 2,
+    background: "var(--bg-tertiary)",
+    border: "1px solid var(--border)",
+    borderRadius: 4,
+    color: "var(--text-secondary)",
+    cursor: "pointer",
+    padding: "2px 4px",
+    display: "flex",
+    alignItems: "center",
+  },
+  pickerWrap: {
+    position: "absolute" as const,
+    right: 0,
+    bottom: "100%",
+    zIndex: 100,
+    marginBottom: 4,
+  },
+  reactionsRow: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    gap: 4,
+    marginTop: 4,
+  },
+  reactionChip: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    padding: "2px 8px",
+    borderRadius: 12,
+    border: "1px solid var(--border)",
+    background: "var(--bg-tertiary)",
+    cursor: "pointer",
+    fontSize: 13,
+    color: "var(--text-primary)",
+    lineHeight: 1.4,
+  },
+  reactionChipActive: {
+    borderColor: "var(--accent)",
+    background: "rgba(124, 58, 237, 0.12)",
+  },
+  reactionCount: {
+    fontSize: 12,
+    color: "var(--text-secondary)",
+  },
+  reactionTooltip: {
+    position: "absolute" as const,
+    bottom: "100%",
+    left: "50%",
+    transform: "translateX(-50%)",
+    background: "var(--bg-primary)",
+    border: "1px solid var(--border)",
+    borderRadius: 4,
+    padding: "4px 8px",
+    fontSize: 12,
+    color: "var(--text-primary)",
+    whiteSpace: "nowrap" as const,
+    zIndex: 101,
+    marginBottom: 4,
+    pointerEvents: "none" as const,
   },
 };

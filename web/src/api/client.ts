@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message, RoomUnread } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread } from "../types";
 
 const API_BASE = "/api";
 
@@ -102,6 +102,13 @@ export function sendMessage(roomID: string, content: string): Promise<Message> {
   return request<Message>(`/rooms/${roomID}/messages`, {
     method: "POST",
     body: JSON.stringify({ content }),
+  });
+}
+
+export function toggleReaction(roomID: string, messageID: string, emoji: string): Promise<{ added: boolean; reactions: Reaction[] }> {
+  return request(`/rooms/${roomID}/messages/${messageID}/reactions`, {
+    method: "PUT",
+    body: JSON.stringify({ emoji }),
   });
 }
 

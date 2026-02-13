@@ -24,6 +24,12 @@ export interface User {
   avatarUrl?: string;
 }
 
+export interface Reaction {
+  emoji: string;
+  count: number;
+  userIds: string[];
+}
+
 export interface Message {
   id: string;
   roomId: string;
@@ -32,6 +38,7 @@ export interface Message {
   content: string;
   createdAt: string;
   mentions?: string[];
+  reactions?: Reaction[];
 }
 
 export interface AuthResponse {
