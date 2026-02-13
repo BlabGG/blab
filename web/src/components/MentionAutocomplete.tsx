@@ -57,6 +57,21 @@ export default function MentionAutocomplete({
     checkForMention();
   }, [value, checkForMention]);
 
+  // Auto-resize textarea up to 30vh, then scroll
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const maxHeight = window.innerHeight * 0.3;
+    if (textarea.scrollHeight > maxHeight) {
+      textarea.style.height = maxHeight + "px";
+      textarea.style.overflowY = "auto";
+    } else {
+      textarea.style.height = textarea.scrollHeight + "px";
+      textarea.style.overflowY = "hidden";
+    }
+  }, [value]);
+
   const insertMention = (username: string) => {
     if (mentionStart < 0) return;
     const before = value.slice(0, mentionStart);
@@ -170,7 +185,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inputContainer: {
     display: "flex",
-    alignItems: "center",
+    alignItems: "flex-end",
     background: "var(--bg-primary)",
     border: "1px solid var(--border)",
     borderRadius: "var(--radius)",
@@ -183,10 +198,9 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "10px 14px",
     fontSize: 14,
     resize: "none",
-    overflow: "hidden",
+    overflowY: "hidden",
     lineHeight: 1.4,
     boxSizing: "border-box",
-    height: 40,
     background: "transparent",
     border: "none",
     color: "inherit",
@@ -203,6 +217,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 6,
     border: "none",
     cursor: "pointer",
+    marginBottom: 4,
   },
   dropdown: {
     position: "absolute",
