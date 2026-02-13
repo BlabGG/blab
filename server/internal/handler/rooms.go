@@ -102,13 +102,14 @@ func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	var req struct {
-		Name string `json:"name"`
+		Name         string `json:"name"`
+		AudioQuality string `json:"audioQuality"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		http.Error(w, `{"error":"name is required"}`, http.StatusBadRequest)
 		return
 	}
-	room, err := h.store.Update(id, req.Name)
+	room, err := h.store.Update(id, req.Name, req.AudioQuality)
 	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
 		return

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
+import { AudioPresets } from "livekit-client";
 import type { Room, User } from "./types";
 import { getMe, listRooms, getRoom, findOrCreateConversation } from "./api/client";
 import { VoiceProvider, useVoice } from "./components/VoiceContext";
@@ -265,6 +266,13 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     });
   }, [addListener, user.id, handleSelectRoom, conversations]);
 
+  const audioPreset =
+    voiceRoom?.audioQuality === "low"
+      ? AudioPresets.speech
+      : voiceRoom?.audioQuality === "high"
+        ? AudioPresets.musicHighQuality
+        : AudioPresets.music;
+
   return (
     <LiveKitRoom
       serverUrl={wsUrl ?? undefined}
@@ -272,7 +280,7 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       connect={!!token && !!wsUrl}
       audio={true}
       video={false}
-      options={{ webAudioMix: true }}
+      options={{ webAudioMix: true, publishDefaults: { audioPreset } }}
       style={{ display: "contents" }}
       onDisconnected={handleDisconnected}
       onError={(err) => console.error("[LiveKit] error:", err)}

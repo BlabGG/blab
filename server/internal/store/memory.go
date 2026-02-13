@@ -71,7 +71,7 @@ func (s *MemoryRoomStore) Get(id string) (*model.Room, error) {
 	return r, nil
 }
 
-func (s *MemoryRoomStore) Update(id, name string) (*model.Room, error) {
+func (s *MemoryRoomStore) Update(id, name, audioQuality string) (*model.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -80,6 +80,7 @@ func (s *MemoryRoomStore) Update(id, name string) (*model.Room, error) {
 		return nil, ErrNotFound
 	}
 	r.Name = name
+	r.AudioQuality = audioQuality
 	return r, nil
 }
 

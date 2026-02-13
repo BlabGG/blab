@@ -14,7 +14,7 @@ type RoomStore interface {
 	Create(name string, roomType string) (*model.Room, error)
 	List() ([]*model.Room, error)
 	Get(id string) (*model.Room, error)
-	Update(id, name string) (*model.Room, error)
+	Update(id, name, audioQuality string) (*model.Room, error)
 	Delete(id string) error
 	Reorder(ids []string) error
 }

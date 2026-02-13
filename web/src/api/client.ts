@@ -71,7 +71,7 @@ export function getRoom(roomID: string): Promise<Room> {
   return request<Room>(`/rooms/${roomID}`);
 }
 
-export function updateRoom(roomID: string, data: { name: string }): Promise<Room> {
+export function updateRoom(roomID: string, data: { name: string; audioQuality?: string }): Promise<Room> {
   return request<Room>(`/rooms/${roomID}`, {
     method: "PATCH",
     body: JSON.stringify(data),
