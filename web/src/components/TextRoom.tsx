@@ -99,7 +99,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     if (shouldScroll.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      bottomRef.current?.scrollIntoView({ behavior: "auto" });
     }
   }, [messages]);
 
@@ -247,10 +247,10 @@ const styles: Record<string, React.CSSProperties> = {
   messages: {
     flex: 1,
     overflow: "auto",
-    padding: "16px 24px",
+    padding: "16px 16px",
     display: "flex",
     flexDirection: "column",
-    gap: 12,
+    gap: 8,
   },
   loadMore: {
     alignSelf: "center",

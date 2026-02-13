@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { User } from "../types";
 import Avatar from "./Avatar";
+import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 
 interface Props {
   value: string;
@@ -27,6 +28,7 @@ export default function MentionAutocomplete({
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStart, setMentionStart] = useState(-1);
   const [focused, setFocused] = useState(false);
+  const [sendBtnHovered, setSendBtnHovered] = useState(false);
 
   const filteredUsers = users.filter((u) =>
     u.username.toLowerCase().startsWith(mentionQuery.toLowerCase())
@@ -167,10 +169,17 @@ export default function MentionAutocomplete({
         <button
           type="submit"
           disabled={!value.trim() || sending}
-          style={styles.sendBtn}
+          style={{
+            ...styles.sendBtn,
+            filter: sendBtnHovered && value.trim() ? "brightness(0.8)" : "none",
+            opacity: !value.trim() || sending ? 0.7 : 1,
+            transition: "filter 0.15s ease, opacity 0.15s ease",
+          }}
           onMouseDown={(e) => e.preventDefault()}
+          onMouseEnter={() => setSendBtnHovered(true)}
+          onMouseLeave={() => setSendBtnHovered(false)}
         >
-          Send
+          <PaperAirplaneIcon style={{ width: 18, height: 18 }} />
         </button>
       </div>
     </div>
@@ -185,7 +194,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inputContainer: {
     display: "flex",
-    alignItems: "flex-end",
+    alignItems: "center",
     background: "var(--bg-primary)",
     border: "1px solid var(--border)",
     borderRadius: "var(--radius)",
@@ -210,14 +219,16 @@ const styles: Record<string, React.CSSProperties> = {
   sendBtn: {
     background: "var(--accent)",
     color: "white",
-    padding: "6px 16px",
+    padding: "8px",
     fontWeight: 600,
     fontSize: 14,
     flexShrink: 0,
     borderRadius: 6,
     border: "none",
     cursor: "pointer",
-    marginBottom: 4,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   dropdown: {
     position: "absolute",
