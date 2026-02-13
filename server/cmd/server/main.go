@@ -52,7 +52,10 @@ func main() {
 	}
 
 	chatHub := hub.New()
-	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk, chatHub)
+	globalHub := hub.NewGlobal()
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, lk, chatHub, globalHub)
+	eventsHandler := handler.NewEventsHandler(globalHub)
+	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
 	tokenHandler := handler.NewTokenHandler(lk)
 	authHandler := handler.NewAuthHandler(userStore)
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
@@ -88,6 +91,8 @@ func main() {
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(userStore))
 
+		r.Get("/api/events", eventsHandler.HandleWebSocket)
+
 		r.Post("/api/avatar", avatarHandler.Upload)
 		r.Delete("/api/avatar", avatarHandler.Delete)
 
@@ -102,6 +107,8 @@ func main() {
 			r.Get("/{roomID}/messages", roomHandler.ListMessages)
 			r.Post("/{roomID}/messages", roomHandler.SendMessage)
 			r.Get("/{roomID}/ws", roomHandler.HandleWebSocket)
+			r.Post("/{roomID}/voice-join", voiceStatusHandler.Join)
+			r.Post("/{roomID}/voice-leave", voiceStatusHandler.Leave)
 			r.Put("/{roomID}/read-position", readPositionHandler.MarkRead)
 		})
 

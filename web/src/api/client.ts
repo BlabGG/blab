@@ -165,3 +165,13 @@ export function markRoomRead(roomID: string, lastReadMsgId: string): Promise<voi
     body: JSON.stringify({ lastReadMsgId }),
   });
 }
+
+// Voice Status
+
+export function voiceJoin(roomID: string): Promise<void> {
+  return request<void>(`/rooms/${roomID}/voice-join`, { method: "POST" });
+}
+
+export function voiceLeave(roomID: string): Promise<void> {
+  return request<void>(`/rooms/${roomID}/voice-leave`, { method: "POST" });
+}

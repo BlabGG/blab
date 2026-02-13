@@ -24,14 +24,15 @@ var upgrader = websocket.Upgrader{
 }
 
 type RoomHandler struct {
-	store    store.RoomStore
-	messages store.MessageStore
-	lk       *lkservice.Service
-	hub      *hub.Hub
+	store     store.RoomStore
+	messages  store.MessageStore
+	lk        *lkservice.Service
+	hub       *hub.Hub
+	globalHub *hub.GlobalHub
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service, h *hub.Hub) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, lk: lk, hub: h}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, lk: lk, hub: h, globalHub: g}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +74,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to create room"}`, http.StatusInternalServerError)
 		return
 	}
+	go h.globalHub.Broadcast(hub.Event{Type: "room_created", Payload: room})
 	writeJSON(w, http.StatusCreated, room)
 }
 
@@ -108,6 +110,7 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to update room"}`, http.StatusInternalServerError)
 		return
 	}
+	go h.globalHub.Broadcast(hub.Event{Type: "room_updated", Payload: room})
 	writeJSON(w, http.StatusOK, room)
 }
 
@@ -135,6 +138,7 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to delete room"}`, http.StatusInternalServerError)
 		return
 	}
+	go h.globalHub.Broadcast(hub.Event{Type: "room_deleted", Payload: map[string]string{"roomId": id}})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -150,6 +154,7 @@ func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failed to reorder rooms"}`, http.StatusInternalServerError)
 		return
 	}
+	go h.globalHub.Broadcast(hub.Event{Type: "rooms_reordered", Payload: map[string]interface{}{"roomIds": req.RoomIDs}})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -247,6 +252,7 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go h.hub.Broadcast(roomID, msg)
+	go h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]string{"roomId": roomID, "msgId": msg.ID}})
 	writeJSON(w, http.StatusCreated, msg)
 }
 

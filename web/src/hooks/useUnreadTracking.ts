@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { RoomUnread } from "../types";
 import { listReadPositions, markRoomRead } from "../api/client";
+import { useGlobalEvents } from "../contexts/GlobalEventsContext";
 
 function msgNum(id: string): number {
   const n = parseInt(id.replace("msg_", ""), 10);
@@ -11,8 +12,9 @@ export function useUnreadTracking(currentRoomId: string | null | undefined) {
   const [unreadMap, setUnreadMap] = useState<Map<string, RoomUnread>>(new Map());
   const currentRoomRef = useRef(currentRoomId);
   currentRoomRef.current = currentRoomId;
+  const { addListener, reconnectCount } = useGlobalEvents();
 
-  // Poll for unread state
+  // Fetch on mount + re-fetch on reconnect
   useEffect(() => {
     let cancelled = false;
 
@@ -31,12 +33,27 @@ export function useUnreadTracking(currentRoomId: string | null | undefined) {
     };
 
     poll();
-    const interval = setInterval(poll, 5000);
     return () => {
       cancelled = true;
-      clearInterval(interval);
     };
-  }, []);
+  }, [reconnectCount]);
+
+  // Listen for new_message events to update unread state instantly
+  useEffect(() => {
+    return addListener("new_message", (payload) => {
+      const { roomId, msgId } = payload as { roomId: string; msgId: string };
+      setUnreadMap((prev) => {
+        const next = new Map(prev);
+        const existing = next.get(roomId);
+        next.set(roomId, {
+          roomId,
+          lastReadMsgId: existing?.lastReadMsgId ?? "",
+          latestMsgId: msgId,
+        });
+        return next;
+      });
+    });
+  }, [addListener]);
 
   const hasUnread = useCallback(
     (roomId: string): boolean => {
