@@ -43,17 +43,20 @@ button {
   transition: background 0.2s;
 }
 
-input {
+input,
+textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 12px;
   font-size: 14px;
+  font-family: inherit;
   background: var(--bg-primary);
   color: var(--text-primary);
   outline: none;
 }
 
-input:focus {
+input:focus,
+textarea:focus {
   border-color: var(--accent);
 }
 

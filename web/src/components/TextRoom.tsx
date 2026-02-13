@@ -26,7 +26,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const lastReadRef = useRef(lastReadMsgId);
 
   useEffect(() => {
-    listUsers().then(setUsers).catch(() => {});
+    listUsers().then(setUsers).catch(() => { });
   }, []);
 
   const loadMessages = useCallback(async () => {
@@ -200,15 +200,13 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
           onSubmit={() => {
             const trimmed = input.trim();
             if (!trimmed || sending) return;
-            handleSend({ preventDefault: () => {} } as React.FormEvent);
+            handleSend({ preventDefault: () => { } } as React.FormEvent);
           }}
           users={users}
           placeholder={`Message #${room.name}`}
           disabled={sending}
+          sending={sending}
         />
-        <button type="submit" disabled={!input.trim() || sending} style={styles.sendBtn}>
-          Send
-        </button>
       </form>
     </div>
   );
@@ -305,21 +303,6 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   inputBar: {
-    display: "flex",
-    gap: 8,
-    padding: "12px 24px",
-    borderTop: "1px solid var(--border)",
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    padding: "10px 14px",
-    fontSize: 14,
-  },
-  sendBtn: {
-    background: "var(--accent)",
-    color: "white",
-    padding: "10px 20px",
-    fontWeight: 600,
+    padding: "8px 8px",
   },
 };

@@ -9,6 +9,7 @@ interface Props {
   users: User[];
   placeholder?: string;
   disabled?: boolean;
+  sending?: boolean;
 }
 
 export default function MentionAutocomplete({
@@ -18,12 +19,14 @@ export default function MentionAutocomplete({
   users,
   placeholder,
   disabled,
+  sending,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStart, setMentionStart] = useState(-1);
+  const [focused, setFocused] = useState(false);
 
   const filteredUsers = users.filter((u) =>
     u.username.toLowerCase().startsWith(mentionQuery.toLowerCase())
@@ -103,7 +106,7 @@ export default function MentionAutocomplete({
   };
 
   return (
-    <div style={styles.wrapper}>
+    <div style={styles.outer}>
       {showDropdown && filteredUsers.length > 0 && (
         <div style={styles.dropdown}>
           {filteredUsers.slice(0, 8).map((user, i) => (
@@ -126,35 +129,80 @@ export default function MentionAutocomplete({
           ))}
         </div>
       )}
-      <textarea
-        ref={textareaRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        maxLength={2000}
-        disabled={disabled}
-        rows={1}
-        style={styles.textarea}
-      />
+      <div
+        style={{
+          ...styles.inputContainer,
+          borderColor: focused ? "var(--accent)" : "var(--border)",
+        }}
+        onClick={() => textareaRef.current?.focus()}
+      >
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={placeholder}
+          maxLength={2000}
+          disabled={disabled}
+          rows={1}
+          style={styles.textarea}
+        />
+        <button
+          type="submit"
+          disabled={!value.trim() || sending}
+          style={styles.sendBtn}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          Send
+        </button>
+      </div>
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  wrapper: {
+  outer: {
     position: "relative",
     flex: 1,
     minWidth: 0,
   },
+  inputContainer: {
+    display: "flex",
+    alignItems: "center",
+    background: "var(--bg-primary)",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius)",
+    padding: "0 4px 0 0",
+    cursor: "text",
+  },
   textarea: {
-    width: "100%",
+    flex: 1,
+    minWidth: 0,
     padding: "10px 14px",
     fontSize: 14,
     resize: "none",
     overflow: "hidden",
     lineHeight: 1.4,
     boxSizing: "border-box",
+    height: 40,
+    background: "transparent",
+    border: "none",
+    color: "inherit",
+    outline: "none",
+    fontFamily: "inherit",
+  },
+  sendBtn: {
+    background: "var(--accent)",
+    color: "white",
+    padding: "6px 16px",
+    fontWeight: 600,
+    fontSize: 14,
+    flexShrink: 0,
+    borderRadius: 6,
+    border: "none",
+    cursor: "pointer",
   },
   dropdown: {
     position: "absolute",
