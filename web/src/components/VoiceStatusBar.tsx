@@ -1,6 +1,6 @@
 import { useConnectionState, useLocalParticipant } from "@livekit/components-react";
 import { ConnectionState } from "livekit-client";
-import { MicrophoneIcon, PhoneXMarkIcon } from "@heroicons/react/24/outline";
+import { MicrophoneIcon, PhoneXMarkIcon, VideoCameraIcon } from "@heroicons/react/24/outline";
 import { useVoice } from "./VoiceContext";
 
 interface Props {
@@ -10,12 +10,16 @@ interface Props {
 export default function VoiceStatusBar({ onLeave }: Props) {
   const connectionState = useConnectionState();
   const { voiceRoom } = useVoice();
-  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
 
   if (connectionState !== ConnectionState.Connected || !voiceRoom) return null;
 
   const toggleMute = async () => {
     await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+  };
+
+  const toggleCamera = async () => {
+    await localParticipant.setCameraEnabled(!isCameraEnabled);
   };
 
   return (
@@ -31,6 +35,13 @@ export default function VoiceStatusBar({ onLeave }: Props) {
             width: 16,
             height: 16,
             color: isMicrophoneEnabled ? "var(--text-secondary)" : "var(--danger)",
+          }} />
+        </button>
+        <button onClick={toggleCamera} style={styles.iconBtn} title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
+          <VideoCameraIcon style={{
+            width: 16,
+            height: 16,
+            color: isCameraEnabled ? "var(--success)" : "var(--text-secondary)",
           }} />
         </button>
         <button onClick={onLeave} style={styles.iconBtn} title="Leave voice">

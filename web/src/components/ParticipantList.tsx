@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParticipants } from "@livekit/components-react";
+import { useParticipants, useTracks, VideoTrack } from "@livekit/components-react";
+import { Track } from "livekit-client";
 import { listUsers } from "../api/client";
 import type { User } from "../types";
 import ParticipantTile from "./ParticipantTile";
@@ -7,6 +8,7 @@ import ParticipantTile from "./ParticipantTile";
 export default function ParticipantList() {
   const participants = useParticipants();
   const [users, setUsers] = useState<User[]>([]);
+  const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
 
   useEffect(() => {
     listUsers().then(setUsers).catch(() => {});
@@ -17,16 +19,64 @@ export default function ParticipantList() {
     [users]
   );
 
+  const videoParticipantIds = useMemo(
+    () => new Set(cameraTracks.map((t) => t.participant.identity)),
+    [cameraTracks]
+  );
+
+  const videoParticipants = participants.filter((p) => videoParticipantIds.has(p.identity));
+  const audioOnlyParticipants = participants.filter((p) => !videoParticipantIds.has(p.identity));
+
+  const hasVideo = cameraTracks.length > 0;
+
   return (
     <div style={styles.container}>
-      <h3 style={styles.header}>
-        In Room — {participants.length}
-      </h3>
-      <div style={styles.list}>
-        {participants.map((p) => (
-          <ParticipantTile key={p.sid} participant={p} user={usersByName.get(p.identity)} />
-        ))}
-      </div>
+      {hasVideo && (
+        <>
+          <h3 style={styles.header}>
+            Video — {videoParticipants.length}
+          </h3>
+          <div style={styles.videoGrid}>
+            {cameraTracks.map((trackRef) => {
+              const p = trackRef.participant;
+              return (
+                <div
+                  key={trackRef.publication.trackSid}
+                  style={{
+                    ...styles.videoTile,
+                    borderColor: p.isSpeaking ? "var(--success)" : "var(--border)",
+                  }}
+                >
+                  {trackRef.publication.track ? (
+                    <VideoTrack
+                      trackRef={trackRef}
+                      style={styles.video}
+                    />
+                  ) : (
+                    <div style={styles.videoPlaceholder} />
+                  )}
+                  <div style={styles.nameOverlay}>
+                    {p.identity}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {audioOnlyParticipants.length > 0 && (
+        <>
+          <h3 style={styles.header}>
+            {hasVideo ? `Audio Only — ${audioOnlyParticipants.length}` : `In Room — ${participants.length}`}
+          </h3>
+          <div style={styles.list}>
+            {audioOnlyParticipants.map((p) => (
+              <ParticipantTile key={p.sid} participant={p} user={usersByName.get(p.identity)} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -36,16 +86,51 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     display: "flex",
     flexDirection: "column",
-    overflow: "hidden",
+    overflow: "auto",
   },
   header: {
     padding: "16px 24px 12px",
     fontSize: 14,
     color: "var(--text-secondary)",
   },
+  videoGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+    gap: 12,
+    padding: "0 24px",
+  },
+  videoTile: {
+    position: "relative",
+    borderRadius: 8,
+    border: "2px solid var(--border)",
+    overflow: "hidden",
+    background: "var(--bg-secondary)",
+    aspectRatio: "16 / 9",
+    transition: "border-color 0.2s",
+  },
+  video: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+  },
+  videoPlaceholder: {
+    width: "100%",
+    height: "100%",
+    background: "var(--bg-tertiary)",
+  },
+  nameOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: "4px 8px",
+    background: "rgba(0, 0, 0, 0.6)",
+    color: "white",
+    fontSize: 13,
+    fontWeight: 500,
+  },
   list: {
     flex: 1,
-    overflow: "auto",
     padding: "0 24px",
     display: "flex",
     flexDirection: "column",
