@@ -3,6 +3,7 @@ import type { Room, Message } from "../types";
 import { listMessages, sendMessage, connectRoomWS } from "../api/client";
 import { UsersIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
+import MessageContent from "./MessageContent";
 
 interface Props {
   room: Room;
@@ -171,7 +172,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead }: Props) {
                 <span style={styles.timestamp}>
                   {new Date(msg.createdAt).toLocaleTimeString()}
                 </span>
-                <div style={styles.content}>{msg.content}</div>
+                <MessageContent content={msg.content} />
               </div>
             </div>
           );
