@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+#
+# Generate a changelog between releases, grouped by commit prefix.
+#
+# Usage:
+#   bin/changelog              # changelog since the latest tag (or all commits if no tags)
+#   bin/changelog v1.0 v1.1    # changelog between two tags
+#
+
+set -euo pipefail
+
+from=""
+to="HEAD"
+
+if [[ $# -ge 2 ]]; then
+  from="$1"
+  to="$2"
+elif [[ $# -eq 1 ]]; then
+  from="$1"
+else
+  # Find the latest tag reachable from HEAD
+  latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+  if [[ -n "$latest_tag" ]]; then
+    from="$latest_tag"
+  fi
+fi
+
+# Build the revision range
+if [[ -n "$from" ]]; then
+  range="${from}..${to}"
+  echo "## Changelog: ${from} → ${to}"
+else
+  range="$to"
+  echo "## Changelog: all commits"
+fi
+
+echo ""
+
+# Collect commits as "hash subject" lines (oldest first for consistent ordering)
+commits=$(git log --oneline --reverse "$range" --)
+
+if [[ -z "$commits" ]]; then
+  echo "No commits found in range."
+  exit 0
+fi
+
+features=""
+fixes=""
+other=""
+
+while IFS= read -r line; do
+  hash="${line%% *}"
+  subject="${line#* }"
+  short_hash="${hash:0:7}"
+
+  # Match prefix (case-insensitive)
+  if [[ "$subject" =~ ^[Ff]eat(\(.+\))?:\ (.+) ]]; then
+    msg="${BASH_REMATCH[2]}"
+    features+=$'\n'"- ${msg} (${short_hash})"
+  elif [[ "$subject" =~ ^[Ff]ix(\(.+\))?:\ (.+) ]]; then
+    msg="${BASH_REMATCH[2]}"
+    fixes+=$'\n'"- ${msg} (${short_hash})"
+  else
+    other+=$'\n'"- ${subject} (${short_hash})"
+  fi
+done <<< "$commits"
+
+if [[ -n "$features" ]]; then
+  echo "### New Features"
+  echo "$features"
+  echo ""
+fi
+
+if [[ -n "$fixes" ]]; then
+  echo "### Fixes"
+  echo "$fixes"
+  echo ""
+fi
+
+if [[ -n "$other" ]]; then
+  echo "### Other"
+  echo "$other"
+  echo ""
+fi
