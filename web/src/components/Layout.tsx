@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import type { Room, User, Conversation } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
@@ -7,6 +7,7 @@ import MemberList from "./MemberList";
 import Avatar from "./Avatar";
 import AvatarUploadModal from "./AvatarUploadModal";
 import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext";
+import { SidebarDrawerProvider, useSidebarDrawer } from "./SidebarDrawerContext";
 
 interface Props {
   user: User;
@@ -28,7 +29,9 @@ interface Props {
 export default function Layout(props: Props) {
   return (
     <MembersDrawerProvider>
-      <LayoutInner {...props} />
+      <SidebarDrawerProvider>
+        <LayoutInner {...props} />
+      </SidebarDrawerProvider>
     </MembersDrawerProvider>
   );
 }
@@ -50,6 +53,7 @@ function LayoutInner({
   children,
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
+  const { sidebarOpen, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [memberRefresh, setMemberRefresh] = useState(0);
   const [showServerMenu, setShowServerMenu] = useState(false);
@@ -74,53 +78,95 @@ function LayoutInner({
     onLogout();
   };
 
+  const handleSelectRoom = (room: Room) => {
+    closeSidebar();
+    onSelectRoom(room);
+  };
+
+  const sidebarContent = (
+    <>
+      <div style={styles.brand} ref={serverMenuRef}>
+        <button
+          onClick={() => setShowServerMenu((v) => !v)}
+          style={styles.brandBtn}
+        >
+          <h1 style={styles.logo}>{serverName}</h1>
+          <ChevronDownIcon style={{
+            width: 16,
+            height: 16,
+            color: "var(--text-secondary)",
+            transition: "transform 0.15s",
+            transform: showServerMenu ? "rotate(180deg)" : "rotate(0deg)",
+          }} />
+        </button>
+        {showServerMenu && (
+          <div style={styles.serverMenu}>
+            <button
+              onClick={() => {
+                setShowServerMenu(false);
+                onOpenServerSettings();
+              }}
+              style={styles.serverMenuItem}
+            >
+              Server Settings
+            </button>
+          </div>
+        )}
+      </div>
+      <RoomList currentRoomId={currentRoomId} onSelectRoom={handleSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} currentUser={user} conversations={conversations} />
+      <div style={styles.userPanel}>
+        <button
+          onClick={() => setShowAvatarModal(true)}
+          style={styles.avatarBtn}
+          title="Change avatar"
+        >
+          <Avatar user={user} size={32} />
+        </button>
+        <span style={styles.username}>{user.username}</span>
+        <button onClick={handleLogout} style={styles.logoutBtn}>
+          Logout
+        </button>
+      </div>
+    </>
+  );
+
   return (
     <div style={styles.layout}>
-      <aside style={styles.sidebar}>
-        <div style={styles.brand} ref={serverMenuRef}>
-          <button
-            onClick={() => setShowServerMenu((v) => !v)}
-            style={styles.brandBtn}
+      {!isMobile && (
+        <aside style={styles.sidebar}>
+          {sidebarContent}
+        </aside>
+      )}
+      {isMobile && (
+        <>
+          <div
+            style={{
+              ...styles.sidebarBackdrop,
+              opacity: sidebarOpen ? 1 : 0,
+              pointerEvents: sidebarOpen ? "auto" : "none",
+            }}
+            onClick={closeSidebar}
+          />
+          <aside
+            style={{
+              ...styles.sidebarDrawer,
+              transform: sidebarOpen ? "translateX(0)" : "translateX(-100%)",
+            }}
           >
-            <h1 style={styles.logo}>{serverName}</h1>
-            <ChevronDownIcon style={{
-              width: 16,
-              height: 16,
-              color: "var(--text-secondary)",
-              transition: "transform 0.15s",
-              transform: showServerMenu ? "rotate(180deg)" : "rotate(0deg)",
-            }} />
-          </button>
-          {showServerMenu && (
-            <div style={styles.serverMenu}>
-              <button
-                onClick={() => {
-                  setShowServerMenu(false);
-                  onOpenServerSettings();
-                }}
-                style={styles.serverMenuItem}
-              >
-                Server Settings
-              </button>
-            </div>
-          )}
-        </div>
-        <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} currentUser={user} conversations={conversations} />
-        <div style={styles.userPanel}>
-          <button
-            onClick={() => setShowAvatarModal(true)}
-            style={styles.avatarBtn}
-            title="Change avatar"
-          >
-            <Avatar user={user} size={32} />
-          </button>
-          <span style={styles.username}>{user.username}</span>
-          <button onClick={handleLogout} style={styles.logoutBtn}>
-            Logout
-          </button>
-        </div>
-      </aside>
-      <main style={styles.main}>{children}</main>
+            {sidebarContent}
+          </aside>
+        </>
+      )}
+      <main style={styles.main}>
+        {isMobile && !currentRoomId && (
+          <div style={styles.mobileHeader}>
+            <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+              <Bars3Icon style={{ width: 24, height: 24 }} />
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
       {wide && (
         <aside style={styles.rightSidebar}>
           <MemberList refreshToken={memberRefresh} currentUserId={user.id} onSendMessage={onSendMessage} />
@@ -278,5 +324,39 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     zIndex: 101,
     transition: "transform 0.25s ease",
+  },
+  sidebarBackdrop: {
+    position: "fixed",
+    inset: 0,
+    background: "rgba(0, 0, 0, 0.5)",
+    zIndex: 100,
+    transition: "opacity 0.25s ease",
+  },
+  sidebarDrawer: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 260,
+    background: "var(--bg-secondary)",
+    borderRight: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
+    zIndex: 101,
+    transition: "transform 0.25s ease",
+  },
+  mobileHeader: {
+    display: "flex",
+    alignItems: "center",
+    padding: "12px 16px",
+    borderBottom: "1px solid var(--border)",
+  },
+  hamburgerBtn: {
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    padding: 4,
+    display: "flex",
+    cursor: "pointer",
   },
 };

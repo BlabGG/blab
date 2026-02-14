@@ -124,15 +124,15 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: "auto",
   },
   header: {
-    padding: "16px 24px 12px",
+    padding: "16px 16px 12px",
     fontSize: 14,
     color: "var(--text-secondary)",
   },
   videoGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
     gap: 12,
-    padding: "0 24px",
+    padding: "0 16px",
   },
   videoTile: {
     position: "relative",
@@ -171,7 +171,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   list: {
     flex: 1,
-    padding: "0 24px",
+    padding: "0 16px",
     display: "flex",
     flexDirection: "column",
     gap: 8,

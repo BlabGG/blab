@@ -41,6 +41,7 @@ button {
   background: none;
   outline: none;
   transition: background 0.2s;
+  touch-action: manipulation;
 }
 
 input,

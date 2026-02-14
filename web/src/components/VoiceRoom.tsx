@@ -2,8 +2,9 @@ import type { Room } from "../types";
 import { useVoice } from "./VoiceContext";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
-import { UsersIcon } from "@heroicons/react/24/outline";
+import { UsersIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
+import { useSidebarDrawer } from "./SidebarDrawerContext";
 
 interface Props {
   room: Room;
@@ -12,6 +13,7 @@ interface Props {
 
 export default function VoiceRoom({ room, onLeave }: Props) {
   const { toggle, wide } = useMembersDrawer();
+  const { toggleSidebar, isMobile } = useSidebarDrawer();
   const { connecting, error } = useVoice();
 
   if (error) {
@@ -34,6 +36,11 @@ export default function VoiceRoom({ room, onLeave }: Props) {
   return (
     <div style={styles.room}>
       <div style={styles.header}>
+        {isMobile && (
+          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+            <Bars3Icon style={{ width: 24, height: 24 }} />
+          </button>
+        )}
         <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>
         {!wide && (
@@ -69,6 +76,14 @@ const styles: Record<string, React.CSSProperties> = {
   title: {
     fontSize: 18,
     fontWeight: 600,
+  },
+  hamburgerBtn: {
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    padding: 4,
+    display: "flex",
+    cursor: "pointer",
   },
   membersBtn: {
     marginLeft: "auto",

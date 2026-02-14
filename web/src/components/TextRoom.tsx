@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message, Reaction, User, Conversation } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
-import { UsersIcon, FaceSmileIcon, UserPlusIcon } from "@heroicons/react/24/outline";
+import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import AddMembersModal from "./AddMembersModal";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import { useMembersDrawer } from "./MembersDrawerContext";
+import { useSidebarDrawer } from "./SidebarDrawerContext";
 import MessageContent from "./MessageContent";
 import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "./Avatar";
@@ -23,6 +24,7 @@ interface Props {
 
 export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserId, dmRecipient, onSendMessage, conversation, onMembersUpdated }: Props) {
   const { toggle, wide } = useMembersDrawer();
+  const { toggleSidebar, isMobile } = useSidebarDrawer();
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -185,6 +187,11 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   return (
     <div style={styles.container}>
       <div style={styles.header}>
+        {isMobile && (
+          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+            <Bars3Icon style={{ width: 24, height: 24 }} />
+          </button>
+        )}
         {room.type === "dm" && conversation && conversation.members.length > 2 ? (
           <>
             <UsersIcon style={{ width: 24, height: 24, color: "var(--text-secondary)" }} />
@@ -548,6 +555,14 @@ const styles: Record<string, React.CSSProperties> = {
   reactionCount: {
     fontSize: 12,
     color: "var(--text-secondary)",
+  },
+  hamburgerBtn: {
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    padding: 4,
+    display: "flex",
+    cursor: "pointer",
   },
   reactionTooltip: {
     position: "absolute" as const,
