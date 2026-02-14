@@ -3,6 +3,7 @@ import type { Participant as LKParticipant } from "livekit-client";
 import { Track } from "livekit-client";
 import type { User } from "../types";
 import Avatar from "./Avatar";
+import { SpeakerXMarkIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 interface Props {
   participant: LKParticipant;
@@ -28,7 +29,13 @@ export default function ParticipantTile({ participant, user }: Props) {
       <div style={styles.row}>
         <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={36} />
         <span style={styles.name}>{participant.identity}</span>
-        <span style={styles.mic}>{isMuted ? "🔇" : "🎤"}</span>
+        <span style={styles.mic}>
+          {isMuted ? (
+            <SpeakerXMarkIcon style={{ width: 18, height: 18, color: "var(--danger)" }} />
+          ) : (
+            <SpeakerWaveIcon style={{ width: 18, height: 18, color: "var(--text-secondary)" }} />
+          )}
+        </span>
       </div>
     </div>
   );
@@ -55,6 +62,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 500,
   },
   mic: {
-    fontSize: 18,
+    display: "flex",
+    alignItems: "center",
   },
 };

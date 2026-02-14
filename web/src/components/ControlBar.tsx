@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
 import { VideoPresets, ScreenSharePresets, Track, type VideoPreset } from "livekit-client";
 import type LocalVideoTrack from "livekit-client/dist/src/room/track/LocalVideoTrack";
-import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const qualityOptions: { label: string; preset: VideoPreset }[] = [
   { label: "360p", preset: VideoPresets.h360 },
@@ -87,9 +87,13 @@ export default function ControlBar({ onLeave }: Props) {
     <div style={styles.bar}>
       <button onClick={toggleMute} style={{
         ...styles.button,
+        ...styles.muteButton,
         background: isMicrophoneEnabled ? "var(--bg-tertiary)" : "var(--danger)",
       }}>
-        {isMicrophoneEnabled ? "🎤 Mute" : "🔇 Unmute"}
+        {isMicrophoneEnabled
+          ? <><SpeakerWaveIcon style={{ width: 16, height: 16 }} /> Mute</>
+          : <><SpeakerXMarkIcon style={{ width: 16, height: 16 }} /> Unmute</>
+        }
       </button>
       <div style={styles.cameraGroup}>
         <button onClick={toggleCamera} style={{
@@ -212,6 +216,11 @@ const styles: Record<string, React.CSSProperties> = {
   cameraButton: {
     borderTopRightRadius: 0,
     borderBottomRightRadius: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+  },
+  muteButton: {
     display: "flex",
     alignItems: "center",
     gap: 6,
