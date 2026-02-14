@@ -1,6 +1,6 @@
 import { useConnectionState, useLocalParticipant } from "@livekit/components-react";
 import { ConnectionState } from "livekit-client";
-import { MicrophoneIcon, PhoneXMarkIcon, VideoCameraIcon } from "@heroicons/react/24/outline";
+import { MicrophoneIcon, PhoneXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 import { useVoice } from "./VoiceContext";
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
 export default function VoiceStatusBar({ onLeave }: Props) {
   const connectionState = useConnectionState();
   const { voiceRoom } = useVoice();
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
 
   if (connectionState !== ConnectionState.Connected || !voiceRoom) return null;
 
@@ -20,6 +20,10 @@ export default function VoiceStatusBar({ onLeave }: Props) {
 
   const toggleCamera = async () => {
     await localParticipant.setCameraEnabled(!isCameraEnabled);
+  };
+
+  const toggleScreenShare = async () => {
+    await localParticipant.setScreenShareEnabled(!isScreenShareEnabled);
   };
 
   return (
@@ -42,6 +46,13 @@ export default function VoiceStatusBar({ onLeave }: Props) {
             width: 16,
             height: 16,
             color: isCameraEnabled ? "var(--success)" : "var(--text-secondary)",
+          }} />
+        </button>
+        <button onClick={toggleScreenShare} style={styles.iconBtn} title={isScreenShareEnabled ? "Stop sharing" : "Share screen"}>
+          <ComputerDesktopIcon style={{
+            width: 16,
+            height: 16,
+            color: isScreenShareEnabled ? "var(--success)" : "var(--text-secondary)",
           }} />
         </button>
         <button onClick={onLeave} style={styles.iconBtn} title="Leave voice">

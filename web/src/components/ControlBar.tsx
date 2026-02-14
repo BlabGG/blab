@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
-import { VideoPresets, Track, type VideoPreset } from "livekit-client";
+import { VideoPresets, ScreenSharePresets, Track, type VideoPreset } from "livekit-client";
 import type LocalVideoTrack from "livekit-client/dist/src/room/track/LocalVideoTrack";
-import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon } from "@heroicons/react/24/outline";
+import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 
 const qualityOptions: { label: string; preset: VideoPreset }[] = [
   { label: "360p", preset: VideoPresets.h360 },
@@ -13,22 +13,36 @@ const qualityOptions: { label: string; preset: VideoPreset }[] = [
 
 const DEFAULT_QUALITY = "720p";
 
+const screenShareQualityOptions: { label: string; preset: VideoPreset }[] = [
+  { label: "720p", preset: ScreenSharePresets.h720fps15 },
+  { label: "1080p", preset: ScreenSharePresets.h1080fps15 },
+];
+
+const DEFAULT_SCREEN_SHARE_QUALITY = "1080p";
+
 interface Props {
   onLeave: () => void;
 }
 
 export default function ControlBar({ onLeave }: Props) {
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [screenShareQuality, setScreenShareQuality] = useState(DEFAULT_SCREEN_SHARE_QUALITY);
+  const [showScreenShareQualityMenu, setShowScreenShareQualityMenu] = useState(false);
+  const screenShareMenuRef = useRef<HTMLDivElement>(null);
 
   const selectedPreset = qualityOptions.find((o) => o.label === quality)!.preset;
+  const selectedScreenSharePreset = screenShareQualityOptions.find((o) => o.label === screenShareQuality)!.preset;
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setShowQualityMenu(false);
+      }
+      if (screenShareMenuRef.current && !screenShareMenuRef.current.contains(e.target as Node)) {
+        setShowScreenShareQualityMenu(false);
       }
     };
     document.addEventListener("mousedown", handleClick);
@@ -44,6 +58,14 @@ export default function ControlBar({ onLeave }: Props) {
       !isCameraEnabled,
       { resolution: selectedPreset.resolution },
       { videoEncoding: selectedPreset.encoding },
+    );
+  };
+
+  const toggleScreenShare = async () => {
+    await localParticipant.setScreenShareEnabled(
+      !isScreenShareEnabled,
+      { resolution: selectedScreenSharePreset.resolution },
+      { videoEncoding: selectedScreenSharePreset.encoding },
     );
   };
 
@@ -103,6 +125,54 @@ export default function ControlBar({ onLeave }: Props) {
                   style={{
                     ...styles.menuItem,
                     background: o.label === quality ? "var(--bg-tertiary)" : "transparent",
+                  }}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div style={styles.cameraGroup}>
+        <button onClick={toggleScreenShare} style={{
+          ...styles.button,
+          ...styles.cameraButton,
+          background: isScreenShareEnabled ? "var(--success)" : "var(--bg-tertiary)",
+        }}>
+          <ComputerDesktopIcon style={{ width: 16, height: 16 }} />
+          {isScreenShareEnabled ? "Stop Share" : "Share Screen"}
+        </button>
+        <div style={styles.qualityWrapper} ref={screenShareMenuRef}>
+          <button
+            onClick={() => setShowScreenShareQualityMenu((v) => !v)}
+            style={{
+              ...styles.button,
+              ...styles.qualityToggle,
+              background: isScreenShareEnabled ? "var(--success)" : "var(--bg-tertiary)",
+            }}
+            title="Screen share quality"
+          >
+            <span style={styles.qualityLabel}>{screenShareQuality}</span>
+            <ChevronUpIcon style={{
+              width: 14,
+              height: 14,
+              transition: "transform 0.15s",
+              transform: showScreenShareQualityMenu ? "rotate(0deg)" : "rotate(180deg)",
+            }} />
+          </button>
+          {showScreenShareQualityMenu && (
+            <div style={styles.qualityMenu}>
+              {screenShareQualityOptions.map((o) => (
+                <button
+                  key={o.label}
+                  onClick={() => {
+                    setScreenShareQuality(o.label);
+                    setShowScreenShareQualityMenu(false);
+                  }}
+                  style={{
+                    ...styles.menuItem,
+                    background: o.label === screenShareQuality ? "var(--bg-tertiary)" : "transparent",
                   }}
                 >
                   {o.label}
