@@ -1,6 +1,6 @@
 import { useConnectionState, useLocalParticipant } from "@livekit/components-react";
 import { ConnectionState } from "livekit-client";
-import { MicrophoneIcon, PhoneXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { SpeakerXMarkIcon, SpeakerWaveIcon, PhoneXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 import { useVoice } from "./VoiceContext";
 
 interface Props {
@@ -35,11 +35,19 @@ export default function VoiceStatusBar({ onLeave }: Props) {
       <div style={styles.channelRow}>
         <span style={styles.channelName}>{voiceRoom.name}</span>
         <button onClick={toggleMute} style={styles.iconBtn} title={isMicrophoneEnabled ? "Mute" : "Unmute"}>
-          <MicrophoneIcon style={{
-            width: 16,
-            height: 16,
-            color: isMicrophoneEnabled ? "var(--text-secondary)" : "var(--danger)",
-          }} />
+          {isMicrophoneEnabled ? (
+            <SpeakerWaveIcon style={{
+              width: 16,
+              height: 16,
+              color: "var(--text-secondary)",
+            }} />
+          ) : (
+            <SpeakerXMarkIcon style={{
+              width: 16,
+              height: 16,
+              color: "var(--danger)",
+            }} />
+          )}
         </button>
         <button onClick={toggleCamera} style={styles.iconBtn} title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
           <VideoCameraIcon style={{
