@@ -68,6 +68,11 @@ export default function useSwipeDrawer(
       // Don't start if another side already owns this gesture
       if (!shouldTrack || (activeSide !== null && activeSide !== side)) return;
 
+      // Suppress browser back/forward swipe gesture for edge touches
+      if (!isOpenRef.current) {
+        e.preventDefault();
+      }
+
       startX = x;
       startY = touch.clientY;
       startTime = Date.now();
@@ -145,7 +150,7 @@ export default function useSwipeDrawer(
       activeSide = null;
     }
 
-    el.addEventListener("touchstart", handleTouchStart, { passive: true });
+    el.addEventListener("touchstart", handleTouchStart, { passive: false });
     el.addEventListener("touchmove", handleTouchMove, { passive: false });
     el.addEventListener("touchend", handleTouchEnd, { passive: true });
     el.addEventListener("touchcancel", handleTouchEnd, { passive: true });
