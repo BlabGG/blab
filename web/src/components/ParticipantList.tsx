@@ -8,7 +8,17 @@ import ParticipantTile from "./ParticipantTile";
 export default function ParticipantList() {
   const participants = useParticipants();
   const [users, setUsers] = useState<User[]>([]);
-  const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
+  const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+
+  const cameraTracks = useMemo(
+    () => allTracks.filter((t) => t.source === Track.Source.Camera),
+    [allTracks]
+  );
+
+  const screenShareTracks = useMemo(
+    () => allTracks.filter((t) => t.source === Track.Source.ScreenShare),
+    [allTracks]
+  );
 
   useEffect(() => {
     listUsers().then(setUsers).catch(() => {});
@@ -20,14 +30,14 @@ export default function ParticipantList() {
   );
 
   const videoParticipantIds = useMemo(
-    () => new Set(cameraTracks.map((t) => t.participant.identity)),
-    [cameraTracks]
+    () => new Set(allTracks.map((t) => t.participant.identity)),
+    [allTracks]
   );
 
   const videoParticipants = participants.filter((p) => videoParticipantIds.has(p.identity));
   const audioOnlyParticipants = participants.filter((p) => !videoParticipantIds.has(p.identity));
 
-  const hasVideo = cameraTracks.length > 0;
+  const hasVideo = cameraTracks.length > 0 || screenShareTracks.length > 0;
 
   return (
     <div style={styles.container}>
@@ -37,6 +47,31 @@ export default function ParticipantList() {
             Video — {videoParticipants.length}
           </h3>
           <div style={styles.videoGrid}>
+            {screenShareTracks.map((trackRef) => {
+              const p = trackRef.participant;
+              return (
+                <div
+                  key={trackRef.publication.trackSid}
+                  style={{
+                    ...styles.videoTile,
+                    gridColumn: "1 / -1",
+                    borderColor: p.isSpeaking ? "var(--success)" : "var(--border)",
+                  }}
+                >
+                  {trackRef.publication.track ? (
+                    <VideoTrack
+                      trackRef={trackRef}
+                      style={styles.screenShareVideo}
+                    />
+                  ) : (
+                    <div style={styles.videoPlaceholder} />
+                  )}
+                  <div style={styles.nameOverlay}>
+                    {p.identity} — Screen
+                  </div>
+                </div>
+              );
+            })}
             {cameraTracks.map((trackRef) => {
               const p = trackRef.participant;
               return (
@@ -112,6 +147,11 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     height: "100%",
     objectFit: "cover",
+  },
+  screenShareVideo: {
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
   },
   videoPlaceholder: {
     width: "100%",
