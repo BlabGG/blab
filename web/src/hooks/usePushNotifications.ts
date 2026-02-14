@@ -12,10 +12,10 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-export default function usePushNotifications() {
+export default function usePushNotifications(permission: NotificationPermission) {
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-    if (Notification.permission !== "granted") return;
+    if (permission !== "granted") return;
 
     let cancelled = false;
 
@@ -46,5 +46,5 @@ export default function usePushNotifications() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [permission]);
 }

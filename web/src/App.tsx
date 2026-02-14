@@ -65,7 +65,12 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const currentRoomRef = useRef(currentRoom);
   currentRoomRef.current = currentRoom;
 
-  usePushNotifications();
+  const [notifPermission, setNotifPermission] = useState(() =>
+    "Notification" in window ? Notification.permission : "denied"
+  );
+  const showNotifBanner = notifPermission === "default" && "Notification" in window;
+
+  usePushNotifications(notifPermission);
 
   // Helper to find the DM recipient for the current room
   const getDMRecipient = useCallback(
@@ -144,12 +149,10 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Request notification permission on mount
-  useEffect(() => {
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission();
-    }
-  }, []);
+  const handleEnableNotifications = async () => {
+    const result = await Notification.requestPermission();
+    setNotifPermission(result);
+  };
 
   // Fetch server settings on mount
   useEffect(() => {
@@ -250,44 +253,103 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
     }
   }, [conversations, hasUnread]);
 
-  // Handle navigate messages from service worker notification clicks
+  // Handle navigate messages from service worker notification clicks.
+  // On iOS, the SW writes the target URL to a cache entry because
+  // postMessage / navigate() are unreliable when the app is suspended.
+  // We check the cache on visibilitychange and on SW message.
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    const handler = (event: MessageEvent) => {
+    let navigating = false;
+
+    async function consumePendingNav() {
+      if (navigating) return;
+      try {
+        const cache = await caches.open("sw-pending-nav");
+        const resp = await cache.match("/_pending-nav");
+        if (!resp) return;
+        await cache.delete("/_pending-nav");
+        const { url, ts } = await resp.json();
+        // Ignore stale entries (> 2 minutes old)
+        if (ts && Date.now() - ts > 2 * 60 * 1000) return;
+        if (url && window.location.pathname !== url) {
+          navigating = true;
+          history.pushState(null, "", url);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          navigating = false;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    // Check on visibility change (iOS: app wakes from background)
+    const onVisChange = () => {
+      if (document.visibilityState === "visible") consumePendingNav();
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+
+    // Also check on direct SW postMessage (works when app is already awake)
+    const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "navigate" && event.data.url) {
-        history.pushState(null, "", event.data.url);
-        window.dispatchEvent(new PopStateEvent("popstate"));
+        // Clear the cache entry so visibilitychange doesn't double-navigate
+        caches.open("sw-pending-nav").then((c) => c.delete("/_pending-nav")).catch(() => {});
+        if (window.location.pathname !== event.data.url) {
+          history.pushState(null, "", event.data.url);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }
       }
     };
-    navigator.serviceWorker.addEventListener("message", handler);
-    return () => navigator.serviceWorker.removeEventListener("message", handler);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", onMessage);
+    }
+
+    // Check immediately on mount (app may have been killed and relaunched)
+    consumePendingNav();
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisChange);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", onMessage);
+      }
+    };
   }, []);
 
-  // Browser notifications for mentions and DMs
+  // Desktop notifications for DMs and @mentions.
+  // Both new Notification() and reg.showNotification() are called because Chrome
+  // inconsistently suppresses one or the other when a SW is active. The shared
+  // `tag` deduplicates so only one notification appears.
   useEffect(() => {
     return addListener("new_message", (payload) => {
-      const { roomId, mentions } = payload as {
+      const { roomId, userId, preview, mentions } = payload as {
         roomId: string;
         msgId: string;
+        userId?: string;
+        preview?: string;
         mentions?: string[];
       };
       if (currentRoomRef.current?.id === roomId) return;
+      if (userId === user.id) return;
       if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      const notify = (title: string, body: string, tag: string, url: string) => {
+        try { new Notification(title, { body, tag }); } catch {}
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.ready.then((reg) =>
+            reg.showNotification(title, { body, tag, data: { url } })
+          ).catch(() => {});
+        }
+      };
 
       // Check if this is a DM
       const dmConv = conversations.find((c) => c.room.id === roomId);
       if (dmConv) {
         const others = dmConv.members.filter((m) => m.id !== user.id);
         const senderLabel = others.map((m) => m.username).join(", ") || "someone";
-        const notification = new Notification(`Message from ${senderLabel}`, {
-          body: "You received a direct message",
-          tag: `dm-${roomId}`,
-        });
-        notification.onclick = () => {
-          window.focus();
-          handleSelectRoom(dmConv.room);
-          notification.close();
-        };
+        notify(
+          `Message from ${senderLabel}`,
+          preview || "You received a direct message",
+          `dm-${roomId}`,
+          `/dm/${roomId}`,
+        );
         return;
       }
 
@@ -296,18 +358,15 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       listRooms().then((rooms) => {
         const room = rooms.find((r) => r.id === roomId);
         const channelName = room ? `#${room.name}` : "a channel";
-        const notification = new Notification(`Mentioned in ${channelName}`, {
-          body: "You were mentioned in a message",
-          tag: `mention-${roomId}`,
-        });
-        notification.onclick = () => {
-          window.focus();
-          if (room) handleSelectRoom(room);
-          notification.close();
-        };
+        notify(
+          `Mentioned in ${channelName}`,
+          preview || "You were mentioned in a message",
+          `mention-${roomId}`,
+          `/channels/${encodeURIComponent(room?.name ?? roomId)}`,
+        );
       });
     });
-  }, [addListener, user.id, handleSelectRoom, conversations]);
+  }, [addListener, user.id, conversations]);
 
   const audioPreset =
     voiceRoom?.audioQuality === "low"
@@ -329,6 +388,17 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       onError={(err) => console.error("[LiveKit] error:", err)}
     >
       <RoomAudioRenderer />
+      {showNotifBanner && (
+        <div style={styles.notifBanner}>
+          <span>Enable notifications to know when you get messages</span>
+          <button onClick={handleEnableNotifications} style={styles.notifBtn}>
+            Enable
+          </button>
+          <button onClick={() => setNotifPermission("denied")} style={styles.notifDismiss}>
+            &times;
+          </button>
+        </div>
+      )}
       <Layout
         user={user}
         onLogout={onLogout}
@@ -407,5 +477,38 @@ const styles: Record<string, React.CSSProperties> = {
   emptyText: {
     color: "var(--text-secondary)",
     fontSize: 16,
+  },
+  notifBanner: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "10px 16px",
+    paddingTop: "calc(env(safe-area-inset-top) + 10px)",
+    background: "var(--accent)",
+    color: "#fff",
+    fontSize: 13,
+    zIndex: 200,
+  },
+  notifBtn: {
+    marginLeft: "auto",
+    background: "rgba(255,255,255,0.2)",
+    color: "#fff",
+    padding: "5px 12px",
+    fontSize: 13,
+    fontWeight: 600,
+    borderRadius: 6,
+    flexShrink: 0,
+  },
+  notifDismiss: {
+    background: "none",
+    color: "rgba(255,255,255,0.7)",
+    padding: "2px 6px",
+    fontSize: 18,
+    lineHeight: 1,
+    flexShrink: 0,
   },
 };
