@@ -74,3 +74,8 @@ type ConversationStore interface {
 	IsMember(roomID, userID string) (bool, error)
 	AddMembers(roomID string, userIDs []string) error
 }
+
+type ServerSettingsStore interface {
+	Get() (*model.ServerSettings, error)
+	Update(settings *model.ServerSettings) error
+}

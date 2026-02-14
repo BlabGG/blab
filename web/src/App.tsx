@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
-import type { Room, User } from "./types";
-import { getMe, listRooms, getRoom, findOrCreateConversation } from "./api/client";
+import type { Room, User, ServerSettings } from "./types";
+import { getMe, listRooms, getRoom, findOrCreateConversation, getServerSettings } from "./api/client";
 import { VoiceProvider, useVoice } from "./components/VoiceContext";
 import { GlobalEventsProvider, useGlobalEvents } from "./contexts/GlobalEventsContext";
 import AuthScreen from "./components/AuthScreen";
@@ -10,6 +10,7 @@ import Layout from "./components/Layout";
 import VoiceRoom from "./components/VoiceRoom";
 import TextRoom from "./components/TextRoom";
 import RoomSettings from "./components/RoomSettings";
+import ServerSettingsModal from "./components/ServerSettingsModal";
 import { useUnreadTracking } from "./hooks/useUnreadTracking";
 import { useDMs } from "./hooks/useDMs";
 
@@ -54,6 +55,8 @@ interface InnerProps {
 function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
   const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
+  const [serverSettings, setServerSettings] = useState<ServerSettings>({ serverName: "Banter", systemChannelId: "" });
+  const [showServerSettings, setShowServerSettings] = useState(false);
   const { voiceRoom, token, wsUrl, joinVoice, leaveVoice, handleDisconnected } = useVoice();
   const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
   const { addListener } = useGlobalEvents();
@@ -144,6 +147,18 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       Notification.requestPermission();
     }
   }, []);
+
+  // Fetch server settings on mount
+  useEffect(() => {
+    getServerSettings().then(setServerSettings).catch(() => {});
+  }, []);
+
+  // Listen for server settings updates
+  useEffect(() => {
+    return addListener("server_settings_updated", (payload) => {
+      setServerSettings(payload as ServerSettings);
+    });
+  }, [addListener]);
 
   const handleSelectRoom = useCallback(
     (room: Room) => {
@@ -298,6 +313,8 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
         getMentionCount={getMentionCount}
         onSendMessage={handleSendDM}
         conversations={conversations}
+        serverName={serverSettings.serverName}
+        onOpenServerSettings={() => setShowServerSettings(true)}
       >
         {settingsRoom ? (
           <RoomSettings
@@ -335,6 +352,12 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
           </div>
         )}
       </Layout>
+      {showServerSettings && (
+        <ServerSettingsModal
+          onClose={() => setShowServerSettings(false)}
+          onUpdated={setServerSettings}
+        />
+      )}
     </LiveKitRoom>
   );
 }

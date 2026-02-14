@@ -48,6 +48,7 @@ func main() {
 	mentionStore := store.NewSQLiteMentionStore(db)
 	reactionStore := store.NewSQLiteReactionStore(db)
 	conversationStore := store.NewSQLiteConversationStore(db)
+	serverSettingsStore := store.NewSQLiteServerSettingsStore(db)
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
@@ -62,7 +63,8 @@ func main() {
 	eventsHandler := handler.NewEventsHandler(globalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
 	tokenHandler := handler.NewTokenHandler(lk)
-	authHandler := handler.NewAuthHandler(userStore)
+	authHandler := handler.NewAuthHandler(userStore, serverSettingsStore, messageStore, globalHub, chatHub)
+	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, globalHub)
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
@@ -135,6 +137,9 @@ func main() {
 		r.Get("/api/mention-counts", mentionHandler.List)
 
 		r.Get("/api/link-preview", linkPreviewHandler.GetPreview)
+
+		r.Get("/api/server-settings", serverSettingsHandler.Get)
+		r.Patch("/api/server-settings", serverSettingsHandler.Update)
 	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)

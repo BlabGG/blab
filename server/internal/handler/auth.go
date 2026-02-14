@@ -5,21 +5,28 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
+	"banter/server/internal/hub"
 	"banter/server/internal/middleware"
 	"banter/server/internal/store"
 )
 
 type AuthHandler struct {
-	users store.UserStore
+	users          store.UserStore
+	serverSettings store.ServerSettingsStore
+	messages       store.MessageStore
+	globalHub      *hub.GlobalHub
+	chatHub        *hub.Hub
 }
 
-func NewAuthHandler(users store.UserStore) *AuthHandler {
-	return &AuthHandler{users: users}
+func NewAuthHandler(users store.UserStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
+	return &AuthHandler{users: users, serverSettings: serverSettings, messages: messages, globalHub: globalHub, chatHub: chatHub}
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +66,9 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.startSession(w, user.ID, req.RememberMe)
+
+	go h.sendWelcomeMessage(user.ID, req.Username)
+
 	writeJSON(w, http.StatusCreated, user)
 }
 
@@ -156,4 +166,24 @@ func generateToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return base64.URLEncoding.EncodeToString(b)
+}
+
+func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
+	settings, err := h.serverSettings.Get()
+	if err != nil || settings.SystemChannelID == "" {
+		return
+	}
+
+	content := fmt.Sprintf("Welcome to the server, %s!", username)
+	msg, err := h.messages.Create(settings.SystemChannelID, userID, content)
+	if err != nil {
+		log.Printf("send welcome message: %v", err)
+		return
+	}
+
+	h.chatHub.Broadcast(settings.SystemChannelID, msg)
+	h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{
+		"roomId": settings.SystemChannelID,
+		"msgId":  msg.ID,
+	}})
 }
