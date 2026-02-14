@@ -353,9 +353,17 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	msg.Mentions = mentionedUserIDs
 
 	go h.hub.Broadcast(roomID, msg)
+
+	truncated := req.Content
+	if len(truncated) > 100 {
+		truncated = truncated[:100] + "..."
+	}
+
 	go h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{
 		"roomId":   roomID,
 		"msgId":    msg.ID,
+		"userId":   user.ID,
+		"preview":  truncated,
 		"mentions": mentionedUserIDs,
 	}})
 

@@ -42,18 +42,9 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 		return
 	}
 
-	// Filter out online users
-	var offlineIDs []string
-	for _, id := range userIDs {
-		if !s.globalHub.IsOnline(id) {
-			offlineIDs = append(offlineIDs, id)
-		}
-	}
-	if len(offlineIDs) == 0 {
-		return
-	}
-
-	subs, err := s.subscriptions.ListForUsers(offlineIDs)
+	// Always send push — the service worker decides whether to show
+	// the notification based on whether the app is focused.
+	subs, err := s.subscriptions.ListForUsers(userIDs)
 	if err != nil {
 		log.Printf("push: list subscriptions: %v", err)
 		return
