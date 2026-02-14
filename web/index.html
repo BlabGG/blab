@@ -2,12 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#1a1a2e" />
     <title>Banter</title>
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function() {
+        // Fallback for browsers without interactive-widget support (iOS 15-16).
+        if (window.visualViewport) {
+          function setAppHeight() {
+            document.documentElement.style.setProperty(
+              '--app-height', window.visualViewport.height + 'px'
+            );
+            // iOS Safari scrolls the page when the keyboard opens to keep
+            // the focused input visible. Since #root is position:fixed,
+            // that scroll just creates whitespace below the app. Reset it.
+            window.scrollTo(0, 0);
+          }
+          setAppHeight();
+          window.visualViewport.addEventListener('resize', setAppHeight);
+        }
+
+        // Prevent iOS Safari from scrolling the page when focusing inputs.
+        // The app layout handles keyboard visibility via viewport resize.
+        document.addEventListener('scroll', function() {
+          if (window.scrollY !== 0) window.scrollTo(0, 0);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

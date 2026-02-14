@@ -196,7 +196,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: "rgba(124, 58, 237, 0.12)",
   },
   youtubeContainer: {
-    maxWidth: 480,
+    maxWidth: "min(480px, 100%)",
     marginTop: 6,
     aspectRatio: "16 / 9",
     borderRadius: "var(--radius)",
@@ -208,7 +208,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
   },
   image: {
-    maxWidth: 400,
+    maxWidth: "min(400px, 100%)",
     maxHeight: 300,
     borderRadius: "var(--radius)",
     marginTop: 6,

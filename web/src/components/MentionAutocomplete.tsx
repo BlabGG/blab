@@ -13,6 +13,81 @@ interface Props {
   sending?: boolean;
 }
 
+function getCursorOffset(el: HTMLElement): number {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return 0;
+  const range = sel.getRangeAt(0);
+  const preRange = document.createRange();
+  preRange.selectNodeContents(el);
+  preRange.setEnd(range.startContainer, range.startOffset);
+  return preRange.toString().length;
+}
+
+function setCursorOffset(el: HTMLElement, offset: number) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  let remaining = offset;
+  const range = document.createRange();
+
+  function walk(node: Node): boolean {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const len = (node.textContent ?? "").length;
+      if (remaining <= len) {
+        range.setStart(node, remaining);
+        range.collapse(true);
+        return true;
+      }
+      remaining -= len;
+    } else if (node.nodeName === "BR") {
+      if (remaining === 0) {
+        const parent = node.parentNode!;
+        const index = Array.from(parent.childNodes).indexOf(node as ChildNode);
+        range.setStart(parent, index + 1);
+        range.collapse(true);
+        return true;
+      }
+      remaining -= 1;
+    } else {
+      for (const child of Array.from(node.childNodes)) {
+        if (walk(child)) return true;
+      }
+    }
+    return false;
+  }
+
+  if (!walk(el)) {
+    // Place cursor at end
+    range.selectNodeContents(el);
+    range.collapse(false);
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function getDOMText(el: HTMLElement): string {
+  let text = "";
+  for (const node of Array.from(el.childNodes)) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? "";
+    } else if (node.nodeName === "BR") {
+      text += "\n";
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      text += getDOMText(node as HTMLElement);
+    }
+  }
+  return text;
+}
+
+function setDOMContent(el: HTMLElement, text: string) {
+  el.innerHTML = "";
+  if (!text) return;
+  const parts = text.split("\n");
+  for (let i = 0; i < parts.length; i++) {
+    if (i > 0) el.appendChild(document.createElement("br"));
+    if (parts[i]) el.appendChild(document.createTextNode(parts[i]));
+  }
+}
+
 export default function MentionAutocomplete({
   value,
   onChange,
@@ -22,7 +97,8 @@ export default function MentionAutocomplete({
   disabled,
   sending,
 }: Props) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const composingRef = useRef(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [mentionQuery, setMentionQuery] = useState("");
@@ -35,10 +111,10 @@ export default function MentionAutocomplete({
   );
 
   const checkForMention = useCallback(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
+    const el = editorRef.current;
+    if (!el) return;
 
-    const cursorPos = textarea.selectionStart;
+    const cursorPos = getCursorOffset(el);
     const textBefore = value.slice(0, cursorPos);
 
     // Find the last @ that starts a mention (preceded by start-of-string or whitespace)
@@ -59,25 +135,59 @@ export default function MentionAutocomplete({
     checkForMention();
   }, [value, checkForMention]);
 
-  // Auto-resize textarea up to 30vh, then scroll
+  // Sync React value → DOM when value changes externally (e.g. clearing on send, mention insertion)
   useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = "auto";
-    const maxHeight = window.innerHeight * 0.3;
-    if (textarea.scrollHeight > maxHeight) {
-      textarea.style.height = maxHeight + "px";
-      textarea.style.overflowY = "auto";
-    } else {
-      textarea.style.height = textarea.scrollHeight + "px";
-      textarea.style.overflowY = "hidden";
+    const el = editorRef.current;
+    if (!el) return;
+    const domText = getDOMText(el).replace(/\n$/, "");
+    if (domText !== value) {
+      const hadFocus = document.activeElement === el;
+      setDOMContent(el, value);
+      if (hadFocus) {
+        // Place cursor at end after external update
+        setCursorOffset(el, value.length);
+      }
     }
   }, [value]);
+
+  // Auto-resize editor up to 30vh, then scroll
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxHeight =
+      (window.visualViewport?.height ?? window.innerHeight) * 0.3;
+    if (el.scrollHeight > maxHeight) {
+      el.style.height = maxHeight + "px";
+      el.style.overflowY = "auto";
+    } else {
+      el.style.height = el.scrollHeight + "px";
+      el.style.overflowY = "hidden";
+    }
+  }, [value]);
+
+  const syncFromDOM = useCallback(() => {
+    const el = editorRef.current;
+    if (!el || composingRef.current) return;
+    let text = getDOMText(el).replace(/\n$/, "");
+    if (text.length > 2000) {
+      text = text.slice(0, 2000);
+      const cursor = Math.min(getCursorOffset(el), 2000);
+      setDOMContent(el, text);
+      setCursorOffset(el, cursor);
+    }
+    // Ensure :empty matches when text is cleared
+    if (!text && el.innerHTML !== "") {
+      el.innerHTML = "";
+    }
+    onChange(text);
+  }, [onChange]);
 
   const insertMention = (username: string) => {
     if (mentionStart < 0) return;
     const before = value.slice(0, mentionStart);
-    const cursorPos = textareaRef.current?.selectionStart ?? value.length;
+    const el = editorRef.current;
+    const cursorPos = el ? getCursorOffset(el) : value.length;
     const after = value.slice(cursorPos);
     const newValue = before + "@" + username + " " + after;
     onChange(newValue);
@@ -86,12 +196,15 @@ export default function MentionAutocomplete({
     // Restore cursor position after React re-renders
     const newCursorPos = before.length + 1 + username.length + 1;
     requestAnimationFrame(() => {
-      textareaRef.current?.setSelectionRange(newCursorPos, newCursorPos);
-      textareaRef.current?.focus();
+      const el = editorRef.current;
+      if (!el) return;
+      setDOMContent(el, newValue);
+      setCursorOffset(el, newCursorPos);
+      el.focus();
     });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (showDropdown && filteredUsers.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -100,7 +213,9 @@ export default function MentionAutocomplete({
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setSelectedIndex((i) => (i - 1 + filteredUsers.length) % filteredUsers.length);
+        setSelectedIndex(
+          (i) => (i - 1 + filteredUsers.length) % filteredUsers.length
+        );
         return;
       }
       if (e.key === "Tab" || e.key === "Enter") {
@@ -120,6 +235,18 @@ export default function MentionAutocomplete({
       e.preventDefault();
       onSubmit();
     }
+
+    // Shift+Enter inserts a line break
+    if (e.key === "Enter" && e.shiftKey) {
+      e.preventDefault();
+      document.execCommand("insertLineBreak");
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData("text/plain");
+    document.execCommand("insertText", false, text);
   };
 
   return (
@@ -151,27 +278,35 @@ export default function MentionAutocomplete({
           ...styles.inputContainer,
           borderColor: focused ? "var(--accent)" : "var(--border)",
         }}
-        onClick={() => textareaRef.current?.focus()}
+        onClick={() => editorRef.current?.focus()}
       >
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+        <div
+          ref={editorRef}
+          contentEditable={!disabled}
+          role="textbox"
+          aria-multiline="true"
+          data-placeholder={placeholder}
+          onInput={syncFromDOM}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder={placeholder}
-          maxLength={2000}
-          disabled={disabled}
-          rows={1}
-          style={styles.textarea}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+            syncFromDOM();
+          }}
+          style={styles.editor}
         />
         <button
           type="submit"
           disabled={!value.trim() || sending}
           style={{
             ...styles.sendBtn,
-            filter: sendBtnHovered && value.trim() ? "brightness(0.8)" : "none",
+            filter:
+              sendBtnHovered && value.trim() ? "brightness(0.8)" : "none",
             opacity: !value.trim() || sending ? 0.7 : 1,
             transition: "filter 0.15s ease, opacity 0.15s ease",
           }}
@@ -201,12 +336,11 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "0 4px 0 0",
     cursor: "text",
   },
-  textarea: {
+  editor: {
     flex: 1,
     minWidth: 0,
     padding: "10px 14px",
-    fontSize: 14,
-    resize: "none",
+    fontSize: 16,
     overflowY: "hidden",
     lineHeight: 1.4,
     boxSizing: "border-box",
@@ -215,7 +349,10 @@ const styles: Record<string, React.CSSProperties> = {
     color: "inherit",
     outline: "none",
     fontFamily: "inherit",
-  },
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+    WebkitUserModify: "read-write-plaintext-only",
+  } as React.CSSProperties,
   sendBtn: {
     background: "var(--accent)",
     color: "white",
