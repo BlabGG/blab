@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import type { Room, User, Conversation } from "../types";
 import { logout } from "../api/client";
 import RoomList from "./RoomList";
@@ -19,6 +20,8 @@ interface Props {
   getMentionCount: (roomId: string) => number;
   onSendMessage: (user: User) => void;
   conversations: Conversation[];
+  serverName: string;
+  onOpenServerSettings: () => void;
   children: React.ReactNode;
 }
 
@@ -42,11 +45,25 @@ function LayoutInner({
   getMentionCount,
   onSendMessage,
   conversations,
+  serverName,
+  onOpenServerSettings,
   children,
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [memberRefresh, setMemberRefresh] = useState(0);
+  const [showServerMenu, setShowServerMenu] = useState(false);
+  const serverMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (serverMenuRef.current && !serverMenuRef.current.contains(e.target as Node)) {
+        setShowServerMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -60,8 +77,33 @@ function LayoutInner({
   return (
     <div style={styles.layout}>
       <aside style={styles.sidebar}>
-        <div style={styles.brand}>
-          <h1 style={styles.logo}>Banter</h1>
+        <div style={styles.brand} ref={serverMenuRef}>
+          <button
+            onClick={() => setShowServerMenu((v) => !v)}
+            style={styles.brandBtn}
+          >
+            <h1 style={styles.logo}>{serverName}</h1>
+            <ChevronDownIcon style={{
+              width: 16,
+              height: 16,
+              color: "var(--text-secondary)",
+              transition: "transform 0.15s",
+              transform: showServerMenu ? "rotate(180deg)" : "rotate(0deg)",
+            }} />
+          </button>
+          {showServerMenu && (
+            <div style={styles.serverMenu}>
+              <button
+                onClick={() => {
+                  setShowServerMenu(false);
+                  onOpenServerSettings();
+                }}
+                style={styles.serverMenuItem}
+              >
+                Server Settings
+              </button>
+            </div>
+          )}
         </div>
         <RoomList currentRoomId={currentRoomId} onSelectRoom={onSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} currentUser={user} conversations={conversations} />
         <div style={styles.userPanel}>
@@ -135,11 +177,43 @@ const styles: Record<string, React.CSSProperties> = {
   brand: {
     padding: 16,
     borderBottom: "1px solid var(--border)",
+    position: "relative",
+  },
+  brandBtn: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    background: "none",
+    border: "none",
+    padding: 0,
+    cursor: "pointer",
+    width: "100%",
   },
   logo: {
     fontSize: 20,
     fontWeight: 700,
     color: "var(--accent)",
+  },
+  serverMenu: {
+    position: "absolute",
+    top: "calc(100% + 4px)",
+    left: 8,
+    right: 8,
+    background: "var(--bg-primary)",
+    border: "1px solid var(--border)",
+    borderRadius: 6,
+    overflow: "hidden",
+    zIndex: 10,
+  },
+  serverMenuItem: {
+    width: "100%",
+    padding: "10px 14px",
+    fontSize: 14,
+    color: "var(--text-primary)",
+    background: "transparent",
+    border: "none",
+    cursor: "pointer",
+    textAlign: "left",
   },
   main: {
     flex: 1,

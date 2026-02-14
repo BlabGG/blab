@@ -61,3 +61,8 @@ export interface Conversation {
   room: Room;
   members: User[];
 }
+
+export interface ServerSettings {
+  serverName: string;
+  systemChannelId: string;
+}

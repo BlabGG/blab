@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings } from "../types";
 
 const API_BASE = "/api";
 
@@ -221,6 +221,19 @@ export function addConversationMembers(roomId: string, userIds: string[]): Promi
   return request<Conversation>(`/conversations/${roomId}/members`, {
     method: "POST",
     body: JSON.stringify({ userIds }),
+  });
+}
+
+// Server Settings
+
+export function getServerSettings(): Promise<ServerSettings> {
+  return request<ServerSettings>("/server-settings");
+}
+
+export function updateServerSettings(data: ServerSettings): Promise<ServerSettings> {
+  return request<ServerSettings>("/server-settings", {
+    method: "PATCH",
+    body: JSON.stringify(data),
   });
 }
 
