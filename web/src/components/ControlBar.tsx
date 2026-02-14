@@ -3,6 +3,7 @@ import { useLocalParticipant } from "@livekit/components-react";
 import { VideoPresets, ScreenSharePresets, Track, type VideoPreset } from "livekit-client";
 import type LocalVideoTrack from "livekit-client/dist/src/room/track/LocalVideoTrack";
 import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
+import { useSidebarDrawer } from "./SidebarDrawerContext";
 
 const qualityOptions: { label: string; preset: VideoPreset }[] = [
   { label: "360p", preset: VideoPresets.h360 },
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export default function ControlBar({ onLeave }: Props) {
+  const { isMobile } = useSidebarDrawer();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
@@ -83,27 +85,29 @@ export default function ControlBar({ onLeave }: Props) {
     }
   };
 
+  const btnStyle = isMobile ? { ...styles.button, ...styles.buttonMobile } : styles.button;
+
   return (
-    <div style={styles.bar}>
+    <div style={{ ...styles.bar, ...(isMobile ? styles.barMobile : {}) }}>
       <button onClick={toggleMute} style={{
-        ...styles.button,
+        ...btnStyle,
         ...styles.muteButton,
         background: isMicrophoneEnabled ? "var(--bg-tertiary)" : "var(--danger)",
       }}>
         {isMicrophoneEnabled
-          ? <><SpeakerWaveIcon style={{ width: 16, height: 16 }} /> Mute</>
-          : <><SpeakerXMarkIcon style={{ width: 16, height: 16 }} /> Unmute</>
+          ? <><SpeakerWaveIcon style={{ width: 16, height: 16 }} />{!isMobile && " Mute"}</>
+          : <><SpeakerXMarkIcon style={{ width: 16, height: 16 }} />{!isMobile && " Unmute"}</>
         }
       </button>
       <div style={styles.cameraGroup}>
         <button onClick={toggleCamera} style={{
-          ...styles.button,
+          ...btnStyle,
           ...styles.cameraButton,
           background: isCameraEnabled ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
         }}>
           {isCameraEnabled
-            ? <><VideoCameraIcon style={{ width: 16, height: 16 }} /> Camera Off</>
-            : <><VideoCameraSlashIcon style={{ width: 16, height: 16 }} /> Camera On</>
+            ? <><VideoCameraIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera Off"}</>
+            : <><VideoCameraSlashIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera On"}</>
           }
         </button>
         <div style={styles.qualityWrapper} ref={menuRef}>
@@ -140,12 +144,12 @@ export default function ControlBar({ onLeave }: Props) {
       </div>
       <div style={styles.cameraGroup}>
         <button onClick={toggleScreenShare} style={{
-          ...styles.button,
+          ...btnStyle,
           ...styles.cameraButton,
           background: isScreenShareEnabled ? "var(--success)" : "var(--bg-tertiary)",
         }}>
           <ComputerDesktopIcon style={{ width: 16, height: 16 }} />
-          {isScreenShareEnabled ? "Stop Share" : "Share Screen"}
+          {!isMobile && (isScreenShareEnabled ? " Stop Share" : " Share Screen")}
         </button>
         <div style={styles.qualityWrapper} ref={screenShareMenuRef}>
           <button
@@ -186,7 +190,7 @@ export default function ControlBar({ onLeave }: Props) {
           )}
         </div>
       </div>
-      <button onClick={onLeave} style={{ ...styles.button, background: "var(--danger)" }}>
+      <button onClick={onLeave} style={{ ...btnStyle, background: "var(--danger)" }}>
         Leave
       </button>
     </div>
@@ -202,11 +206,19 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     alignItems: "center",
   },
+  barMobile: {
+    flexWrap: "wrap",
+    gap: 8,
+    padding: 12,
+  },
   button: {
     color: "white",
     padding: "10px 24px",
     fontSize: 14,
     fontWeight: 500,
+  },
+  buttonMobile: {
+    padding: "10px 12px",
   },
   cameraGroup: {
     display: "flex",

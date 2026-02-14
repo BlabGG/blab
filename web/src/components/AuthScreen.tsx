@@ -141,6 +141,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     gap: 16,
     width: 360,
+    maxWidth: "calc(100vw - 32px)",
   },
   title: {
     fontSize: 24,

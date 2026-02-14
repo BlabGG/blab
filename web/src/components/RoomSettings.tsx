@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Bars3Icon } from "@heroicons/react/24/outline";
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
+import { useSidebarDrawer } from "./SidebarDrawerContext";
 
 interface Props {
   room: Room;
@@ -9,6 +11,7 @@ interface Props {
 }
 
 export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
+  const { toggleSidebar, isMobile } = useSidebarDrawer();
   const [name, setName] = useState(room.name);
   const [audioQuality, setAudioQuality] = useState(room.audioQuality || "medium");
   const [saving, setSaving] = useState(false);
@@ -40,6 +43,11 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
   return (
     <div style={styles.container}>
       <div style={styles.header}>
+        {isMobile && (
+          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+            <Bars3Icon style={{ width: 24, height: 24 }} />
+          </button>
+        )}
         <button onClick={onClose} style={styles.backBtn}>← Back</button>
         <h2 style={styles.title}>
           {room.type === "text" ? "#" : "\uD83D\uDD0A"} {room.name} — Settings
@@ -91,6 +99,14 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 12,
     padding: "16px 24px",
     borderBottom: "1px solid var(--border)",
+  },
+  hamburgerBtn: {
+    background: "none",
+    border: "none",
+    color: "var(--text-secondary)",
+    padding: 4,
+    display: "flex",
+    cursor: "pointer",
   },
   backBtn: {
     background: "var(--bg-tertiary)",
