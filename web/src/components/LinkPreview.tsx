@@ -58,7 +58,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--radius)",
     textDecoration: "none",
     color: "inherit",
-    maxWidth: 480,
+    maxWidth: "min(480px, 100%)",
     overflow: "hidden",
   },
   thumb: {

@@ -9,6 +9,21 @@ import AvatarUploadModal from "./AvatarUploadModal";
 import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext";
 import { SidebarDrawerProvider, useSidebarDrawer } from "./SidebarDrawerContext";
 
+function useIsStandalone(): boolean {
+  const [standalone, setStandalone] = useState(() => {
+    if ((navigator as any).standalone) return true;
+    if (window.matchMedia("(display-mode: standalone)").matches) return true;
+    return false;
+  });
+  useEffect(() => {
+    const mq = window.matchMedia("(display-mode: standalone)");
+    const handler = (e: MediaQueryListEvent) => setStandalone(e.matches || (navigator as any).standalone);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return standalone;
+}
+
 interface Props {
   user: User;
   onLogout: () => void;
@@ -54,6 +69,8 @@ function LayoutInner({
 }: Props) {
   const { open, toggle, wide } = useMembersDrawer();
   const { sidebarOpen, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
+  const isStandalone = useIsStandalone();
+  const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [memberRefresh, setMemberRefresh] = useState(0);
   const [showServerMenu, setShowServerMenu] = useState(false);
@@ -131,7 +148,7 @@ function LayoutInner({
   );
 
   return (
-    <div style={styles.layout}>
+    <div style={{ ...styles.layout, paddingBottom: safeBottom }}>
       {!isMobile && (
         <aside style={styles.sidebar}>
           {sidebarContent}
@@ -150,6 +167,7 @@ function LayoutInner({
           <aside
             style={{
               ...styles.sidebarDrawer,
+              paddingBottom: safeBottom,
               transform: sidebarOpen ? "translateX(0)" : "translateX(-100%)",
             }}
           >
@@ -185,6 +203,7 @@ function LayoutInner({
           <aside
             style={{
               ...styles.drawer,
+              paddingBottom: safeBottom,
               transform: open ? "translateX(0)" : "translateX(100%)",
             }}
           >
@@ -209,8 +228,12 @@ function LayoutInner({
 const styles: Record<string, React.CSSProperties> = {
   layout: {
     display: "flex",
-    height: "100vh",
+    height: "100%",
     position: "relative",
+    paddingTop: "env(safe-area-inset-top)",
+    paddingBottom: "env(safe-area-inset-bottom)",
+    paddingLeft: "env(safe-area-inset-left)",
+    paddingRight: "env(safe-area-inset-right)",
   },
   sidebar: {
     width: 260,
@@ -324,6 +347,8 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     zIndex: 101,
     transition: "transform 0.25s ease",
+    paddingTop: "env(safe-area-inset-top)",
+    paddingBottom: "env(safe-area-inset-bottom)",
   },
   sidebarBackdrop: {
     position: "fixed",
@@ -344,6 +369,8 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     zIndex: 101,
     transition: "transform 0.25s ease",
+    paddingTop: "env(safe-area-inset-top)",
+    paddingBottom: "env(safe-area-inset-bottom)",
   },
   mobileHeader: {
     display: "flex",

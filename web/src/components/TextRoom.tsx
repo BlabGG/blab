@@ -37,6 +37,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const [pickerMsgId, setPickerMsgId] = useState<string | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
 
@@ -119,12 +120,28 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
     };
   }, [room.id, onMarkRead]);
 
+  const scrollToBottom = useCallback(() => {
+    const el = messagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     if (shouldScroll.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "auto" });
+      scrollToBottom();
     }
-  }, [messages]);
+  }, [messages, scrollToBottom]);
+
+  // Re-scroll to bottom when the virtual keyboard opens/closes (viewport resize)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      if (shouldScroll.current) scrollToBottom();
+    };
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, [scrollToBottom]);
 
   const handleLoadOlder = async () => {
     if (!oldestId) return;
@@ -233,7 +250,8 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
           onClose={() => setShowAddMembers(false)}
         />
       )}
-      <div style={styles.messages} onScroll={handleScroll}>
+      <div ref={messagesRef} style={styles.messages} onScroll={handleScroll}>
+        <div style={styles.spacer} />
         {hasMore && messages.length > 0 && (
           <button onClick={handleLoadOlder} style={styles.loadMore}>
             Load older messages
@@ -406,12 +424,14 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     height: "100%",
+    overflow: "hidden",
   },
   header: {
     display: "flex",
     alignItems: "center",
     gap: 8,
     padding: "16px 24px",
+    flexShrink: 0,
     borderBottom: "1px solid var(--border)",
   },
   icon: {
@@ -440,6 +460,9 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     gap: 8,
+  },
+  spacer: {
+    flex: 1,
   },
   loadMore: {
     alignSelf: "center",
