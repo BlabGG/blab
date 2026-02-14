@@ -116,6 +116,7 @@ func main() {
 			r.Get("/{roomID}/ws", roomHandler.HandleWebSocket)
 			r.Post("/{roomID}/voice-join", voiceStatusHandler.Join)
 			r.Post("/{roomID}/voice-leave", voiceStatusHandler.Leave)
+			r.Post("/{roomID}/voice-track-status", voiceStatusHandler.TrackStatus)
 			r.Put("/{roomID}/read-position", readPositionHandler.MarkRead)
 		})
 

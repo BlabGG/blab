@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -57,6 +58,40 @@ func (h *VoiceStatusHandler) Leave(w http.ResponseWriter, r *http.Request) {
 		Payload: map[string]string{
 			"roomId":   roomID,
 			"identity": user.Username,
+		},
+	})
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *VoiceStatusHandler) TrackStatus(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		return
+	}
+
+	var req struct {
+		Identity        string `json:"identity"`
+		IsMuted         bool   `json:"isMuted"`
+		IsCameraOn      bool   `json:"isCameraOn"`
+		IsScreenSharing bool   `json:"isScreenSharing"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Identity == "" {
+		http.Error(w, `{"error":"identity is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	go h.globalHub.Broadcast(hub.Event{
+		Type: "voice_track_status_changed",
+		Payload: map[string]interface{}{
+			"roomId":          roomID,
+			"identity":        req.Identity,
+			"isMuted":         req.IsMuted,
+			"isCameraOn":      req.IsCameraOn,
+			"isScreenSharing": req.IsScreenSharing,
 		},
 	})
 

@@ -15,6 +15,9 @@ export interface TokenResponse {
 export interface Participant {
   identity: string;
   sid: string;
+  isMuted?: boolean;
+  isCameraOn?: boolean;
+  isScreenSharing?: boolean;
 }
 
 export interface User {

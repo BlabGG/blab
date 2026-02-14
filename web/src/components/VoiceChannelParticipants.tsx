@@ -1,5 +1,8 @@
+import type { Participant as LKParticipant } from "livekit-client";
+import { Track } from "livekit-client";
 import type { Room, Participant, User } from "../types";
 import Avatar from "./Avatar";
+import { SpeakerXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 
 interface Props {
   participants: Participant[];
@@ -7,6 +10,7 @@ interface Props {
   isConnectedRoom: boolean;
   speakingSet: Set<string>;
   usersByName: Map<string, User>;
+  lkParticipants: LKParticipant[];
   onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
 }
 
@@ -16,6 +20,7 @@ export default function VoiceChannelParticipants({
   isConnectedRoom,
   speakingSet,
   usersByName,
+  lkParticipants,
   onParticipantClick,
 }: Props) {
   if (participants.length === 0) return null;
@@ -25,6 +30,31 @@ export default function VoiceChannelParticipants({
       {participants.map((p) => {
         const isSpeaking = isConnectedRoom && speakingSet.has(p.identity);
         const pUser = usersByName.get(p.identity);
+
+        // Get LiveKit participant for track status
+        const lkParticipant = isConnectedRoom
+          ? lkParticipants.find((lp) => lp.identity === p.identity)
+          : undefined;
+
+        // For connected room: use real-time LiveKit client data
+        // For non-connected rooms: use API + WebSocket data from Participant object
+        let isMuted: boolean;
+        let isCameraOn: boolean;
+        let isScreenSharing: boolean;
+
+        if (lkParticipant) {
+          const micTrack = lkParticipant.getTrackPublication(Track.Source.Microphone);
+          const cameraTrack = lkParticipant.getTrackPublication(Track.Source.Camera);
+          const screenShareTrack = lkParticipant.getTrackPublication(Track.Source.ScreenShare);
+          isMuted = !micTrack || micTrack.isMuted;
+          isCameraOn = !!cameraTrack && !cameraTrack.isMuted;
+          isScreenSharing = !!screenShareTrack && !screenShareTrack.isMuted;
+        } else {
+          isMuted = p.isMuted ?? true;
+          isCameraOn = p.isCameraOn ?? false;
+          isScreenSharing = p.isScreenSharing ?? false;
+        }
+
         return (
           <button
             key={p.sid}
@@ -38,6 +68,17 @@ export default function VoiceChannelParticipants({
               <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={18} />
             </span>
             <span style={styles.participantName}>{p.identity}</span>
+            <div style={styles.icons}>
+              {isMuted && (
+                <SpeakerXMarkIcon style={{ width: 14, height: 14, color: "var(--danger)" }} />
+              )}
+              {isCameraOn && (
+                <VideoCameraIcon style={{ width: 14, height: 14, color: "var(--success)" }} />
+              )}
+              {isScreenSharing && (
+                <ComputerDesktopIcon style={{ width: 14, height: 14, color: "var(--success)" }} />
+              )}
+            </div>
           </button>
         );
       })}
@@ -74,8 +115,15 @@ const styles: Record<string, React.CSSProperties> = {
     transition: "box-shadow 0.2s",
   },
   participantName: {
+    flex: 1,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap" as const,
+  },
+  icons: {
+    display: "flex",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 0,
   },
 };
