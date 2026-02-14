@@ -79,3 +79,18 @@ type ServerSettingsStore interface {
 	Get() (*model.ServerSettings, error)
 	Update(settings *model.ServerSettings) error
 }
+
+type PushSubscription struct {
+	ID        int64
+	UserID    string
+	Endpoint  string
+	KeyP256dh string
+	KeyAuth   string
+}
+
+type PushSubscriptionStore interface {
+	Save(userID, endpoint, keyP256dh, keyAuth string) error
+	Delete(endpoint string) error
+	ListForUser(userID string) ([]PushSubscription, error)
+	ListForUsers(userIDs []string) ([]PushSubscription, error)
+}

@@ -4,12 +4,16 @@ const RIGHT_SIDEBAR_BREAKPOINT = 960;
 
 interface MembersDrawerState {
   open: boolean;
+  openMembers: () => void;
+  closeMembers: () => void;
   toggle: () => void;
   wide: boolean;
 }
 
 const MembersDrawerContext = createContext<MembersDrawerState>({
   open: false,
+  openMembers: () => {},
+  closeMembers: () => {},
   toggle: () => {},
   wide: true,
 });
@@ -29,10 +33,12 @@ export function MembersDrawerProvider({ children }: { children: React.ReactNode 
     if (wide) setOpen(false);
   }, [wide]);
 
+  const openMembers = useCallback(() => setOpen(true), []);
+  const closeMembers = useCallback(() => setOpen(false), []);
   const toggle = useCallback(() => setOpen((prev) => !prev), []);
 
   return (
-    <MembersDrawerContext.Provider value={{ open, toggle, wide }}>
+    <MembersDrawerContext.Provider value={{ open, openMembers, closeMembers, toggle, wide }}>
       {children}
     </MembersDrawerContext.Provider>
   );

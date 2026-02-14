@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message, Reaction, User, Conversation } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
+import { haptic } from "../utils/haptic";
 import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import AddMembersModal from "./AddMembersModal";
 import EmojiPicker, { Theme } from "emoji-picker-react";
@@ -168,6 +169,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
       await sendMessage(room.id, trimmed);
       setInput("");
       shouldScroll.current = true;
+      haptic("light");
     } catch {
       /* ignore */
     } finally {
@@ -183,6 +185,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const handleToggleReaction = async (messageId: string, emoji: string) => {
     try {
       const { reactions } = await toggleReaction(room.id, messageId, emoji);
+      haptic("light");
       setMessages((prev) =>
         prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
       );

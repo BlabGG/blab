@@ -8,6 +8,8 @@ import Avatar from "./Avatar";
 import AvatarUploadModal from "./AvatarUploadModal";
 import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext";
 import { SidebarDrawerProvider, useSidebarDrawer } from "./SidebarDrawerContext";
+import useSwipeDrawer from "../hooks/useSwipeDrawer";
+import { haptic } from "../utils/haptic";
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
@@ -67,14 +69,32 @@ function LayoutInner({
   onOpenServerSettings,
   children,
 }: Props) {
-  const { open, toggle, wide } = useMembersDrawer();
-  const { sidebarOpen, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
+  const { open, openMembers, closeMembers, toggle, wide } = useMembersDrawer();
+  const { sidebarOpen, openSidebar, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
   const isStandalone = useIsStandalone();
   const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [memberRefresh, setMemberRefresh] = useState(0);
   const [showServerMenu, setShowServerMenu] = useState(false);
   const serverMenuRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+
+  const leftSwipe = useSwipeDrawer(layoutRef, {
+    side: "left",
+    isOpen: sidebarOpen,
+    onOpen: () => { openSidebar(); haptic("light"); },
+    onClose: closeSidebar,
+    drawerWidth: 260,
+    enabled: isMobile,
+  });
+  const rightSwipe = useSwipeDrawer(layoutRef, {
+    side: "right",
+    isOpen: open,
+    onOpen: () => { openMembers(); haptic("light"); },
+    onClose: closeMembers,
+    drawerWidth: 260,
+    enabled: !wide,
+  });
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -147,8 +167,24 @@ function LayoutInner({
     </>
   );
 
+  const leftDrawerTransform = leftSwipe.isDragging
+    ? `translateX(${leftSwipe.dragOffset - 260}px)`
+    : sidebarOpen ? "translateX(0)" : "translateX(-100%)";
+  const leftDrawerTransition = leftSwipe.isDragging ? "none" : "transform 0.25s ease";
+  const leftBackdropOpacity = leftSwipe.isDragging
+    ? leftSwipe.backdropOpacity * 0.5
+    : sidebarOpen ? 1 : 0;
+
+  const rightDrawerTransform = rightSwipe.isDragging
+    ? `translateX(${260 - rightSwipe.dragOffset}px)`
+    : open ? "translateX(0)" : "translateX(100%)";
+  const rightDrawerTransition = rightSwipe.isDragging ? "none" : "transform 0.25s ease";
+  const rightBackdropOpacity = rightSwipe.isDragging
+    ? rightSwipe.backdropOpacity * 0.5
+    : open ? 1 : 0;
+
   return (
-    <div style={{ ...styles.layout, paddingBottom: safeBottom }}>
+    <div ref={layoutRef} style={{ ...styles.layout, paddingBottom: safeBottom }}>
       {!isMobile && (
         <aside style={styles.sidebar}>
           {sidebarContent}
@@ -159,8 +195,9 @@ function LayoutInner({
           <div
             style={{
               ...styles.sidebarBackdrop,
-              opacity: sidebarOpen ? 1 : 0,
-              pointerEvents: sidebarOpen ? "auto" : "none",
+              opacity: leftBackdropOpacity,
+              pointerEvents: sidebarOpen || leftSwipe.isDragging ? "auto" : "none",
+              transition: leftSwipe.isDragging ? "none" : "opacity 0.25s ease",
             }}
             onClick={closeSidebar}
           />
@@ -168,7 +205,8 @@ function LayoutInner({
             style={{
               ...styles.sidebarDrawer,
               paddingBottom: safeBottom,
-              transform: sidebarOpen ? "translateX(0)" : "translateX(-100%)",
+              transform: leftDrawerTransform,
+              transition: leftDrawerTransition,
             }}
           >
             {sidebarContent}
@@ -195,8 +233,9 @@ function LayoutInner({
           <div
             style={{
               ...styles.backdrop,
-              opacity: open ? 1 : 0,
-              pointerEvents: open ? "auto" : "none",
+              opacity: rightBackdropOpacity,
+              pointerEvents: open || rightSwipe.isDragging ? "auto" : "none",
+              transition: rightSwipe.isDragging ? "none" : "opacity 0.25s ease",
             }}
             onClick={toggle}
           />
@@ -204,7 +243,8 @@ function LayoutInner({
             style={{
               ...styles.drawer,
               paddingBottom: safeBottom,
-              transform: open ? "translateX(0)" : "translateX(100%)",
+              transform: rightDrawerTransform,
+              transition: rightDrawerTransition,
             }}
           >
             <MemberList refreshToken={memberRefresh} currentUserId={user.id} onSendMessage={onSendMessage} />

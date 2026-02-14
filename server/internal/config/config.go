@@ -9,6 +9,8 @@ type Config struct {
 	LiveKitSecret   string
 	LiveKitWSURL    string
 	DatabasePath    string
+	VAPIDPublicKey  string
+	VAPIDPrivateKey string
 }
 
 func Load() *Config {
@@ -18,7 +20,9 @@ func Load() *Config {
 		LiveKitAPIKey: getEnv("LIVEKIT_API_KEY", "devkey"),
 		LiveKitSecret: getEnv("LIVEKIT_API_SECRET", "secret"),
 		LiveKitWSURL:  getEnv("LIVEKIT_WS_URL", "ws://localhost:7880"),
-		DatabasePath:  getEnv("DATABASE_PATH", "banter.db"),
+		DatabasePath:    getEnv("DATABASE_PATH", "banter.db"),
+		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
+		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
 	}
 }
 

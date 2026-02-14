@@ -13,6 +13,7 @@ import RoomSettings from "./components/RoomSettings";
 import ServerSettingsModal from "./components/ServerSettingsModal";
 import { useUnreadTracking } from "./hooks/useUnreadTracking";
 import { useDMs } from "./hooks/useDMs";
+import usePushNotifications from "./hooks/usePushNotifications";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -63,6 +64,8 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
   const { conversations, setConversations } = useDMs(user.id);
   const currentRoomRef = useRef(currentRoom);
   currentRoomRef.current = currentRoom;
+
+  usePushNotifications();
 
   // Helper to find the DM recipient for the current room
   const getDMRecipient = useCallback(
@@ -234,6 +237,31 @@ function AppInner({ user, onLogout, onUserUpdate }: InnerProps) {
       document.title = "Banter";
     }
   }, [currentRoom, getDMRecipient, conversations, user.id]);
+
+  // App badge for unread count
+  useEffect(() => {
+    let total = 0;
+    for (const conv of conversations) {
+      if (hasUnread(conv.room.id)) total++;
+    }
+    if ("setAppBadge" in navigator) {
+      if (total > 0) (navigator as any).setAppBadge(total);
+      else (navigator as any).clearAppBadge();
+    }
+  }, [conversations, hasUnread]);
+
+  // Handle navigate messages from service worker notification clicks
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const handler = (event: MessageEvent) => {
+      if (event.data?.type === "navigate" && event.data.url) {
+        history.pushState(null, "", event.data.url);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handler);
+    return () => navigator.serviceWorker.removeEventListener("message", handler);
+  }, []);
 
   // Browser notifications for mentions and DMs
   useEffect(() => {

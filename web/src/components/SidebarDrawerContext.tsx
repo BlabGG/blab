@@ -4,6 +4,7 @@ const LEFT_SIDEBAR_BREAKPOINT = 768;
 
 interface SidebarDrawerState {
   sidebarOpen: boolean;
+  openSidebar: () => void;
   toggleSidebar: () => void;
   closeSidebar: () => void;
   isMobile: boolean;
@@ -11,6 +12,7 @@ interface SidebarDrawerState {
 
 const SidebarDrawerContext = createContext<SidebarDrawerState>({
   sidebarOpen: false,
+  openSidebar: () => {},
   toggleSidebar: () => {},
   closeSidebar: () => {},
   isMobile: false,
@@ -31,11 +33,12 @@ export function SidebarDrawerProvider({ children }: { children: React.ReactNode 
     if (!isMobile) setSidebarOpen(false);
   }, [isMobile]);
 
+  const openSidebar = useCallback(() => setSidebarOpen(true), []);
   const toggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   return (
-    <SidebarDrawerContext.Provider value={{ sidebarOpen, toggleSidebar, closeSidebar, isMobile }}>
+    <SidebarDrawerContext.Provider value={{ sidebarOpen, openSidebar, toggleSidebar, closeSidebar, isMobile }}>
       {children}
     </SidebarDrawerContext.Provider>
   );

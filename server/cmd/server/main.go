@@ -19,6 +19,7 @@ import (
 	"banter/server/internal/handler"
 	"banter/server/internal/hub"
 	authmw "banter/server/internal/middleware"
+	"banter/server/internal/push"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 )
@@ -49,6 +50,7 @@ func main() {
 	reactionStore := store.NewSQLiteReactionStore(db)
 	conversationStore := store.NewSQLiteConversationStore(db)
 	serverSettingsStore := store.NewSQLiteServerSettingsStore(db)
+	pushSubscriptionStore := store.NewSQLitePushSubscriptionStore(db)
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
@@ -57,7 +59,8 @@ func main() {
 
 	chatHub := hub.New()
 	globalHub := hub.NewGlobal()
-	roomHandler := handler.NewRoomHandler(roomStore, messageStore, userStore, mentionStore, reactionStore, conversationStore, lk, chatHub, globalHub)
+	pushSender := push.NewSender(pushSubscriptionStore, globalHub, cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey)
+	roomHandler := handler.NewRoomHandler(roomStore, messageStore, userStore, mentionStore, reactionStore, conversationStore, lk, chatHub, globalHub, pushSender)
 	conversationHandler := handler.NewConversationHandler(conversationStore, roomStore, userStore, globalHub)
 	mentionHandler := handler.NewMentionHandler(mentionStore)
 	eventsHandler := handler.NewEventsHandler(globalHub)
@@ -69,6 +72,7 @@ func main() {
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
 	linkPreviewHandler := handler.NewLinkPreviewHandler()
+	pushHandler := handler.NewPushHandler(pushSubscriptionStore, cfg.VAPIDPublicKey)
 
 	r := chi.NewRouter()
 
@@ -140,6 +144,10 @@ func main() {
 
 		r.Get("/api/server-settings", serverSettingsHandler.Get)
 		r.Patch("/api/server-settings", serverSettingsHandler.Update)
+
+		r.Get("/api/push/vapid-key", pushHandler.GetVAPIDKey)
+		r.Post("/api/push/subscribe", pushHandler.Subscribe)
+		r.Delete("/api/push/subscribe", pushHandler.Unsubscribe)
 	})
 
 	log.Printf("Banter server starting on :%s", cfg.Port)
