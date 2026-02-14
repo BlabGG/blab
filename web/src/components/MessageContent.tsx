@@ -104,7 +104,7 @@ export default function MessageContent({ content, users = [] }: Props) {
   };
 
   return (
-    <div style={styles.wrapper}>
+    <div className="message-content" style={styles.wrapper}>
       <div style={styles.text}>
         {segments.map((seg, i) =>
           seg.type === "text" ? (

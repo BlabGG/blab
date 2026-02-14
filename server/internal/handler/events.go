@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"banter/server/internal/hub"
+	authmw "banter/server/internal/middleware"
 )
 
 type EventsHandler struct {
@@ -23,7 +24,11 @@ func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) 
 	}
 
 	conn := hub.WrapConn(ws)
-	h.globalHub.Add(conn)
+	userID := ""
+	if user := authmw.UserFromContext(r.Context()); user != nil {
+		userID = user.ID
+	}
+	h.globalHub.Add(conn, userID)
 
 	// Read pump: blocks until client disconnects or error.
 	go func() {

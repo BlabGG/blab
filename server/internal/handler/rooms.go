@@ -12,6 +12,7 @@ import (
 
 	"banter/server/internal/hub"
 	authmw "banter/server/internal/middleware"
+	"banter/server/internal/push"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 
@@ -38,10 +39,11 @@ type RoomHandler struct {
 	lk            *lkservice.Service
 	hub           *hub.Hub
 	globalHub     *hub.GlobalHub
+	pushSender    *push.Sender
 }
 
-func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, rs store.ReactionStore, cs store.ConversationStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub) *RoomHandler {
-	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, reactions: rs, conversations: cs, lk: lk, hub: h, globalHub: g}
+func NewRoomHandler(s store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, rs store.ReactionStore, cs store.ConversationStore, lk *lkservice.Service, h *hub.Hub, g *hub.GlobalHub, ps *push.Sender) *RoomHandler {
+	return &RoomHandler{store: s, messages: m, users: us, mentions: ms, reactions: rs, conversations: cs, lk: lk, hub: h, globalHub: g, pushSender: ps}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -356,6 +358,57 @@ func (h *RoomHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		"msgId":    msg.ID,
 		"mentions": mentionedUserIDs,
 	}})
+
+	// Send push notifications
+	if h.pushSender != nil {
+		go func() {
+			truncated := req.Content
+			if len(truncated) > 100 {
+				truncated = truncated[:100] + "..."
+			}
+
+			if room.Type == "dm" {
+				memberIDs, err := h.conversations.GetMembers(roomID)
+				if err != nil {
+					return
+				}
+				var targets []string
+				for _, id := range memberIDs {
+					if id != user.ID {
+						targets = append(targets, id)
+					}
+				}
+				if len(targets) > 0 {
+					h.pushSender.SendToUsers(targets, push.Payload{
+						Type:   "dm",
+						Title:  "Message from " + user.Username,
+						Body:   truncated,
+						RoomID: roomID,
+						Tag:    "dm-" + roomID,
+						URL:    "/dm/" + roomID,
+					})
+				}
+			} else if len(mentionedUserIDs) > 0 {
+				var targets []string
+				for _, id := range mentionedUserIDs {
+					if id != user.ID {
+						targets = append(targets, id)
+					}
+				}
+				if len(targets) > 0 {
+					h.pushSender.SendToUsers(targets, push.Payload{
+						Type:   "mention",
+						Title:  "Mentioned in #" + room.Name,
+						Body:   truncated,
+						RoomID: roomID,
+						Tag:    "mention-" + roomID,
+						URL:    "/channels/" + room.Name,
+					})
+				}
+			}
+		}()
+	}
+
 	writeJSON(w, http.StatusCreated, msg)
 }
 

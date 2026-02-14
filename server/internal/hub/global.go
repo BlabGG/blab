@@ -17,19 +17,19 @@ type Event struct {
 // global events (room changes, voice status, new messages).
 type GlobalHub struct {
 	mu    sync.RWMutex
-	conns map[*Conn]struct{}
+	conns map[*Conn]string // conn → userID
 }
 
 // NewGlobal creates a new GlobalHub.
 func NewGlobal() *GlobalHub {
-	return &GlobalHub{conns: make(map[*Conn]struct{})}
+	return &GlobalHub{conns: make(map[*Conn]string)}
 }
 
-// Add registers a connection.
-func (g *GlobalHub) Add(c *Conn) {
+// Add registers a connection with its user ID.
+func (g *GlobalHub) Add(c *Conn, userID string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.conns[c] = struct{}{}
+	g.conns[c] = userID
 }
 
 // Remove unregisters a connection.
@@ -37,6 +37,18 @@ func (g *GlobalHub) Remove(c *Conn) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	delete(g.conns, c)
+}
+
+// IsOnline returns true if the given user ID has at least one active connection.
+func (g *GlobalHub) IsOnline(userID string) bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for _, uid := range g.conns {
+		if uid == userID {
+			return true
+		}
+	}
+	return false
 }
 
 // Broadcast JSON-marshals the event once, snapshots connections under RLock,
