@@ -233,3 +233,10 @@ export function voiceJoin(roomID: string): Promise<void> {
 export function voiceLeave(roomID: string): Promise<void> {
   return request<void>(`/rooms/${roomID}/voice-leave`, { method: "POST" });
 }
+
+export function reportTrackStatus(roomID: string, data: { identity: string; isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean }): Promise<void> {
+  return request<void>(`/rooms/${roomID}/voice-track-status`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}

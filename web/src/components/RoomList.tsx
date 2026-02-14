@@ -5,6 +5,7 @@ import { useVoice } from "./VoiceContext";
 import { useRooms } from "../hooks/useRooms";
 import { useUsers } from "../hooks/useUsers";
 import { useSpeakingTracker } from "../hooks/useSpeakingTracker";
+import { useTrackStatusReporter } from "../hooks/useTrackStatusReporter";
 import { useVolumeControl } from "../hooks/useVolumeControl";
 import { useRoomDragDrop } from "../hooks/useRoomDragDrop";
 import RoomSection from "./RoomSection";
@@ -32,6 +33,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   const { rooms, setRooms, textRooms, voiceRooms, voiceParticipants } = useRooms();
   const { users, usersByName } = useUsers();
   const { speakingSet } = useSpeakingTracker(lkRoom);
+  useTrackStatusReporter(lkRoom, voiceRoom);
   const { volumeMap, handleVolumeChange } = useVolumeControl(lkParticipants, lkRoom);
   const { dropTarget, dragSection, dragIndex, handleDragStart, handleDragOver, handleDrop, handleDragLeave } = useRoomDragDrop(rooms, setRooms);
 

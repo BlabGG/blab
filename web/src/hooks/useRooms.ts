@@ -88,7 +88,7 @@ export function useRooms() {
           const next = new Map(prev);
           const current = next.get(roomId) ?? [];
           if (current.some((p) => p.identity === identity)) return prev;
-          next.set(roomId, [...current, { identity, sid: identity }]);
+          next.set(roomId, [...current, { identity, sid: identity, isMuted: true, isCameraOn: false, isScreenSharing: false }]);
           return next;
         });
       }),
@@ -100,6 +100,22 @@ export function useRooms() {
           if (!current) return prev;
           const filtered = current.filter((p) => p.identity !== identity);
           next.set(roomId, filtered);
+          return next;
+        });
+      }),
+      addListener("voice_track_status_changed", (payload) => {
+        const { roomId, identity, isMuted, isCameraOn, isScreenSharing } = payload as {
+          roomId: string; identity: string; isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean;
+        };
+        setVoiceParticipants((prev) => {
+          const current = prev.get(roomId);
+          if (!current) return prev;
+          const idx = current.findIndex((p) => p.identity === identity);
+          if (idx === -1) return prev;
+          const updated = [...current];
+          updated[idx] = { ...updated[idx], isMuted, isCameraOn, isScreenSharing };
+          const next = new Map(prev);
+          next.set(roomId, updated);
           return next;
         });
       }),

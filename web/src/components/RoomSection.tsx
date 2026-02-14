@@ -104,6 +104,7 @@ export default function RoomSection({
                   isConnectedRoom={voiceRoom?.id === room.id}
                   speakingSet={speakingSet}
                   usersByName={usersByName}
+                  lkParticipants={lkParticipants}
                   onParticipantClick={onParticipantClick}
                 />
               )}

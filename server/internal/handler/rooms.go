@@ -14,6 +14,8 @@ import (
 	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
+
+	"github.com/livekit/protocol/livekit"
 )
 
 var upgrader = websocket.Upgrader{
@@ -185,14 +187,39 @@ func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type participantInfo struct {
-		Identity string `json:"identity"`
-		SID      string `json:"sid"`
+		Identity       string `json:"identity"`
+		SID            string `json:"sid"`
+		IsMuted        bool   `json:"isMuted"`
+		IsCameraOn     bool   `json:"isCameraOn"`
+		IsScreenSharing bool  `json:"isScreenSharing"`
 	}
 	out := make([]participantInfo, len(participants))
 	for i, p := range participants {
-		out[i] = participantInfo{Identity: p.Identity, SID: p.Sid}
+		isMuted, isCameraOn, isScreenSharing := extractTrackStatus(p.Tracks)
+		out[i] = participantInfo{
+			Identity:        p.Identity,
+			SID:             p.Sid,
+			IsMuted:         isMuted,
+			IsCameraOn:      isCameraOn,
+			IsScreenSharing: isScreenSharing,
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func extractTrackStatus(tracks []*livekit.TrackInfo) (isMuted, isCameraOn, isScreenSharing bool) {
+	isMuted = true // muted by default (no mic track = muted)
+	for _, t := range tracks {
+		switch t.Source {
+		case livekit.TrackSource_MICROPHONE:
+			isMuted = t.Muted
+		case livekit.TrackSource_CAMERA:
+			isCameraOn = !t.Muted
+		case livekit.TrackSource_SCREEN_SHARE:
+			isScreenSharing = !t.Muted
+		}
+	}
+	return
 }
 
 func (h *RoomHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
