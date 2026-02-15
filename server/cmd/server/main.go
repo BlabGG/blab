@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -51,6 +52,19 @@ func main() {
 	conversationStore := store.NewSQLiteConversationStore(db)
 	serverSettingsStore := store.NewSQLiteServerSettingsStore(db)
 	pushSubscriptionStore := store.NewSQLitePushSubscriptionStore(db)
+
+	go func() {
+		ticker := time.NewTicker(1 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			n, err := userStore.DeleteExpiredSessions()
+			if err != nil {
+				log.Printf("cleanup expired sessions: %v", err)
+			} else if n > 0 {
+				log.Printf("cleaned up %d expired sessions", n)
+			}
+		}
+	}()
 
 	avatarDir := filepath.Join("uploads", "avatars")
 	if err := handler.EnsureDir(avatarDir); err != nil {
