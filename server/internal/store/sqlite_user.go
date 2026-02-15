@@ -177,6 +177,14 @@ func (s *SQLiteUserStore) SetAvatarPath(userID, avatarPath string) error {
 	return nil
 }
 
+func (s *SQLiteUserStore) DeleteExpiredSessions() (int64, error) {
+	res, err := s.db.Exec("DELETE FROM sessions WHERE expires_at <= ?", time.Now())
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return res.RowsAffected()
+}
+
 func isUniqueViolation(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
