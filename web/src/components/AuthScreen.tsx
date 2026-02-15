@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { User } from "../types";
+import type { User, LoginResponse } from "../types";
 import { signup, login } from "../api/client";
 
 interface Props {
-  onAuth: (user: User) => void;
+  onAuth: (user: User, token: string) => void;
 }
 
 export default function AuthScreen({ onAuth }: Props) {
@@ -20,8 +20,8 @@ export default function AuthScreen({ onAuth }: Props) {
     setLoading(true);
     try {
       const fn = mode === "signup" ? signup : login;
-      const user = await fn(username.trim(), password, rememberMe);
-      onAuth(user);
+      const resp: LoginResponse = await fn(username.trim(), password, rememberMe);
+      onAuth(resp.user, resp.token);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       if (msg.includes("409") || msg.includes("already taken")) {

@@ -10,7 +10,14 @@ var allowedOrigins map[string]bool
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return allowedOrigins[r.Header.Get("Origin")]
+		if allowedOrigins[r.Header.Get("Origin")] {
+			return true
+		}
+		// Allow cross-origin WebSocket when a valid token query param is present
+		if r.URL.Query().Get("token") != "" {
+			return true
+		}
+		return false
 	},
 }
 

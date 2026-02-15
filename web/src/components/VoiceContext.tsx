@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useRef, useCallback, useEffect } from "react";
 import type { Room } from "../types";
-import { getToken, voiceJoin, voiceLeave } from "../api/client";
+import { getToken, voiceJoin, voiceLeave, _getActiveClient } from "../api/client";
 
 interface VoiceState {
   voiceRoom: Room | null;
@@ -93,7 +93,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     const handler = () => {
       const room = voiceRoomRef.current;
       if (room) {
-        navigator.sendBeacon(`/api/rooms/${room.id}/voice-leave`);
+        const client = _getActiveClient();
+        if (client) {
+          const url = `${client.getServerUrl()}/api/rooms/${room.id}/voice-leave?token=${encodeURIComponent(client.getToken())}`;
+          navigator.sendBeacon(url);
+        } else {
+          navigator.sendBeacon(`/api/rooms/${room.id}/voice-leave`);
+        }
       }
     };
     window.addEventListener("beforeunload", handler);

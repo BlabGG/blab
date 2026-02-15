@@ -66,11 +66,11 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.startSession(w, user.ID, req.RememberMe)
+	token := h.startSession(w, user.ID, req.RememberMe)
 
 	go h.sendWelcomeMessage(user.ID, req.Username)
 
-	writeJSON(w, http.StatusCreated, user)
+	writeJSON(w, http.StatusCreated, map[string]interface{}{"user": user, "token": token})
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -99,14 +99,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.startSession(w, user.ID, req.RememberMe)
-	writeJSON(w, http.StatusOK, user)
+	token := h.startSession(w, user.ID, req.RememberMe)
+	writeJSON(w, http.StatusOK, map[string]interface{}{"user": user, "token": token})
 }
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("session")
-	if err == nil {
-		_ = h.sessions.DeleteSession(cookie.Value)
+	token := middleware.ExtractToken(r)
+	if token != "" {
+		_ = h.sessions.DeleteSession(token)
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -119,6 +119,15 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *AuthHandler) TokenExchange(w http.ResponseWriter, r *http.Request) {
+	token := middleware.ExtractToken(r)
+	if token == "" {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"token": token})
 }
 
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +148,7 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, users)
 }
 
-func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, rememberMe bool) {
+func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, rememberMe bool) string {
 	token := generateToken()
 
 	var duration time.Duration
@@ -161,6 +170,8 @@ func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, remembe
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
+
+	return token
 }
 
 func generateToken() string {
