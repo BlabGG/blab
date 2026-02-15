@@ -152,12 +152,12 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    height: "100vh",
+    height: "100%",
     color: "var(--text-secondary)",
   },
   shell: {
     display: "flex",
-    height: "100vh",
+    height: "100%",
   },
   activeServerPane: {
     flex: 1,
