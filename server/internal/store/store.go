@@ -54,12 +54,12 @@ type ReadPosition struct {
 }
 
 type ReadPositionStore interface {
-	Set(userID, roomID, lastReadMsgID string) error
+	Set(userID, roomID, lastReadMsgID string, lastReadSeq int) error
 	List(userID string) ([]ReadPosition, error)
 }
 
 type MentionStore interface {
-	Create(messageID, userID, roomID string) error
+	Create(messageID, userID, roomID string, messageSeq int) error
 	CountUnreadByRoom(userID string) (map[string]int, error)
 }
 

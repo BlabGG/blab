@@ -13,10 +13,10 @@ func NewSQLiteMentionStore(db *sql.DB) *SQLiteMentionStore {
 	return &SQLiteMentionStore{db: db}
 }
 
-func (s *SQLiteMentionStore) Create(messageID, userID, roomID string) error {
+func (s *SQLiteMentionStore) Create(messageID, userID, roomID string, messageSeq int) error {
 	_, err := s.db.Exec(
-		`INSERT OR IGNORE INTO mentions (message_id, user_id, room_id) VALUES (?, ?, ?)`,
-		messageID, userID, roomID,
+		`INSERT OR IGNORE INTO mentions (message_id, user_id, room_id, message_seq) VALUES (?, ?, ?, ?)`,
+		messageID, userID, roomID, messageSeq,
 	)
 	if err != nil {
 		return fmt.Errorf("insert mention: %w", err)
@@ -29,8 +29,8 @@ func (s *SQLiteMentionStore) CountUnreadByRoom(userID string) (map[string]int, e
 		`SELECT m.room_id, COUNT(*) FROM mentions m
 		 LEFT JOIN read_positions rp ON rp.user_id = ? AND rp.room_id = m.room_id
 		 WHERE m.user_id = ?
-		   AND (rp.last_read_msg_id IS NULL
-		        OR CAST(REPLACE(m.message_id, 'msg_', '') AS INTEGER) > CAST(REPLACE(rp.last_read_msg_id, 'msg_', '') AS INTEGER))
+		   AND (rp.last_read_seq IS NULL OR rp.last_read_seq = 0
+		        OR m.message_seq > rp.last_read_seq)
 		 GROUP BY m.room_id`,
 		userID, userID,
 	)
