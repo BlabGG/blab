@@ -19,7 +19,7 @@ type contextKey string
 
 const userKey contextKey = "user"
 
-func RequireAuth(users store.UserStore) func(http.Handler) http.Handler {
+func RequireAuth(sessions store.SessionStore, users store.UserStore) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie("session")
@@ -28,7 +28,7 @@ func RequireAuth(users store.UserStore) func(http.Handler) http.Handler {
 				return
 			}
 
-			user, err := users.GetSession(cookie.Value)
+			user, err := sessions.GetSession(cookie.Value)
 			if err != nil {
 				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return

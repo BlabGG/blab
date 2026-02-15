@@ -82,7 +82,7 @@ func main() {
 	eventsHandler := handler.NewEventsHandler(globalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
 	tokenHandler := handler.NewTokenHandler(lk)
-	authHandler := handler.NewAuthHandler(userStore, serverSettingsStore, messageStore, globalHub, chatHub)
+	authHandler := handler.NewAuthHandler(userStore, userStore, serverSettingsStore, messageStore, globalHub, chatHub)
 	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, globalHub)
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
@@ -111,13 +111,13 @@ func main() {
 		r.Post("/signup", authHandler.Signup)
 		r.Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
-		r.With(authmw.RequireAuth(userStore)).Get("/me", authHandler.Me)
+		r.With(authmw.RequireAuth(userStore, userStore)).Get("/me", authHandler.Me)
 	})
 
 	r.Get("/api/avatars/*", avatarHandler.ServeStatic())
 
 	r.Group(func(r chi.Router) {
-		r.Use(authmw.RequireAuth(userStore))
+		r.Use(authmw.RequireAuth(userStore, userStore))
 		r.Use(maxBodySize(1 << 20)) // 1MB default
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
