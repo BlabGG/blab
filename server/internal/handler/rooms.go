@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/gorilla/websocket"
 
 	"banter/server/internal/hub"
 	"banter/server/internal/store"
@@ -14,14 +13,6 @@ import (
 
 	"github.com/livekit/protocol/livekit"
 )
-
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		return origin == "https://chat.dlett.io" ||
-			origin == "http://localhost:5173"
-	},
-}
 
 type RoomHandler struct {
 	store     store.RoomStore
