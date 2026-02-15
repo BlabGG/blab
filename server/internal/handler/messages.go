@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -14,6 +16,11 @@ import (
 	"banter/server/internal/push"
 	"banter/server/internal/store"
 )
+
+func extractMsgSeq(id string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(id, "msg_"))
+	return n
+}
 
 var mentionRegex = regexp.MustCompile(`@(\w+)`)
 
@@ -142,6 +149,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	var mentionedUserIDs []string
 	matches := mentionRegex.FindAllStringSubmatch(req.Content, -1)
 	if len(matches) > 0 {
+		msgSeq := extractMsgSeq(msg.ID)
 		seen := make(map[string]bool)
 		for _, m := range matches {
 			username := m[1]
@@ -153,7 +161,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				continue
 			}
-			if err := h.mentions.Create(msg.ID, mentioned.ID, roomID); err != nil {
+			if err := h.mentions.Create(msg.ID, mentioned.ID, roomID, msgSeq); err != nil {
 				log.Printf("create mention: %v", err)
 			}
 			mentionedUserIDs = append(mentionedUserIDs, mentioned.ID)

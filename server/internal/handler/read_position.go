@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -114,7 +116,8 @@ func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID); err != nil {
+	lastReadSeq, _ := strconv.Atoi(strings.TrimPrefix(req.LastReadMsgID, "msg_"))
+	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID, lastReadSeq); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to set read position")
 		return
 	}

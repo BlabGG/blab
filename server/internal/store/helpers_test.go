@@ -62,13 +62,15 @@ CREATE TABLE read_positions (
    user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
    room_id          TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
    last_read_msg_id TEXT NOT NULL,
+   last_read_seq    INTEGER NOT NULL DEFAULT 0,
    PRIMARY KEY (user_id, room_id)
 );
 
 CREATE TABLE mentions (
-   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-   room_id    TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+   message_id  TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   room_id     TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+   message_seq INTEGER NOT NULL DEFAULT 0,
    PRIMARY KEY (message_id, user_id)
 );
 CREATE INDEX idx_mentions_user_room ON mentions(user_id, room_id);
