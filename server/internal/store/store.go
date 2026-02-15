@@ -29,6 +29,7 @@ type UserStore interface {
 	Create(username, passwordHash string) (*model.User, error)
 	GetByUsername(username string) (*model.User, string, error) // user + passwordHash
 	GetByID(id string) (*model.User, error)
+	GetByIDs(ids []string) ([]*model.User, error)
 	CreateSession(userID string, token string, expiresAt time.Time) error
 	GetSession(token string) (*model.User, error) // validates expiry
 	DeleteSession(token string) error
@@ -71,6 +72,7 @@ type ConversationStore interface {
 	FindOrCreate(memberIDs []string) (roomID string, created bool, err error)
 	ListForUser(userID string) ([]*model.Room, error)
 	GetMembers(roomID string) ([]string, error)
+	GetMembersForRooms(roomIDs []string) (map[string][]string, error)
 	IsMember(roomID, userID string) (bool, error)
 	AddMembers(roomID string, userIDs []string) error
 }

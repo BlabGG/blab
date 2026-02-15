@@ -91,6 +91,46 @@ func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 	return u, nil
 }
 
+func (s *SQLiteUserStore) GetByIDs(ids []string) ([]*model.User, error) {
+	if len(ids) == 0 {
+		return []*model.User{}, nil
+	}
+	placeholders := make([]string, len(ids))
+	args := make([]interface{}, len(ids))
+	for i, id := range ids {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	query := fmt.Sprintf(
+		"SELECT id, username, created_at, last_seen_at, avatar_path FROM users WHERE id IN (%s)",
+		strings.Join(placeholders, ","),
+	)
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query users by ids: %w", err)
+	}
+	defer rows.Close()
+
+	var users []*model.User
+	for rows.Next() {
+		u := &model.User{}
+		var lastSeen sql.NullTime
+		var ap sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		if lastSeen.Valid {
+			u.LastSeenAt = &lastSeen.Time
+		}
+		u.AvatarURL = avatarURL(ap)
+		users = append(users, u)
+	}
+	if users == nil {
+		users = []*model.User{}
+	}
+	return users, rows.Err()
+}
+
 func (s *SQLiteUserStore) CreateSession(userID string, token string, expiresAt time.Time) error {
 	_, err := s.db.Exec(
 		"INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",

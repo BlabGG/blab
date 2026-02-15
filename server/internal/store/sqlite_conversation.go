@@ -144,6 +144,37 @@ func (s *SQLiteConversationStore) GetMembers(roomID string) ([]string, error) {
 	return members, rows.Err()
 }
 
+func (s *SQLiteConversationStore) GetMembersForRooms(roomIDs []string) (map[string][]string, error) {
+	if len(roomIDs) == 0 {
+		return map[string][]string{}, nil
+	}
+	placeholders := make([]string, len(roomIDs))
+	args := make([]interface{}, len(roomIDs))
+	for i, id := range roomIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	query := fmt.Sprintf(
+		"SELECT room_id, user_id FROM conversation_members WHERE room_id IN (%s) ORDER BY user_id",
+		strings.Join(placeholders, ","),
+	)
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query members for rooms: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string][]string)
+	for rows.Next() {
+		var roomID, userID string
+		if err := rows.Scan(&roomID, &userID); err != nil {
+			return nil, fmt.Errorf("scan member: %w", err)
+		}
+		result[roomID] = append(result[roomID], userID)
+	}
+	return result, rows.Err()
+}
+
 func (s *SQLiteConversationStore) IsMember(roomID, userID string) (bool, error) {
 	var count int
 	err := s.db.QueryRow("SELECT COUNT(*) FROM conversation_members WHERE room_id = ? AND user_id = ?", roomID, userID).Scan(&count)
