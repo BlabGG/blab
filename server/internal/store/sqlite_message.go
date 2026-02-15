@@ -61,7 +61,7 @@ func (s *SQLiteMessageStore) List(roomID string, before string, limit int) ([]*m
 			 FROM messages m
 			 JOIN users u ON u.id = m.user_id
 			 WHERE m.room_id = ?
-			 ORDER BY m.created_at DESC
+			 ORDER BY m.created_at DESC, m.rowid DESC
 			 LIMIT ?`,
 			roomID, limit,
 		)
@@ -70,10 +70,13 @@ func (s *SQLiteMessageStore) List(roomID string, before string, limit int) ([]*m
 			`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 			 FROM messages m
 			 JOIN users u ON u.id = m.user_id
-			 WHERE m.room_id = ? AND m.created_at < (SELECT created_at FROM messages WHERE id = ?)
-			 ORDER BY m.created_at DESC
+			 WHERE m.room_id = ?
+			   AND (m.created_at < (SELECT created_at FROM messages WHERE id = ?)
+			        OR (m.created_at = (SELECT created_at FROM messages WHERE id = ?)
+			            AND m.rowid < (SELECT rowid FROM messages WHERE id = ?)))
+			 ORDER BY m.created_at DESC, m.rowid DESC
 			 LIMIT ?`,
-			roomID, before, limit,
+			roomID, before, before, before, limit,
 		)
 	}
 	if err != nil {
