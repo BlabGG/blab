@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bufio"
 	"os"
 	"strings"
 )
@@ -18,7 +19,9 @@ type Config struct {
 }
 
 func Load() *Config {
-	origins := getEnv("CORS_ORIGINS", "https://chat.dlett.io,http://localhost:5173")
+	loadEnvFiles(".env", "server/.env")
+
+	origins := getEnv("CORS_ORIGINS", "http://localhost:5173")
 	var corsOrigins []string
 	for _, o := range strings.Split(origins, ",") {
 		if trimmed := strings.TrimSpace(o); trimmed != "" {
@@ -44,4 +47,45 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func loadEnvFiles(paths ...string) {
+	for _, path := range paths {
+		loadEnvFile(path)
+	}
+}
+
+func loadEnvFile(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		key := strings.TrimSpace(parts[0])
+		if key == "" {
+			continue
+		}
+		if _, exists := os.LookupEnv(key); exists {
+			// Respect explicit process env vars over file values.
+			continue
+		}
+		val := strings.TrimSpace(parts[1])
+		if len(val) >= 2 {
+			if (val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'') {
+				val = val[1 : len(val)-1]
+			}
+		}
+		_ = os.Setenv(key, val)
+	}
 }
