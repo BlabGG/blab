@@ -19,14 +19,15 @@ import (
 
 type AuthHandler struct {
 	users          store.UserStore
+	sessions       store.SessionStore
 	serverSettings store.ServerSettingsStore
 	messages       store.MessageStore
 	globalHub      *hub.GlobalHub
 	chatHub        *hub.Hub
 }
 
-func NewAuthHandler(users store.UserStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
-	return &AuthHandler{users: users, serverSettings: serverSettings, messages: messages, globalHub: globalHub, chatHub: chatHub}
+func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
+	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, globalHub: globalHub, chatHub: chatHub}
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +106,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("session")
 	if err == nil {
-		_ = h.users.DeleteSession(cookie.Value)
+		_ = h.sessions.DeleteSession(cookie.Value)
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -149,7 +150,7 @@ func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, remembe
 	}
 	expiresAt := time.Now().Add(duration)
 
-	_ = h.users.CreateSession(userID, token, expiresAt)
+	_ = h.sessions.CreateSession(userID, token, expiresAt)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session",

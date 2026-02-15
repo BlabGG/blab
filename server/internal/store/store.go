@@ -30,12 +30,15 @@ type UserStore interface {
 	GetByUsername(username string) (*model.User, string, error) // user + passwordHash
 	GetByID(id string) (*model.User, error)
 	GetByIDs(ids []string) ([]*model.User, error)
-	CreateSession(userID string, token string, expiresAt time.Time) error
-	GetSession(token string) (*model.User, error) // validates expiry
-	DeleteSession(token string) error
 	TouchLastSeen(userID string) error
 	ListAll() ([]*model.User, error)
 	SetAvatarPath(userID, avatarPath string) error
+}
+
+type SessionStore interface {
+	CreateSession(userID string, token string, expiresAt time.Time) error
+	GetSession(token string) (*model.User, error) // validates expiry
+	DeleteSession(token string) error
 }
 
 type VolumePref struct {
