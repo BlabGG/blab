@@ -36,32 +36,32 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		RememberMe bool   `json:"rememberMe"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if len(req.Username) < 1 || len(req.Username) > 32 {
-		http.Error(w, `{"error":"username must be 1-32 characters"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "username must be 1-32 characters")
 		return
 	}
 	if len(req.Password) < 6 {
-		http.Error(w, `{"error":"password must be at least 6 characters"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "password must be at least 6 characters")
 		return
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	user, err := h.users.Create(req.Username, string(hash))
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			http.Error(w, `{"error":"username already taken"}`, http.StatusConflict)
+			writeError(w, http.StatusConflict, "username already taken")
 			return
 		}
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -79,22 +79,22 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		RememberMe bool   `json:"rememberMe"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	user, passwordHash, err := h.users.GetByUsername(req.Username)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, `{"error":"invalid username or password"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
-		http.Error(w, `{"error":"invalid username or password"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
 
@@ -123,7 +123,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 	writeJSON(w, http.StatusOK, user)
@@ -132,7 +132,7 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := h.users.ListAll()
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	writeJSON(w, http.StatusOK, users)

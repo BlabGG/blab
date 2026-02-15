@@ -24,13 +24,13 @@ func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms st
 func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
 	rooms, err := h.roomStore.List()
 	if err != nil {
-		http.Error(w, `{"error":"failed to list rooms"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list rooms")
 		return
 	}
 
@@ -56,13 +56,13 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	positions, err := h.store.List(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to list read positions"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list read positions")
 		return
 	}
 
 	latestIDs, err := h.messageStore.LatestIDs(textRoomIDs)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get latest message IDs"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get latest message IDs")
 		return
 	}
 
@@ -96,7 +96,7 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -106,16 +106,16 @@ func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 		LastReadMsgID string `json:"lastReadMsgId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if req.LastReadMsgID == "" {
-		http.Error(w, `{"error":"lastReadMsgId is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "lastReadMsgId is required")
 		return
 	}
 
 	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID); err != nil {
-		http.Error(w, `{"error":"failed to set read position"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to set read position")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

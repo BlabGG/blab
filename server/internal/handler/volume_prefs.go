@@ -19,13 +19,13 @@ func NewVolumePrefsHandler(s store.VolumePrefsStore) *VolumePrefsHandler {
 func (h *VolumePrefsHandler) List(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
 	prefs, err := h.store.List(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to list volume prefs"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list volume prefs")
 		return
 	}
 
@@ -43,7 +43,7 @@ func (h *VolumePrefsHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *VolumePrefsHandler) Set(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -52,20 +52,20 @@ func (h *VolumePrefsHandler) Set(w http.ResponseWriter, r *http.Request) {
 		Volume        int    `json:"volume"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if req.TargetUsername == "" {
-		http.Error(w, `{"error":"targetUsername is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "targetUsername is required")
 		return
 	}
 	if req.Volume < 0 || req.Volume > 200 {
-		http.Error(w, `{"error":"volume must be 0-200"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "volume must be 0-200")
 		return
 	}
 
 	if err := h.store.Set(user.ID, req.TargetUsername, req.Volume); err != nil {
-		http.Error(w, `{"error":"failed to set volume pref"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to set volume pref")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

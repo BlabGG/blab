@@ -36,25 +36,25 @@ var allowedTypes = map[string]bool{
 func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
 	if err := r.ParseMultipartForm(5 << 20); err != nil {
-		http.Error(w, `{"error":"file too large (max 5MB)"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "file too large (max 5MB)")
 		return
 	}
 
 	file, header, err := r.FormFile("avatar")
 	if err != nil {
-		http.Error(w, `{"error":"missing avatar file"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "missing avatar file")
 		return
 	}
 	defer file.Close()
 
 	ct := header.Header.Get("Content-Type")
 	if !allowedTypes[ct] {
-		http.Error(w, `{"error":"unsupported image type"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "unsupported image type")
 		return
 	}
 
@@ -72,13 +72,13 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		http.Error(w, `{"error":"failed to decode image"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "failed to decode image")
 		return
 	}
 
 	bounds := src.Bounds()
 	if bounds.Dx() > 4096 || bounds.Dy() > 4096 {
-		http.Error(w, `{"error":"image too large (max 4096x4096)"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
 		return
 	}
 
@@ -90,24 +90,24 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	f, err := os.Create(outPath)
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	defer f.Close()
 
 	if err := png.Encode(f, dst); err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if err := h.users.SetAvatarPath(user.ID, filename); err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -117,7 +117,7 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -126,13 +126,13 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	_ = os.Remove(outPath)
 
 	if err := h.users.SetAvatarPath(user.ID, ""); err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"internal server error"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 

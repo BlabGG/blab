@@ -18,13 +18,13 @@ func NewMentionHandler(m store.MentionStore) *MentionHandler {
 func (h *MentionHandler) List(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
 	counts, err := h.mentions.CountUnreadByRoom(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get mention counts"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get mention counts")
 		return
 	}
 	writeJSON(w, http.StatusOK, counts)

@@ -26,7 +26,7 @@ func NewConversationHandler(cs store.ConversationStore, rs store.RoomStore, us s
 func (h *ConversationHandler) FindOrCreate(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -34,12 +34,12 @@ func (h *ConversationHandler) FindOrCreate(w http.ResponseWriter, r *http.Reques
 		MemberIDs []string `json:"memberIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if len(req.MemberIDs) < 2 {
-		http.Error(w, `{"error":"at least 2 members required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "at least 2 members required")
 		return
 	}
 
@@ -52,33 +52,33 @@ func (h *ConversationHandler) FindOrCreate(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	if !callerIncluded {
-		http.Error(w, `{"error":"caller must be a member"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "caller must be a member")
 		return
 	}
 
 	// Validate all user IDs exist
 	for _, id := range req.MemberIDs {
 		if _, err := h.userStore.GetByID(id); err != nil {
-			http.Error(w, `{"error":"user not found: `+id+`"}`, http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "user not found: "+id)
 			return
 		}
 	}
 
 	roomID, created, err := h.convStore.FindOrCreate(req.MemberIDs)
 	if err != nil {
-		http.Error(w, `{"error":"failed to create conversation"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to create conversation")
 		return
 	}
 
 	room, err := h.roomStore.Get(roomID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get room")
 		return
 	}
 
 	memberIDs, err := h.convStore.GetMembers(roomID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get members")
 		return
 	}
 
@@ -107,7 +107,7 @@ func (h *ConversationHandler) FindOrCreate(w http.ResponseWriter, r *http.Reques
 func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -115,17 +115,17 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 
 	room, err := h.roomStore.Get(roomID)
 	if err != nil {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	if room.Type != "dm" {
-		http.Error(w, `{"error":"room is not a DM"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "room is not a DM")
 		return
 	}
 
 	isMember, err := h.convStore.IsMember(roomID, user.ID)
 	if err != nil || !isMember {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		writeError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 
@@ -133,18 +133,18 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 		UserIDs []string `json:"userIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if len(req.UserIDs) == 0 {
-		http.Error(w, `{"error":"userIds required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "userIds required")
 		return
 	}
 
 	// Validate all user IDs exist
 	for _, id := range req.UserIDs {
 		if _, err := h.userStore.GetByID(id); err != nil {
-			http.Error(w, `{"error":"user not found: `+id+`"}`, http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "user not found: "+id)
 			return
 		}
 	}
@@ -152,7 +152,7 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 	// Filter out users already in the conversation
 	existingMembers, err := h.convStore.GetMembers(roomID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get members")
 		return
 	}
 	existingSet := make(map[string]bool, len(existingMembers))
@@ -168,7 +168,7 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 
 	if len(newIDs) > 0 {
 		if err := h.convStore.AddMembers(roomID, newIDs); err != nil {
-			http.Error(w, `{"error":"failed to add members"}`, http.StatusInternalServerError)
+			writeError(w, http.StatusInternalServerError, "failed to add members")
 			return
 		}
 	}
@@ -176,7 +176,7 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 	// Fetch full updated member list
 	memberIDs, err := h.convStore.GetMembers(roomID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get members")
 		return
 	}
 	members := make([]*model.User, 0, len(memberIDs))
@@ -201,13 +201,13 @@ func (h *ConversationHandler) AddMembers(w http.ResponseWriter, r *http.Request)
 func (h *ConversationHandler) List(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
 	rooms, err := h.convStore.ListForUser(user.ID)
 	if err != nil {
-		http.Error(w, `{"error":"failed to list conversations"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list conversations")
 		return
 	}
 
@@ -223,7 +223,7 @@ func (h *ConversationHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	membersMap, err := h.convStore.GetMembersForRooms(roomIDs)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get members")
 		return
 	}
 
@@ -241,7 +241,7 @@ func (h *ConversationHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	users, err := h.userStore.GetByIDs(allUserIDs)
 	if err != nil {
-		http.Error(w, `{"error":"failed to get users"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get users")
 		return
 	}
 	userMap := make(map[string]*model.User, len(users))

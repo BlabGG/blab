@@ -23,13 +23,13 @@ func NewVoiceStatusHandler(g *hub.GlobalHub, rooms store.RoomStore) *VoiceStatus
 func (h *VoiceStatusHandler) Join(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
 	if _, err := h.rooms.Get(roomID); err != nil {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -49,7 +49,7 @@ func (h *VoiceStatusHandler) Leave(w http.ResponseWriter, r *http.Request) {
 
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -69,7 +69,7 @@ func (h *VoiceStatusHandler) TrackStatus(w http.ResponseWriter, r *http.Request)
 
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -80,7 +80,7 @@ func (h *VoiceStatusHandler) TrackStatus(w http.ResponseWriter, r *http.Request)
 		IsScreenSharing bool   `json:"isScreenSharing"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Identity == "" {
-		http.Error(w, `{"error":"identity is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "identity is required")
 		return
 	}
 

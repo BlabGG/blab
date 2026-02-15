@@ -58,13 +58,13 @@ func (h *LinkPreviewHandler) evictLoop() {
 func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) {
 	rawURL := r.URL.Query().Get("url")
 	if rawURL == "" {
-		http.Error(w, `{"error":"url parameter is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "url parameter is required")
 		return
 	}
 
 	parsed, err := url.Parse(rawURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		http.Error(w, `{"error":"invalid url: must be http or https"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid url: must be http or https")
 		return
 	}
 
@@ -80,13 +80,13 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 	// SSRF protection: resolve DNS and reject private IPs
 	host := parsed.Hostname()
 	if err := validateHost(host); err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%s"}`, err.Error()), http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	data, err := fetchOGData(rawURL)
 	if err != nil {
-		http.Error(w, `{"error":"failed to fetch preview"}`, http.StatusBadGateway)
+		writeError(w, http.StatusBadGateway, "failed to fetch preview")
 		return
 	}
 

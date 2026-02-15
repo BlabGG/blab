@@ -2,11 +2,18 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"banter/server/internal/model"
 	"banter/server/internal/store"
 )
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
 
 type contextKey string
 
@@ -17,13 +24,13 @@ func RequireAuth(users store.UserStore) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie("session")
 			if err != nil {
-				http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return
 			}
 
 			user, err := users.GetSession(cookie.Value)
 			if err != nil {
-				http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return
 			}
 
