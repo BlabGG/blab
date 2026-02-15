@@ -1,4 +1,5 @@
 import type { User } from "../types";
+import { useActiveServer } from "../contexts/ActiveServerContext";
 
 interface Props {
   user: User;
@@ -6,10 +7,15 @@ interface Props {
 }
 
 export default function Avatar({ user, size = 32 }: Props) {
+  const activeServer = useActiveServer();
+
   if (user.avatarUrl) {
+    const src = activeServer?.serverUrl && user.avatarUrl.startsWith("/")
+      ? activeServer.serverUrl + user.avatarUrl
+      : user.avatarUrl;
     return (
       <img
-        src={user.avatarUrl}
+        src={src}
         alt={user.username}
         style={{
           width: size,

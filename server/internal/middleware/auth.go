@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"banter/server/internal/model"
 	"banter/server/internal/store"
@@ -19,16 +20,31 @@ type contextKey string
 
 const userKey contextKey = "user"
 
+// ExtractToken returns the session token from the request by checking
+// (in order): Authorization Bearer header, session cookie, ?token= query param.
+func ExtractToken(r *http.Request) string {
+	if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
+		return strings.TrimPrefix(auth, "Bearer ")
+	}
+	if cookie, err := r.Cookie("session"); err == nil {
+		return cookie.Value
+	}
+	if tok := r.URL.Query().Get("token"); tok != "" {
+		return tok
+	}
+	return ""
+}
+
 func RequireAuth(sessions store.SessionStore, users store.UserStore) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			cookie, err := r.Cookie("session")
-			if err != nil {
+			token := ExtractToken(r)
+			if token == "" {
 				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return
 			}
 
-			user, err := sessions.GetSession(cookie.Value)
+			user, err := sessions.GetSession(token)
 			if err != nil {
 				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return

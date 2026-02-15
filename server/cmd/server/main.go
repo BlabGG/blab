@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -101,7 +102,7 @@ func main() {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   cfg.CORSOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Content-Type"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
@@ -111,11 +112,22 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
+	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
+		settings, err := serverSettingsStore.Get()
+		name := "Banter"
+		if err == nil && settings.ServerName != "" {
+			name = settings.ServerName
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"name": name})
+	})
+
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Post("/signup", authHandler.Signup)
 		r.Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
 		r.With(authmw.RequireAuth(userStore, userStore)).Get("/me", authHandler.Me)
+		r.With(authmw.RequireAuth(userStore, userStore)).Post("/token-exchange", authHandler.TokenExchange)
 	})
 
 	r.Get("/api/avatars/*", avatarHandler.ServeStatic())

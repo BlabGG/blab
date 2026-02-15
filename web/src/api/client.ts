@@ -1,8 +1,22 @@
-import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings, LoginResponse } from "../types";
+import type { ServerApiClient } from "./serverClient";
 
 const API_BASE = "/api";
 
+let _activeClient: ServerApiClient | null = null;
+
+export function _setActiveClient(client: ServerApiClient | null) {
+  _activeClient = client;
+}
+
+export function _getActiveClient(): ServerApiClient | null {
+  return _activeClient;
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  if (_activeClient) {
+    return _activeClient.request<T>(path, options);
+  }
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -22,8 +36,8 @@ export function signup(
   username: string,
   password: string,
   rememberMe: boolean
-): Promise<User> {
-  return request<User>("/auth/signup", {
+): Promise<LoginResponse> {
+  return request<LoginResponse>("/auth/signup", {
     method: "POST",
     body: JSON.stringify({ username, password, rememberMe }),
   });
@@ -33,11 +47,15 @@ export function login(
   username: string,
   password: string,
   rememberMe: boolean
-): Promise<User> {
-  return request<User>("/auth/login", {
+): Promise<LoginResponse> {
+  return request<LoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password, rememberMe }),
   });
+}
+
+export function tokenExchange(): Promise<{ token: string }> {
+  return request<{ token: string }>("/auth/token-exchange", { method: "POST" });
 }
 
 export function logout(): Promise<void> {
@@ -113,6 +131,9 @@ export function toggleReaction(roomID: string, messageID: string, emoji: string)
 }
 
 export function connectRoomWS(roomID: string): WebSocket {
+  if (_activeClient) {
+    return _activeClient.connectRoomWS(roomID);
+  }
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   return new WebSocket(`${proto}//${location.host}/api/rooms/${roomID}/ws`);
 }
@@ -127,6 +148,9 @@ export function getToken(roomName: string): Promise<TokenResponse> {
 // Avatar
 
 export async function uploadAvatar(file: File): Promise<User> {
+  if (_activeClient) {
+    return _activeClient.uploadAvatar(file);
+  }
   const form = new FormData();
   form.append("avatar", file);
   const res = await fetch(`${API_BASE}/avatar`, {

@@ -1,0 +1,82 @@
+import { useState, useEffect } from "react";
+import type { SavedServer, User } from "../types";
+import { ServerApiClient } from "../api/serverClient";
+import { _setActiveClient } from "../api/client";
+import { getMe, logout } from "../api/client";
+import { VoiceProvider } from "./VoiceContext";
+import { GlobalEventsProvider } from "../contexts/GlobalEventsContext";
+import { ActiveServerContext } from "../contexts/ActiveServerContext";
+import AppInner from "./AppInner";
+import { useMultiServer } from "../contexts/MultiServerContext";
+
+interface Props {
+  server: SavedServer;
+  onAddServer: () => void;
+}
+
+export default function ActiveServerShell({ server, onAddServer }: Props) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { updateServer, removeServer } = useMultiServer();
+
+  useEffect(() => {
+    // Set up the active client for this server
+    const client = new ServerApiClient(server.url, server.token);
+    _setActiveClient(client);
+
+    getMe()
+      .then((u) => {
+        setUser(u);
+        updateServer(server.url, {
+          username: u.username,
+          userId: u.id,
+          avatarUrl: u.avatarUrl,
+        });
+      })
+      .catch(() => {
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+
+    return () => {
+      _setActiveClient(null);
+    };
+  }, [server.url, server.token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleLogout = () => {
+    logout().catch(() => {});
+    removeServer(server.url);
+  };
+
+  if (loading) {
+    return (
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }}>
+        <p>Connecting to {server.name}...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
+        <p style={{ color: "var(--text-secondary)" }}>Session expired for {server.name}</p>
+        <button
+          onClick={() => removeServer(server.url)}
+          style={{ background: "var(--accent)", color: "white", padding: "8px 16px", fontSize: 14 }}
+        >
+          Remove Server
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ActiveServerContext.Provider value={{ serverUrl: server.url, token: server.token }}>
+      <VoiceProvider>
+        <GlobalEventsProvider serverUrl={server.url} token={server.token}>
+          <AppInner user={user} onLogout={handleLogout} onUserUpdate={setUser} onAddServer={onAddServer} />
+        </GlobalEventsProvider>
+      </VoiceProvider>
+    </ActiveServerContext.Provider>
+  );
+}

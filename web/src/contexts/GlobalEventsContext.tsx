@@ -21,7 +21,13 @@ export function useGlobalEvents() {
   return ctx;
 }
 
-export function GlobalEventsProvider({ children }: { children: ReactNode }) {
+interface ProviderProps {
+  children: ReactNode;
+  serverUrl?: string;
+  token?: string;
+}
+
+export function GlobalEventsProvider({ children, serverUrl, token }: ProviderProps) {
   const [reconnectCount, setReconnectCount] = useState(0);
   const listenersRef = useRef<Map<string, Set<EventHandler>>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
@@ -34,8 +40,16 @@ export function GlobalEventsProvider({ children }: { children: ReactNode }) {
     function connect() {
       if (unmounted) return;
 
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(`${proto}//${location.host}/api/events`);
+      let wsUrl: string;
+      if (serverUrl && token) {
+        const url = new URL(serverUrl);
+        const proto = url.protocol === "https:" ? "wss:" : "ws:";
+        wsUrl = `${proto}//${url.host}/api/events?token=${encodeURIComponent(token)}`;
+      } else {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        wsUrl = `${proto}//${location.host}/api/events`;
+      }
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -82,7 +96,7 @@ export function GlobalEventsProvider({ children }: { children: ReactNode }) {
       }
       // If still CONNECTING, the onopen handler will close it
     };
-  }, []);
+  }, [serverUrl, token]);
 
   const addListener = useCallback((type: string, handler: EventHandler) => {
     if (!listenersRef.current.has(type)) {

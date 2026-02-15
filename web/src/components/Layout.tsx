@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import type { Room, User, Conversation } from "../types";
 import { logout } from "../api/client";
+import ServerList from "./ServerList";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
 import Avatar from "./Avatar";
@@ -40,6 +41,7 @@ interface Props {
   conversations: Conversation[];
   serverName: string;
   onOpenServerSettings: () => void;
+  onAddServer: () => void;
   children: React.ReactNode;
 }
 
@@ -67,10 +69,13 @@ function LayoutInner({
   conversations,
   serverName,
   onOpenServerSettings,
+  onAddServer,
   children,
 }: Props) {
   const { open, openMembers, closeMembers, toggle, wide } = useMembersDrawer();
   const { sidebarOpen, openSidebar, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
+  const mobileSidebarWidth = 320;
+  const mobileServerRailWidth = 60;
   const isStandalone = useIsStandalone();
   const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
   const [showAvatarModal, setShowAvatarModal] = useState(false);
@@ -84,7 +89,7 @@ function LayoutInner({
     isOpen: sidebarOpen,
     onOpen: () => { openSidebar(); haptic("light"); },
     onClose: closeSidebar,
-    drawerWidth: 260,
+    drawerWidth: isMobile ? mobileSidebarWidth : 260,
     enabled: isMobile,
   });
   const rightSwipe = useSwipeDrawer(layoutRef, {
@@ -168,7 +173,7 @@ function LayoutInner({
   );
 
   const leftDrawerTransform = leftSwipe.isDragging
-    ? `translateX(${leftSwipe.dragOffset - 260}px)`
+    ? `translateX(${leftSwipe.dragOffset - mobileSidebarWidth}px)`
     : sidebarOpen ? "translateX(0)" : "translateX(-100%)";
   const leftDrawerTransition = leftSwipe.isDragging ? "none" : "transform 0.25s ease";
   const leftBackdropOpacity = leftSwipe.isDragging
@@ -205,11 +210,23 @@ function LayoutInner({
             style={{
               ...styles.sidebarDrawer,
               paddingBottom: safeBottom,
+              width: mobileSidebarWidth,
               transform: leftDrawerTransform,
               transition: leftDrawerTransition,
             }}
           >
-            {sidebarContent}
+            <div style={styles.mobileSidebarLayout}>
+              <ServerList
+                onAddServer={() => {
+                  onAddServer();
+                  closeSidebar();
+                }}
+                onServerSelected={closeSidebar}
+              />
+              <div style={{ ...styles.mobileSidebarMain, width: mobileSidebarWidth - mobileServerRailWidth }}>
+                {sidebarContent}
+              </div>
+            </div>
           </aside>
         </>
       )}
@@ -268,6 +285,9 @@ function LayoutInner({
 const styles: Record<string, React.CSSProperties> = {
   layout: {
     display: "flex",
+    flex: 1,
+    width: "100%",
+    minWidth: 0,
     height: "100%",
     position: "relative",
     paddingTop: "env(safe-area-inset-top)",
@@ -411,6 +431,18 @@ const styles: Record<string, React.CSSProperties> = {
     transition: "transform 0.25s ease",
     paddingTop: "env(safe-area-inset-top)",
     paddingBottom: "env(safe-area-inset-bottom)",
+  },
+  mobileSidebarLayout: {
+    display: "flex",
+    width: "100%",
+    height: "100%",
+    minWidth: 0,
+  },
+  mobileSidebarMain: {
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    background: "var(--bg-secondary)",
   },
   mobileHeader: {
     display: "flex",

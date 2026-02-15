@@ -66,3 +66,18 @@ export interface ServerSettings {
   serverName: string;
   systemChannelId: string;
 }
+
+export interface LoginResponse {
+  user: User;
+  token: string;
+}
+
+export interface SavedServer {
+  url: string;
+  name: string;
+  token: string;
+  username: string;
+  userId: string;
+  avatarUrl?: string;
+  order: number;
+}
