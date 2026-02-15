@@ -14,6 +14,8 @@ import (
 	"golang.org/x/net/html"
 )
 
+const maxCacheEntries = 1000
+
 type LinkPreviewHandler struct {
 	mu    sync.RWMutex
 	cache map[string]cacheEntry
@@ -90,6 +92,18 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 
 	// Cache the result
 	h.mu.Lock()
+	if len(h.cache) >= maxCacheEntries {
+		// Evict the entry with the earliest expiresAt
+		var oldestKey string
+		var oldestTime time.Time
+		for k, v := range h.cache {
+			if oldestKey == "" || v.expiresAt.Before(oldestTime) {
+				oldestKey = k
+				oldestTime = v.expiresAt
+			}
+		}
+		delete(h.cache, oldestKey)
+	}
 	h.cache[rawURL] = cacheEntry{data: data, expiresAt: time.Now().Add(1 * time.Hour)}
 	h.mu.Unlock()
 
