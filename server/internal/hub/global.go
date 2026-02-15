@@ -16,13 +16,17 @@ type Event struct {
 // GlobalHub manages a flat set of WebSocket connections for broadcasting
 // global events (room changes, voice status, new messages).
 type GlobalHub struct {
-	mu    sync.RWMutex
-	conns map[*Conn]string // conn → userID
+	mu        sync.RWMutex
+	conns     map[*Conn]string                  // conn → userID
+	userConns map[string]map[*Conn]struct{} // userID → set of conns
 }
 
 // NewGlobal creates a new GlobalHub.
 func NewGlobal() *GlobalHub {
-	return &GlobalHub{conns: make(map[*Conn]string)}
+	return &GlobalHub{
+		conns:     make(map[*Conn]string),
+		userConns: make(map[string]map[*Conn]struct{}),
+	}
 }
 
 // Add registers a connection with its user ID.
@@ -30,25 +34,34 @@ func (g *GlobalHub) Add(c *Conn, userID string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.conns[c] = userID
+	if g.userConns[userID] == nil {
+		g.userConns[userID] = make(map[*Conn]struct{})
+	}
+	g.userConns[userID][c] = struct{}{}
 }
 
 // Remove unregisters a connection.
 func (g *GlobalHub) Remove(c *Conn) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	userID, ok := g.conns[c]
+	if !ok {
+		return
+	}
 	delete(g.conns, c)
+	if s := g.userConns[userID]; s != nil {
+		delete(s, c)
+		if len(s) == 0 {
+			delete(g.userConns, userID)
+		}
+	}
 }
 
 // IsOnline returns true if the given user ID has at least one active connection.
 func (g *GlobalHub) IsOnline(userID string) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	for _, uid := range g.conns {
-		if uid == userID {
-			return true
-		}
-	}
-	return false
+	return len(g.userConns[userID]) > 0
 }
 
 // Broadcast JSON-marshals the event once, snapshots connections under RLock,
