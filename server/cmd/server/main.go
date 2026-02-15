@@ -117,10 +117,11 @@ func main() {
 
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(userStore))
+		r.Use(maxBodySize(1 << 20)) // 1MB default
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
 
-		r.Post("/api/avatar", avatarHandler.Upload)
+		r.With(maxBodySize(6 << 20)).Post("/api/avatar", avatarHandler.Upload)
 		r.Delete("/api/avatar", avatarHandler.Delete)
 
 		r.Route("/api/rooms", func(r chi.Router) {
@@ -168,6 +169,17 @@ func main() {
 	log.Printf("Banter server starting on :%s", cfg.Port)
 	if err := http.ListenAndServe(":"+cfg.Port, r); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func maxBodySize(maxBytes int64) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Body != nil {
+				r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+			}
+			next.ServeHTTP(w, r)
+		})
 	}
 }
 
