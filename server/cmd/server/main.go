@@ -74,6 +74,7 @@ func main() {
 	chatHub := hub.New()
 	globalHub := hub.NewGlobal()
 	pushSender := push.NewSender(pushSubscriptionStore, globalHub, cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey)
+	handler.InitWebSocket(cfg.CORSOrigins)
 	roomHandler := handler.NewRoomHandler(roomStore, userStore, lk, globalHub)
 	messageHandler := handler.NewMessageHandler(roomStore, messageStore, userStore, mentionStore, reactionStore, conversationStore, chatHub, globalHub, pushSender)
 	conversationHandler := handler.NewConversationHandler(conversationStore, roomStore, userStore, globalHub)
@@ -94,7 +95,7 @@ func main() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"https://chat.dlett.io", "http://localhost:5173"},
+		AllowedOrigins:   cfg.CORSOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type"},
 		AllowCredentials: true,
