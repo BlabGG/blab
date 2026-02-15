@@ -211,6 +211,44 @@ func (h *ConversationHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(rooms) == 0 {
+		writeJSON(w, http.StatusOK, []struct{}{})
+		return
+	}
+
+	roomIDs := make([]string, len(rooms))
+	for i, room := range rooms {
+		roomIDs[i] = room.ID
+	}
+
+	membersMap, err := h.convStore.GetMembersForRooms(roomIDs)
+	if err != nil {
+		http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// Collect unique user IDs
+	uniqueIDs := make(map[string]struct{})
+	for _, ids := range membersMap {
+		for _, id := range ids {
+			uniqueIDs[id] = struct{}{}
+		}
+	}
+	allUserIDs := make([]string, 0, len(uniqueIDs))
+	for id := range uniqueIDs {
+		allUserIDs = append(allUserIDs, id)
+	}
+
+	users, err := h.userStore.GetByIDs(allUserIDs)
+	if err != nil {
+		http.Error(w, `{"error":"failed to get users"}`, http.StatusInternalServerError)
+		return
+	}
+	userMap := make(map[string]*model.User, len(users))
+	for _, u := range users {
+		userMap[u.ID] = u
+	}
+
 	type conversationJSON struct {
 		Room    *model.Room   `json:"room"`
 		Members []*model.User `json:"members"`
@@ -218,17 +256,12 @@ func (h *ConversationHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]conversationJSON, 0, len(rooms))
 	for _, room := range rooms {
-		memberIDs, err := h.convStore.GetMembers(room.ID)
-		if err != nil {
-			continue
-		}
+		memberIDs := membersMap[room.ID]
 		members := make([]*model.User, 0, len(memberIDs))
 		for _, id := range memberIDs {
-			u, err := h.userStore.GetByID(id)
-			if err != nil {
-				continue
+			if u, ok := userMap[id]; ok {
+				members = append(members, u)
 			}
-			members = append(members, u)
 		}
 		out = append(out, conversationJSON{Room: room, Members: members})
 	}
