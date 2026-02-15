@@ -24,7 +24,7 @@ func (h *PushHandler) GetVAPIDKey(w http.ResponseWriter, r *http.Request) {
 func (h *PushHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -36,12 +36,12 @@ func (h *PushHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		} `json:"keys"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Endpoint == "" {
-		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 
 	if err := h.subscriptions.Save(user.ID, req.Endpoint, req.Keys.P256dh, req.Keys.Auth); err != nil {
-		http.Error(w, `{"error":"failed to save subscription"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to save subscription")
 		return
 	}
 
@@ -53,12 +53,12 @@ func (h *PushHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 		Endpoint string `json:"endpoint"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Endpoint == "" {
-		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 
 	if err := h.subscriptions.Delete(req.Endpoint); err != nil {
-		http.Error(w, `{"error":"failed to delete subscription"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to delete subscription")
 		return
 	}
 

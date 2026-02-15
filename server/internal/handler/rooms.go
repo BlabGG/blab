@@ -28,7 +28,7 @@ func NewRoomHandler(s store.RoomStore, us store.UserStore, lk *lkservice.Service
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
 	rooms, err := h.store.List()
 	if err != nil {
-		http.Error(w, `{"error":"failed to list rooms"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list rooms")
 		return
 	}
 	writeJSON(w, http.StatusOK, rooms)
@@ -40,7 +40,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Type string `json:"type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		http.Error(w, `{"error":"name is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -48,20 +48,20 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		req.Type = "voice"
 	}
 	if req.Type != "voice" && req.Type != "text" {
-		http.Error(w, `{"error":"type must be voice or text"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "type must be voice or text")
 		return
 	}
 
 	if req.Type == "voice" {
 		if _, err := h.lk.CreateRoom(r.Context(), req.Name); err != nil {
-			http.Error(w, `{"error":"failed to create livekit room"}`, http.StatusInternalServerError)
+			writeError(w, http.StatusInternalServerError, "failed to create livekit room")
 			return
 		}
 	}
 
 	room, err := h.store.Create(req.Name, req.Type)
 	if err != nil {
-		http.Error(w, `{"error":"failed to create room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to create room")
 		return
 	}
 	go h.globalHub.Broadcast(hub.Event{Type: "room_created", Payload: room})
@@ -72,11 +72,11 @@ func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get room")
 		return
 	}
 	writeJSON(w, http.StatusOK, room)
@@ -89,16 +89,16 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 		AudioQuality string `json:"audioQuality"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		http.Error(w, `{"error":"name is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
 	room, err := h.store.Update(id, req.Name, req.AudioQuality)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error":"failed to update room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to update room")
 		return
 	}
 	go h.globalHub.Broadcast(hub.Event{Type: "room_updated", Payload: room})
@@ -109,11 +109,11 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get room")
 		return
 	}
 
@@ -123,10 +123,10 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.store.Delete(id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+			writeError(w, http.StatusNotFound, "room not found")
 			return
 		}
-		http.Error(w, `{"error":"failed to delete room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to delete room")
 		return
 	}
 	go h.globalHub.Broadcast(hub.Event{Type: "room_deleted", Payload: map[string]string{"roomId": id}})
@@ -138,11 +138,11 @@ func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		RoomIDs []string `json:"roomIDs"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.RoomIDs) == 0 {
-		http.Error(w, `{"error":"roomIDs is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "roomIDs is required")
 		return
 	}
 	if err := h.store.Reorder(req.RoomIDs); err != nil {
-		http.Error(w, `{"error":"failed to reorder rooms"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to reorder rooms")
 		return
 	}
 	go h.globalHub.Broadcast(hub.Event{Type: "rooms_reordered", Payload: map[string]interface{}{"roomIds": req.RoomIDs}})
@@ -153,17 +153,17 @@ func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, `{"error":"room not found"}`, http.StatusNotFound)
+		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error":"failed to get room"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get room")
 		return
 	}
 
 	participants, err := h.lk.ListParticipants(r.Context(), room.Name)
 	if err != nil {
-		http.Error(w, `{"error":"failed to list participants"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to list participants")
 		return
 	}
 
@@ -207,4 +207,10 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }

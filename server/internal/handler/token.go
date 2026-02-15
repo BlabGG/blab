@@ -20,7 +20,7 @@ func NewTokenHandler(lk *lkservice.Service) *TokenHandler {
 func (h *TokenHandler) Create(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, `{"error":"not authenticated"}`, http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
@@ -28,13 +28,13 @@ func (h *TokenHandler) Create(w http.ResponseWriter, r *http.Request) {
 		RoomName string `json:"roomName"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RoomName == "" {
-		http.Error(w, `{"error":"roomName is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "roomName is required")
 		return
 	}
 
 	token, err := h.lk.CreateToken(req.RoomName, user.Username)
 	if err != nil {
-		http.Error(w, `{"error":"failed to generate token"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to generate token")
 		return
 	}
 

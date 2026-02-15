@@ -21,7 +21,7 @@ func NewServerSettingsHandler(s store.ServerSettingsStore, g *hub.GlobalHub) *Se
 func (h *ServerSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.store.Get()
 	if err != nil {
-		http.Error(w, `{"error":"failed to get server settings"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
 	}
 	writeJSON(w, http.StatusOK, settings)
@@ -30,17 +30,17 @@ func (h *ServerSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *ServerSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req model.ServerSettings
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if req.ServerName == "" {
-		http.Error(w, `{"error":"serverName is required"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "serverName is required")
 		return
 	}
 
 	if err := h.store.Update(&req); err != nil {
-		http.Error(w, `{"error":"failed to update server settings"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
 
