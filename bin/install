@@ -69,11 +69,15 @@ else
 
   rm -f "$tmpkey"
 
+  header "Generating LiveKit credentials"
+  LIVEKIT_API_KEY=$(openssl rand -hex 16)
+  LIVEKIT_API_SECRET=$(openssl rand -hex 32)
+
   header "Writing .env"
   cat > "$ENV_FILE" <<EOF
 DOMAIN=${DOMAIN}
-LIVEKIT_API_KEY=devkey
-LIVEKIT_API_SECRET=secret
+LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
 VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
 VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
 EOF
