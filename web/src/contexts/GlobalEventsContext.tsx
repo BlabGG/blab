@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { createContext, useContext, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ServerEventMap } from "../types";
+import { useReconnectingWebSocket } from "../hooks/useReconnectingWebSocket";
 
 interface EventEnvelope {
   type: string;
@@ -32,16 +33,9 @@ interface ProviderProps {
 export function GlobalEventsProvider({ children, serverUrl, token }: ProviderProps) {
   const [reconnectCount, setReconnectCount] = useState(0);
   const listenersRef = useRef<Map<string, Set<AnyHandler>>>(new Map());
-  const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const backoffRef = useRef(1000);
 
-  useEffect(() => {
-    let unmounted = false;
-
-    function connect() {
-      if (unmounted) return;
-
+  useReconnectingWebSocket({
+    createSocket: () => {
       let wsUrl: string;
       if (serverUrl && token) {
         const url = new URL(serverUrl);
@@ -51,53 +45,22 @@ export function GlobalEventsProvider({ children, serverUrl, token }: ProviderPro
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         wsUrl = `${proto}//${location.host}/api/events`;
       }
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        if (unmounted) {
-          ws.close();
-          return;
+      return new WebSocket(wsUrl);
+    },
+    onMessage: (e) => {
+      try {
+        const envelope: EventEnvelope = JSON.parse(e.data);
+        const handlers = listenersRef.current.get(envelope.type);
+        if (handlers) {
+          handlers.forEach((h) => h(envelope.payload));
         }
-        backoffRef.current = 1000;
-        setReconnectCount((c) => c + 1);
-      };
-
-      ws.onmessage = (e) => {
-        try {
-          const envelope: EventEnvelope = JSON.parse(e.data);
-          const handlers = listenersRef.current.get(envelope.type);
-          if (handlers) {
-            handlers.forEach((h) => h(envelope.payload));
-          }
-        } catch {
-          // ignore malformed messages
-        }
-      };
-
-      ws.onclose = () => {
-        if (unmounted) return;
-        const delay = backoffRef.current;
-        backoffRef.current = Math.min(delay * 2, 30000);
-        reconnectTimer.current = setTimeout(connect, delay);
-      };
-
-      ws.onerror = () => {
-        ws.close();
-      };
-    }
-
-    connect();
-
-    return () => {
-      unmounted = true;
-      clearTimeout(reconnectTimer.current);
-      const ws = wsRef.current;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
+      } catch {
+        // ignore malformed messages
       }
-      // If still CONNECTING, the onopen handler will close it
-    };
+    },
+    onOpen: () => {
+      setReconnectCount((c) => c + 1);
+    },
   }, [serverUrl, token]);
 
   const addListener = useCallback(<K extends keyof ServerEventMap>(type: K, handler: (payload: ServerEventMap[K]) => void) => {
