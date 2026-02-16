@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - run: CGO_ENABLED=1 go test ./...
       - run: go build -o /dev/null ./cmd/server
 

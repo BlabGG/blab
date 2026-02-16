@@ -78,6 +78,7 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null) {
     lkRoom.on(RoomEvent.LocalTrackPublished, onLocalTrackPublished);
     lkRoom.on(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished);
 
+    const currentTimers = timers.current;
     return () => {
       lkRoom.off(RoomEvent.TrackMuted, onTrackMuted);
       lkRoom.off(RoomEvent.TrackUnmuted, onTrackUnmuted);
@@ -86,10 +87,10 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null) {
       lkRoom.off(RoomEvent.LocalTrackPublished, onLocalTrackPublished);
       lkRoom.off(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished);
 
-      for (const timer of timers.current.values()) {
+      for (const timer of currentTimers.values()) {
         clearTimeout(timer);
       }
-      timers.current.clear();
+      currentTimers.clear();
     };
   }, [lkRoom, voiceRoom, reportForParticipant]);
 }
