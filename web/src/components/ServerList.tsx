@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PlusIcon } from "@heroicons/react/24/outline";
 import { useMultiServer } from "../contexts/MultiServerContext";
 import { isElectron } from "../platform";
 
@@ -54,9 +55,11 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
               onContextMenu={(e) => handleContextMenu(e, server.url)}
               style={{
                 ...styles.serverIcon,
-                background: isActive ? "var(--accent)" : "var(--bg-tertiary)",
-                borderRadius: isActive ? 16 : 24,
+                background: isActive ? "var(--accent)" : "var(--surface-2)",
+                borderColor: isActive ? "transparent" : "var(--border)",
+                borderRadius: isActive ? 14 : 18,
               }}
+              aria-label={`Switch to server ${server.name}`}
               title={server.name}
             >
               {server.name.charAt(0).toUpperCase()}
@@ -65,8 +68,8 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
         );
       })}
       <div style={mobileInSidebar ? styles.mobileSeparator : styles.separator} />
-      <button onClick={onAddServer} style={styles.addBtn} title="Add a server">
-        +
+      <button className="ui-icon-btn" onClick={onAddServer} style={styles.addBtn} title="Add a server" aria-label="Add server">
+        <PlusIcon style={{ width: 18, height: 18 }} />
       </button>
       {contextMenu && (
         <>
@@ -102,36 +105,37 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+    width: 48,
     paddingTop: 4,
   },
   activePill: {
     position: "absolute",
-    left: 0,
+    left: -8,
     width: 4,
     height: 32,
     borderRadius: "0 4px 4px 0",
-    background: "var(--text-primary)",
+    background: "var(--accent)",
   },
   unreadDot: {
     position: "absolute",
-    left: 0,
+    left: -8,
     width: 4,
     height: 8,
     borderRadius: "0 4px 4px 0",
-    background: "var(--text-primary)",
+    background: "var(--text-normal)",
   },
   serverIcon: {
     width: 40,
     height: 40,
-    border: "none",
+    border: "1px solid var(--border)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
     color: "white",
     cursor: "pointer",
-    transition: "border-radius 0.15s ease",
+    transition: "border-radius 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.15s ease",
     flexShrink: 0,
   },
   separator: {
@@ -143,17 +147,15 @@ const styles: Record<string, React.CSSProperties> = {
   addBtn: {
     width: 40,
     height: 40,
-    borderRadius: 24,
-    border: "none",
-    background: "var(--bg-secondary)",
+    borderRadius: 18,
+    border: "1px solid var(--border)",
+    background: "var(--surface-1)",
     color: "var(--accent)",
-    fontSize: 24,
-    fontWeight: 300,
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    transition: "border-radius 0.15s ease, background 0.15s ease",
+    transition: "border-radius 0.15s ease, background 0.15s ease, border-color 0.15s ease",
   },
   contextBackdrop: {
     position: "fixed",
@@ -206,7 +208,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: 20,
     height: 3,
     borderRadius: 2,
-    background: "var(--text-primary)",
+    background: "var(--accent)",
   },
   mobileUnreadDot: {
     position: "absolute",

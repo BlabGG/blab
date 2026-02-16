@@ -16,7 +16,16 @@ export default function DMItem({ conversation, currentUserId, isActive, hasUnrea
   const isGroup = others.length > 1;
 
   return (
-    <button onClick={onClick} style={{ ...styles.item, background: isActive ? "var(--bg-tertiary)" : "transparent" }}>
+    <button
+      className="ui-list-item"
+      onClick={onClick}
+      aria-label={`Open direct message ${isGroup ? "group" : "with " + (others[0] ?? conversation.members[0]).username}`}
+      style={{
+        ...styles.item,
+        background: isActive ? "var(--surface-3)" : "transparent",
+        color: isActive ? "var(--text-strong)" : "var(--text-normal)",
+      }}
+    >
       {isGroup ? (
         <span style={styles.groupIcon}>
           <UsersIcon style={{ width: 16, height: 16 }} />
@@ -30,7 +39,7 @@ export default function DMItem({ conversation, currentUserId, isActive, hasUnrea
           : (others[0] ?? conversation.members[0]).username}
       </span>
       {!isActive && mentionCount && mentionCount > 0 ? (
-        <span style={styles.mentionBadge}>{mentionCount}</span>
+        <span className="ui-badge ui-badge-danger" style={styles.mentionBadge}>{mentionCount}</span>
       ) : hasUnread && !isActive ? (
         <span style={styles.unreadDot} />
       ) : null}
@@ -42,14 +51,15 @@ const styles: Record<string, React.CSSProperties> = {
   item: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     width: "100%",
-    padding: "8px 12px",
-    borderRadius: 6,
-    color: "var(--text-primary)",
+    padding: "8px 10px",
+    borderRadius: "var(--radius-sm)",
+    color: "var(--text-normal)",
     textAlign: "left",
     fontSize: 14,
     cursor: "pointer",
+    lineHeight: 1.35,
   },
   groupIcon: {
     width: 24,
@@ -72,22 +82,10 @@ const styles: Record<string, React.CSSProperties> = {
     width: 8,
     height: 8,
     borderRadius: "50%",
-    background: "var(--danger)",
+    background: "var(--accent)",
     flexShrink: 0,
   },
   mentionBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    background: "var(--danger)",
-    color: "white",
-    fontSize: 11,
-    fontWeight: 700,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "0 5px",
     flexShrink: 0,
-    lineHeight: 1,
   },
 };

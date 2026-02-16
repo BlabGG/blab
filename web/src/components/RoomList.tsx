@@ -120,17 +120,18 @@ const styles: Record<string, React.CSSProperties> = {
   list: {
     flex: 1,
     overflow: "auto",
-    padding: "4px 8px",
+    padding: "6px 8px",
   },
 };
 
 const dmStyles: Record<string, React.CSSProperties> = {
   header: {
-    padding: "16px 16px 8px",
+    padding: "14px 10px 8px",
     fontSize: 12,
     textTransform: "uppercase",
-    letterSpacing: 1,
-    color: "var(--text-secondary)",
+    letterSpacing: 0.8,
+    color: "var(--text-muted)",
+    fontWeight: 700,
     marginTop: 8,
   },
 };

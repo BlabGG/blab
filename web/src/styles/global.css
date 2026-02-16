@@ -6,18 +6,47 @@
 }
 
 :root {
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #16213e;
-  --bg-tertiary: #0f3460;
-  --text-primary: #e0e0e0;
-  --text-secondary: #a0a0a0;
-  --accent: #7c3aed;
-  --accent-hover: #6d28d9;
-  --danger: #ef4444;
-  --danger-hover: #dc2626;
-  --success: #22c55e;
-  --border: #2a2a4a;
+  --bg-primary: #12172a;
+  --bg-secondary: #171f36;
+  --bg-tertiary: #1f2a48;
+  --text-primary: #e6ebff;
+  --text-secondary: #a8b0cd;
+  --accent: #6d5efc;
+  --accent-hover: #5f50ef;
+  --danger: #f2526a;
+  --danger-hover: #e33e57;
+  --success: #26bb7f;
+  --border: #2a3458;
   --radius: 8px;
+
+  /* Semantic tokens */
+  --surface-0: #0f1425;
+  --surface-1: #151d34;
+  --surface-2: #1b2440;
+  --surface-3: #253055;
+  --surface-overlay: #11192e;
+  --text-strong: #f4f6ff;
+  --text-normal: #d9def2;
+  --text-muted: #9ca6c7;
+  --text-subtle: #7982a3;
+  --focus-ring: rgba(109, 94, 252, 0.42);
+  --border-strong: #38446f;
+  --shadow-1: 0 4px 14px rgba(0, 0, 0, 0.24);
+  --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --status-online: #37c98f;
+  --panel-header-height: 52px;
+
+  /* Sizing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
 html {
@@ -28,13 +57,17 @@ html {
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  background: var(--surface-0);
+  color: var(--text-normal);
+  line-height: 1.4;
   height: var(--app-height, 100dvh);
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
@@ -47,6 +80,7 @@ body {
 }
 
 button {
+  -webkit-app-region: no-drag;
   cursor: pointer;
   border: none;
   border-radius: var(--radius);
@@ -55,7 +89,7 @@ button {
   font-weight: 500;
   background: none;
   outline: none;
-  transition: background 0.2s;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
   touch-action: manipulation;
 }
 
@@ -68,14 +102,22 @@ input, textarea, select, [contenteditable],
 input,
 textarea,
 select {
+  -webkit-app-region: no-drag;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 12px;
   font-size: 16px;
   font-family: inherit;
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  background: var(--surface-1);
+  color: var(--text-normal);
   outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+a,
+[role="button"],
+[contenteditable="true"] {
+  -webkit-app-region: no-drag;
 }
 
 select {
@@ -93,11 +135,94 @@ select:focus {
   border-color: var(--accent);
 }
 
+button:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[contenteditable="true"]:focus-visible:not(.no-inner-focus-ring) {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 /* Placeholder for contenteditable */
 [data-placeholder]:empty::before {
   content: attr(data-placeholder);
-  color: var(--text-secondary);
+  color: var(--text-subtle);
   pointer-events: none;
+}
+
+.ui-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+}
+
+.ui-header {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.ui-list-item {
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.ui-list-item:hover {
+  background: rgba(156, 166, 199, 0.09);
+}
+
+.ui-list-item:active {
+  background: rgba(156, 166, 199, 0.15);
+}
+
+.ui-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.ui-icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.ui-icon-btn:active {
+  transform: translateY(1px);
+}
+
+.ui-badge {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-badge-danger {
+  background: var(--danger);
+  color: #fff;
 }
 
 /* Dark scrollbar */

@@ -34,7 +34,7 @@ export default function VoiceStatusBar({ onLeave }: Props) {
       </div>
       <div style={styles.channelRow}>
         <span style={styles.channelName}>{voiceRoom.name}</span>
-        <button onClick={toggleMute} style={styles.iconBtn} title={isMicrophoneEnabled ? "Mute" : "Unmute"}>
+        <button className="ui-icon-btn" onClick={toggleMute} style={styles.iconBtn} title={isMicrophoneEnabled ? "Mute" : "Unmute"} aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}>
           {isMicrophoneEnabled ? (
             <SpeakerWaveIcon style={{
               width: 16,
@@ -49,21 +49,21 @@ export default function VoiceStatusBar({ onLeave }: Props) {
             }} />
           )}
         </button>
-        <button onClick={toggleCamera} style={styles.iconBtn} title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
+        <button className="ui-icon-btn" onClick={toggleCamera} style={styles.iconBtn} title={isCameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
           <VideoCameraIcon style={{
             width: 16,
             height: 16,
             color: isCameraEnabled ? "var(--success)" : "var(--text-secondary)",
           }} />
         </button>
-        <button onClick={toggleScreenShare} style={styles.iconBtn} title={isScreenShareEnabled ? "Stop sharing" : "Share screen"}>
+        <button className="ui-icon-btn" onClick={toggleScreenShare} style={styles.iconBtn} title={isScreenShareEnabled ? "Stop sharing" : "Share screen"} aria-label={isScreenShareEnabled ? "Stop screen sharing" : "Share screen"}>
           <ComputerDesktopIcon style={{
             width: 16,
             height: 16,
             color: isScreenShareEnabled ? "var(--success)" : "var(--text-secondary)",
           }} />
         </button>
-        <button onClick={onLeave} style={styles.iconBtn} title="Leave voice">
+        <button className="ui-icon-btn" onClick={onLeave} style={styles.iconBtn} title="Leave voice" aria-label="Leave voice channel">
           <PhoneXMarkIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
         </button>
       </div>
@@ -73,8 +73,9 @@ export default function VoiceStatusBar({ onLeave }: Props) {
 
 const styles: Record<string, React.CSSProperties> = {
   bar: {
-    padding: "8px 12px",
+    padding: "9px 12px",
     borderTop: "1px solid var(--border)",
+    background: "var(--surface-1)",
     display: "flex",
     flexDirection: "column",
     gap: 4,
@@ -93,7 +94,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   label: {
     fontSize: 12,
-    fontWeight: 600,
+    fontWeight: 700,
     color: "var(--success)",
   },
   channelRow: {
@@ -104,14 +105,14 @@ const styles: Record<string, React.CSSProperties> = {
   channelName: {
     flex: 1,
     fontSize: 12,
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
   iconBtn: {
-    background: "none",
-    border: "none",
+    background: "transparent",
+    border: "1px solid transparent",
     padding: 4,
     cursor: "pointer",
     display: "flex",

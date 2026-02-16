@@ -277,10 +277,12 @@ export default function MentionAutocomplete({
         style={{
           ...styles.inputContainer,
           borderColor: focused ? "var(--accent)" : "var(--border)",
+          boxShadow: focused ? "0 0 0 3px var(--focus-ring)" : "none",
         }}
         onClick={() => editorRef.current?.focus()}
       >
         <div
+          className="no-inner-focus-ring"
           ref={editorRef}
           contentEditable={!disabled}
           role="textbox"
@@ -303,6 +305,7 @@ export default function MentionAutocomplete({
         <button
           type="submit"
           disabled={!value.trim() || sending}
+          aria-label="Send message"
           style={{
             ...styles.sendBtn,
             filter:
@@ -330,19 +333,20 @@ const styles: Record<string, React.CSSProperties> = {
   inputContainer: {
     display: "flex",
     alignItems: "center",
-    background: "var(--bg-primary)",
+    background: "var(--surface-1)",
     border: "1px solid var(--border)",
-    borderRadius: "var(--radius)",
+    borderRadius: "var(--radius-md)",
     padding: "0 4px 0 0",
     cursor: "text",
+    transition: "border-color 0.18s ease, box-shadow 0.18s ease",
   },
   editor: {
     flex: 1,
     minWidth: 0,
-    padding: "10px 14px",
-    fontSize: 16,
+    padding: "11px 14px",
+    fontSize: 15,
     overflowY: "hidden",
-    lineHeight: 1.4,
+    lineHeight: 1.45,
     boxSizing: "border-box",
     background: "transparent",
     border: "none",
@@ -360,7 +364,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
     fontSize: 14,
     flexShrink: 0,
-    borderRadius: 6,
+    borderRadius: "var(--radius-sm)",
     border: "none",
     cursor: "pointer",
     display: "flex",
@@ -372,25 +376,26 @@ const styles: Record<string, React.CSSProperties> = {
     bottom: "100%",
     left: 0,
     right: 0,
-    background: "var(--bg-secondary)",
-    border: "1px solid var(--border)",
-    borderRadius: 8,
+    background: "var(--surface-overlay)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-md)",
     marginBottom: 4,
     padding: "4px 0",
     maxHeight: 240,
     overflowY: "auto",
     zIndex: 50,
-    boxShadow: "0 -4px 16px rgba(0,0,0,0.2)",
+    boxShadow: "var(--shadow-2)",
   },
   dropdownItem: {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    padding: "8px 12px",
+    padding: "9px 12px",
     cursor: "pointer",
+    color: "var(--text-normal)",
   },
   dropdownUsername: {
     fontSize: 14,
-    fontWeight: 500,
+    fontWeight: 550,
   },
 };
