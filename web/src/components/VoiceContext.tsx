@@ -65,7 +65,16 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         if (requestId.current !== id) return;
         voiceJoin(room.id).catch(() => {});
         setToken(data.token);
-        setWsUrl(data.wsUrl);
+        // Derive wsUrl from the server URL the client used, not the server's
+        // response, since the server may sit behind a proxy and return a URL
+        // that doesn't match the client-facing host.
+        const client = _getActiveClient();
+        if (client) {
+          const url = new URL(client.getServerUrl());
+          setWsUrl(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
+        } else {
+          setWsUrl(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`);
+        }
         setConnecting(false);
       })
       .catch(() => {
