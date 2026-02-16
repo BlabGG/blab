@@ -7,7 +7,6 @@ services:
       DATABASE_PATH: /data/banter.db
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_WS_URL: wss://${DOMAIN}/rtc
-      CORS_ORIGINS: https://${DOMAIN}
     volumes:
       - banter-data:/data
       - banter-avatars:/app/uploads/avatars

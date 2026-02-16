@@ -15,19 +15,10 @@ type Config struct {
 	DatabasePath    string
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
-	CORSOrigins     []string
 }
 
 func Load() *Config {
 	loadEnvFiles(".env", "server/.env")
-
-	origins := getEnv("CORS_ORIGINS", "http://localhost:5173")
-	var corsOrigins []string
-	for _, o := range strings.Split(origins, ",") {
-		if trimmed := strings.TrimSpace(o); trimmed != "" {
-			corsOrigins = append(corsOrigins, trimmed)
-		}
-	}
 
 	return &Config{
 		Port:            getEnv("PORT", "8081"),
@@ -38,7 +29,6 @@ func Load() *Config {
 		DatabasePath:    getEnv("DATABASE_PATH", "banter.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
-		CORSOrigins:     corsOrigins,
 	}
 }
 
