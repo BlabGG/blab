@@ -2,10 +2,7 @@ import type { Room } from "../types";
 import { useVoice } from "./VoiceContext";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
-import { UsersIcon, Bars3Icon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
-import { useMembersDrawer } from "./MembersDrawerContext";
-import { useSidebarDrawer } from "./SidebarDrawerContext";
-import { hamburgerBtn, membersBtn, roomHeader } from "../styles/shared";
+import RoomHeader from "./RoomHeader";
 
 interface Props {
   room: Room;
@@ -13,8 +10,6 @@ interface Props {
 }
 
 export default function VoiceRoom({ room, onLeave }: Props) {
-  const { toggle, wide } = useMembersDrawer();
-  const { toggleSidebar, isMobile } = useSidebarDrawer();
   const { connecting, error } = useVoice();
 
   if (error) {
@@ -36,22 +31,10 @@ export default function VoiceRoom({ room, onLeave }: Props) {
 
   return (
     <div style={styles.room}>
-      <div style={styles.header}>
-        {isMobile && (
-          <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
-            <Bars3Icon style={{ width: 24, height: 24 }} />
-          </button>
-        )}
-        <span style={styles.icon}>
-          <SpeakerWaveIcon style={{ width: 18, height: 18 }} />
-        </span>
+      <RoomHeader showMembersToggle>
+        <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
         <h2 style={styles.title}>{room.name}</h2>
-        {!wide && (
-          <button className="ui-icon-btn" onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
-            <UsersIcon style={{ width: 20, height: 20 }} />
-          </button>
-        )}
-      </div>
+      </RoomHeader>
       <ParticipantList />
       <ControlBar onLeave={onLeave} />
     </div>
@@ -64,7 +47,6 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     height: "100%",
   },
-  header: roomHeader,
   icon: {
     color: "var(--text-muted)",
     fontSize: 16,
@@ -76,8 +58,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 650,
     color: "var(--text-strong)",
   },
-  hamburgerBtn,
-  membersBtn,
   center: {
     display: "flex",
     flexDirection: "column",
