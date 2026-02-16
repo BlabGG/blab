@@ -1,0 +1,31 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+contextBridge.exposeInMainWorld("electronAPI", {
+  showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => {
+    ipcRenderer.send("show-notification", title, body, opts);
+  },
+
+  setBadgeCount: (count: number) => {
+    ipcRenderer.send("set-badge-count", count);
+  },
+
+  focusWindow: () => {
+    ipcRenderer.send("focus-window");
+  },
+
+  onDeepLink: (callback: (url: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, url: string) => callback(url);
+    ipcRenderer.on("deep-link", listener);
+    return () => {
+      ipcRenderer.removeListener("deep-link", listener);
+    };
+  },
+
+  onNavigate: (callback: (url: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, url: string) => callback(url);
+    ipcRenderer.on("navigate", listener);
+    return () => {
+      ipcRenderer.removeListener("navigate", listener);
+    };
+  },
+});

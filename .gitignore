@@ -8,8 +8,11 @@ server/tmp/
 uploads/
 
 # Node
-web/node_modules/
+node_modules/
 web/dist/
+desktop/out/
+desktop/dist/
+desktop/release/
 
 # Environment
 .env

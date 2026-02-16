@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import type { Room, User, Conversation } from "../types";
+import { isElectron } from "../platform";
 import { logout } from "../api/client";
 import ServerList from "./ServerList";
 import RoomList from "./RoomList";
@@ -14,11 +15,13 @@ import { haptic } from "../utils/haptic";
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
+    if (isElectron) return true;
     if ((navigator as any).standalone) return true;
     if (window.matchMedia("(display-mode: standalone)").matches) return true;
     return false;
   });
   useEffect(() => {
+    if (isElectron) return;
     const mq = window.matchMedia("(display-mode: standalone)");
     const handler = (e: MediaQueryListEvent) => setStandalone(e.matches || (navigator as any).standalone);
     mq.addEventListener("change", handler);
@@ -78,6 +81,7 @@ function LayoutInner({
   const mobileServerRailWidth = 60;
   const isStandalone = useIsStandalone();
   const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
+  const safeTop = isElectron ? "0px" : "env(safe-area-inset-top)";
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [memberRefresh, setMemberRefresh] = useState(0);
   const [showServerMenu, setShowServerMenu] = useState(false);
@@ -124,10 +128,17 @@ function LayoutInner({
     closeSidebar();
     onSelectRoom(room);
   };
+  const brandStyle = isElectron && !isMobile
+    ? {
+        ...styles.brand,
+        paddingTop: 20,
+        paddingLeft: 20,
+      }
+    : styles.brand;
 
   const sidebarContent = (
     <>
-      <div style={styles.brand} ref={serverMenuRef}>
+      <div style={brandStyle} ref={serverMenuRef}>
         <button
           onClick={() => setShowServerMenu((v) => !v)}
           style={styles.brandBtn}
@@ -189,7 +200,7 @@ function LayoutInner({
     : open ? 1 : 0;
 
   return (
-    <div ref={layoutRef} style={{ ...styles.layout, paddingBottom: safeBottom }}>
+    <div ref={layoutRef} style={{ ...styles.layout, paddingTop: safeTop, paddingBottom: safeBottom }}>
       {!isMobile && (
         <aside style={styles.sidebar}>
           {sidebarContent}
@@ -232,7 +243,11 @@ function LayoutInner({
       )}
       <main style={styles.main}>
         {isMobile && !currentRoomId && (
-          <div style={styles.mobileHeader}>
+          <div style={{
+            ...styles.mobileHeader,
+            paddingTop: isElectron ? "24px" : styles.mobileHeader.padding,
+            paddingLeft: isElectron ? "50px" : styles.mobileHeader.padding,
+          }}>
             <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
               <Bars3Icon style={{ width: 24, height: 24 }} />
             </button>
@@ -322,6 +337,8 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 20,
     fontWeight: 700,
     color: "var(--accent)",
+    margin: 0,
+    lineHeight: 1.2,
   },
   serverMenu: {
     position: "absolute",
