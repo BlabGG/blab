@@ -1,0 +1,45 @@
+services:
+  banter-server:
+    image: ghcr.io/dlett/banter:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/banter.db
+      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_WS_URL: wss://templeos.dlett.io/rtc
+      CORS_ORIGINS: https://templeos.dlett.io
+    volumes:
+      - banter-data:/data
+      - banter-avatars:/app/uploads/avatars
+      - banter-web:/srv/web
+    depends_on:
+      - livekit
+
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    command: --dev
+    ports:
+      - "7882:7882/udp"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - banter-web:/srv/web:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - banter-server
+
+volumes:
+  banter-data:
+  banter-avatars:
+  banter-web:
+  caddy-data:
+  caddy-config:

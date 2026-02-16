@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
-import { VideoPresets, ScreenSharePresets, Track, type VideoPreset } from "livekit-client";
-import type LocalVideoTrack from "livekit-client/dist/src/room/track/LocalVideoTrack";
+import { VideoPresets, ScreenSharePresets, Track, type VideoPreset, type LocalVideoTrack } from "livekit-client";
 import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import { useSidebarDrawer } from "./SidebarDrawerContext";
 

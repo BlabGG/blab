@@ -31,7 +31,7 @@ export function GlobalEventsProvider({ children, serverUrl, token }: ProviderPro
   const [reconnectCount, setReconnectCount] = useState(0);
   const listenersRef = useRef<Map<string, Set<EventHandler>>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout>>();
+  const reconnectTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const backoffRef = useRef(1000);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
 import { RoomEvent, Track } from "livekit-client";
-import type { Room as LKRoom, RemoteTrackPublication, LocalTrackPublication, RemoteParticipant, LocalParticipant } from "livekit-client";
+import type { Room as LKRoom, TrackPublication, Participant, RemoteTrackPublication, LocalTrackPublication, RemoteParticipant, LocalParticipant } from "livekit-client";
 import type { Room } from "../types";
 import { reportTrackStatus } from "../api/client";
 
@@ -47,12 +47,12 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null) {
     }
     reportForParticipant(lkRoom.localParticipant);
 
-    const onTrackMuted = (_pub: RemoteTrackPublication | LocalTrackPublication, participant: RemoteParticipant | LocalParticipant) => {
-      reportForParticipant(participant);
+    const onTrackMuted = (_pub: TrackPublication, participant: Participant) => {
+      reportForParticipant(participant as RemoteParticipant | LocalParticipant);
     };
 
-    const onTrackUnmuted = (_pub: RemoteTrackPublication | LocalTrackPublication, participant: RemoteParticipant | LocalParticipant) => {
-      reportForParticipant(participant);
+    const onTrackUnmuted = (_pub: TrackPublication, participant: Participant) => {
+      reportForParticipant(participant as RemoteParticipant | LocalParticipant);
     };
 
     const onTrackPublished = (_pub: RemoteTrackPublication, participant: RemoteParticipant) => {
