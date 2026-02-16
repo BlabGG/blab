@@ -44,7 +44,6 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   };
 
   const handleRoomCreated = (room: Room) => {
-    setRooms((prev) => [...prev, room]);
     onSelectRoom(room);
   };
 
