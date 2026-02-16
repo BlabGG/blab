@@ -28,4 +28,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.removeListener("navigate", listener);
     };
   },
+
+  onScreenShareSources: (callback: (sources: any[]) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, sources: any[]) => callback(sources);
+    ipcRenderer.on("screen-share-sources", listener);
+    return () => {
+      ipcRenderer.removeListener("screen-share-sources", listener);
+    };
+  },
+
+  selectScreenShareSource: (sourceId: string | null) => {
+    ipcRenderer.send("screen-share-selected", sourceId);
+  },
 });
