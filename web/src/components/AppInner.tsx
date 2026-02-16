@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
 import type { Room, User, ServerSettings } from "../types";
@@ -7,6 +7,7 @@ import { listRooms, getRoom, findOrCreateConversation, getServerSettings } from 
 import { findOrCreateConversation, getServerSettings } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
+import { AppProvider } from "../contexts/AppContext";
 import Layout from "./Layout";
 import VoiceRoom from "./VoiceRoom";
 import TextRoom from "./TextRoom";
@@ -95,6 +96,29 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     [user.id, setConversations, navigateToDM],
   );
 
+  const openServerSettings = useCallback(() => setShowServerSettings(true), []);
+
+  const appContextValue = useMemo(() => ({
+    user,
+    currentRoomId: currentRoom?.id ?? null,
+    onSelectRoom: navigateToRoom,
+    onOpenSettings: setSettingsRoom,
+    onLeaveVoice: handleLeaveVoice,
+    hasUnread,
+    getMentionCount,
+    onSendMessage: handleSendDM,
+    conversations,
+    serverName: serverSettings.serverName,
+    onOpenServerSettings: openServerSettings,
+    onLogout,
+    onUserUpdate,
+    onAddServer,
+  }), [
+    user, currentRoom?.id, navigateToRoom, setSettingsRoom, handleLeaveVoice,
+    hasUnread, getMentionCount, handleSendDM, conversations,
+    serverSettings.serverName, openServerSettings, onLogout, onUserUpdate, onAddServer,
+  ]);
+
   const audioPreset =
     voiceRoom?.audioQuality === "low"
       ? AudioPresets.speech
@@ -126,22 +150,8 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
           </button>
         </div>
       )}
-      <Layout
-        user={user}
-        onLogout={onLogout}
-        onUserUpdate={onUserUpdate}
-        currentRoomId={currentRoom?.id ?? null}
-        onSelectRoom={navigateToRoom}
-        onOpenSettings={setSettingsRoom}
-        onLeaveVoice={handleLeaveVoice}
-        hasUnread={hasUnread}
-        getMentionCount={getMentionCount}
-        onSendMessage={handleSendDM}
-        conversations={conversations}
-        serverName={serverSettings.serverName}
-        onOpenServerSettings={() => setShowServerSettings(true)}
-        onAddServer={onAddServer}
-      >
+      <AppProvider value={appContextValue}>
+      <Layout>
         <ErrorBoundary key={currentRoom?.id ?? "empty"}>
           {settingsRoom ? (
             <RoomSettings
@@ -179,6 +189,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
           )}
         </ErrorBoundary>
       </Layout>
+      </AppProvider>
       {showServerSettings && (
         <ServerSettingsModal
           onClose={() => setShowServerSettings(false)}

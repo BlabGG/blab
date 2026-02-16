@@ -15,7 +15,7 @@ vi.mock("../components/VoiceContext", () => ({
   }),
 }));
 
-const { listRooms, getRoom } = await import("../api/client");
+const { listRooms } = await import("../api/client");
 
 describe("useNavigation", () => {
   let pushStateSpy: ReturnType<typeof vi.spyOn>;
