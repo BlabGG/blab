@@ -50,7 +50,7 @@ export default function ActiveServerShell({ server, onAddServer }: Props) {
 
   if (loading) {
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }}>
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
         <p>Connecting to {server.name}...</p>
       </div>
     );
@@ -59,10 +59,10 @@ export default function ActiveServerShell({ server, onAddServer }: Props) {
   if (!user) {
     return (
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
-        <p style={{ color: "var(--text-secondary)" }}>Session expired for {server.name}</p>
+        <p style={{ color: "var(--text-muted)" }}>Session expired for {server.name}</p>
         <button
           onClick={() => removeServer(server.url)}
-          style={{ background: "var(--accent)", color: "white", padding: "8px 16px", fontSize: 14 }}
+          style={{ background: "var(--accent)", color: "white", padding: "9px 16px", borderRadius: "var(--radius-sm)", fontSize: 14, fontWeight: 600 }}
         >
           Remove Server
         </button>

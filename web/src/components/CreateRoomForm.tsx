@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HashtagIcon, PlusIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import type { Room } from "../types";
 import { createRoom } from "../api/client";
 
@@ -33,24 +34,26 @@ export default function CreateRoomForm({ onRoomCreated }: Props) {
           onClick={() => setNewType("text")}
           style={{
             ...styles.typeBtn,
-            background: newType === "text" ? "var(--accent)" : "var(--bg-tertiary)",
-            color: newType === "text" ? "white" : "var(--text-secondary)",
+            background: newType === "text" ? "var(--accent)" : "var(--surface-2)",
+            color: newType === "text" ? "white" : "var(--text-muted)",
           }}
           title="Text channel"
+          aria-label="Create text channel"
         >
-          #
+          <HashtagIcon style={{ width: 14, height: 14 }} />
         </button>
         <button
           type="button"
           onClick={() => setNewType("voice")}
           style={{
             ...styles.typeBtn,
-            background: newType === "voice" ? "var(--accent)" : "var(--bg-tertiary)",
-            color: newType === "voice" ? "white" : "var(--text-secondary)",
+            background: newType === "voice" ? "var(--accent)" : "var(--surface-2)",
+            color: newType === "voice" ? "white" : "var(--text-muted)",
           }}
           title="Voice channel"
+          aria-label="Create voice channel"
         >
-          {"\uD83D\uDD0A"}
+          <SpeakerWaveIcon style={{ width: 14, height: 14 }} />
         </button>
         <input
           value={newName}
@@ -59,8 +62,8 @@ export default function CreateRoomForm({ onRoomCreated }: Props) {
           maxLength={48}
           style={styles.input}
         />
-        <button type="submit" disabled={!newName.trim()} style={styles.button}>
-          +
+        <button type="submit" disabled={!newName.trim()} style={styles.button} aria-label="Create channel">
+          <PlusIcon style={{ width: 16, height: 16 }} />
         </button>
       </form>
       {error && <p style={styles.errorText}>{error}</p>}
@@ -72,17 +75,16 @@ const styles: Record<string, React.CSSProperties> = {
   form: {
     display: "flex",
     gap: 8,
-    padding: 12,
+    padding: 10,
     borderTop: "1px solid var(--border)",
+    background: "var(--surface-1)",
   },
   typeBtn: {
     width: 32,
     height: 32,
     padding: 0,
-    fontSize: 14,
-    fontWeight: 700,
-    borderRadius: 4,
-    border: "none",
+    borderRadius: "var(--radius-sm)",
+    border: "1px solid var(--border)",
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
@@ -97,8 +99,10 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
     width: 36,
     padding: 0,
-    fontSize: 18,
-    fontWeight: 700,
+    borderRadius: "var(--radius-sm)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   errorText: {
     color: "var(--danger)",

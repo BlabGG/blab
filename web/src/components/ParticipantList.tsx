@@ -124,9 +124,10 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: "auto",
   },
   header: {
-    padding: "16px 16px 12px",
+    padding: "14px 16px 10px",
     fontSize: 14,
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
+    fontWeight: 650,
   },
   videoGrid: {
     display: "grid",
@@ -136,7 +137,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   videoTile: {
     position: "relative",
-    borderRadius: 8,
+    borderRadius: "var(--radius-md)",
     border: "2px solid var(--border)",
     overflow: "hidden",
     background: "var(--bg-secondary)",
@@ -156,7 +157,7 @@ const styles: Record<string, React.CSSProperties> = {
   videoPlaceholder: {
     width: "100%",
     height: "100%",
-    background: "var(--bg-tertiary)",
+    background: "var(--surface-2)",
   },
   nameOverlay: {
     position: "absolute",

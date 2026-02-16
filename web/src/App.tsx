@@ -153,7 +153,8 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     height: "100%",
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
+    background: "var(--surface-0)",
   },
   shell: {
     display: "flex",

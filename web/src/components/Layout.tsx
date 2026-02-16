@@ -128,18 +128,12 @@ function LayoutInner({
     closeSidebar();
     onSelectRoom(room);
   };
-  const brandStyle = isElectron && !isMobile
-    ? {
-        ...styles.brand,
-        paddingTop: 20,
-        paddingLeft: 20,
-      }
-    : styles.brand;
 
   const sidebarContent = (
     <>
-      <div style={brandStyle} ref={serverMenuRef}>
+      <div style={styles.brand} ref={serverMenuRef}>
         <button
+          className="ui-list-item"
           onClick={() => setShowServerMenu((v) => !v)}
           style={styles.brandBtn}
         >
@@ -155,6 +149,7 @@ function LayoutInner({
         {showServerMenu && (
           <div style={styles.serverMenu}>
             <button
+              className="ui-list-item"
               onClick={() => {
                 setShowServerMenu(false);
                 onOpenServerSettings();
@@ -245,10 +240,9 @@ function LayoutInner({
         {isMobile && !currentRoomId && (
           <div style={{
             ...styles.mobileHeader,
-            paddingTop: isElectron ? "24px" : styles.mobileHeader.padding,
-            paddingLeft: isElectron ? "50px" : styles.mobileHeader.padding,
+            ...(isElectron ? { paddingTop: "24px", paddingLeft: "50px" } : {}),
           }}>
-            <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+            <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
               <Bars3Icon style={{ width: 24, height: 24 }} />
             </button>
           </div>
@@ -312,50 +306,56 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sidebar: {
     width: 260,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-1)",
     borderRight: "1px solid var(--border)",
     display: "flex",
     flexDirection: "column",
     flexShrink: 0,
   },
   brand: {
-    padding: 16,
+    height: "var(--panel-header-height)",
+    padding: 0,
     borderBottom: "1px solid var(--border)",
     position: "relative",
+    display: "flex",
+    alignItems: "center",
   },
   brandBtn: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    background: "none",
+    background: "transparent",
     border: "none",
-    padding: 0,
+    minHeight: "var(--panel-header-height)",
+    padding: "0 16px",
+    borderRadius: 0,
     cursor: "pointer",
     width: "100%",
   },
   logo: {
-    fontSize: 20,
-    fontWeight: 700,
-    color: "var(--accent)",
+    fontSize: 17,
+    fontWeight: 650,
+    color: "var(--text-strong)",
     margin: 0,
-    lineHeight: 1.2,
+    lineHeight: 1,
   },
   serverMenu: {
     position: "absolute",
     top: "calc(100% + 4px)",
     left: 8,
     right: 8,
-    background: "var(--bg-primary)",
-    border: "1px solid var(--border)",
-    borderRadius: 6,
+    background: "var(--surface-overlay)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-sm)",
     overflow: "hidden",
     zIndex: 10,
+    boxShadow: "var(--shadow-2)",
   },
   serverMenuItem: {
     width: "100%",
-    padding: "10px 14px",
+    padding: "10px 12px",
     fontSize: 14,
-    color: "var(--text-primary)",
+    color: "var(--text-normal)",
     background: "transparent",
     border: "none",
     cursor: "pointer",
@@ -371,8 +371,9 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    padding: "12px 16px",
+    padding: "10px 14px",
     borderTop: "1px solid var(--border)",
+    background: "var(--surface-1)",
   },
   avatarBtn: {
     background: "none",
@@ -385,21 +386,24 @@ const styles: Record<string, React.CSSProperties> = {
   username: {
     flex: 1,
     fontSize: 14,
-    fontWeight: 500,
+    fontWeight: 600,
+    color: "var(--text-normal)",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
   logoutBtn: {
-    background: "var(--bg-tertiary)",
-    color: "var(--text-secondary)",
-    padding: "4px 10px",
+    background: "var(--surface-3)",
+    color: "var(--text-muted)",
+    border: "1px solid var(--border-strong)",
+    padding: "5px 10px",
     fontSize: 12,
+    fontWeight: 600,
     flexShrink: 0,
   },
   rightSidebar: {
     width: 220,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-1)",
     borderLeft: "1px solid var(--border)",
     display: "flex",
     flexDirection: "column",
@@ -408,7 +412,7 @@ const styles: Record<string, React.CSSProperties> = {
   backdrop: {
     position: "fixed",
     inset: 0,
-    background: "rgba(0, 0, 0, 0.5)",
+    background: "rgba(4, 6, 14, 0.62)",
     zIndex: 100,
     transition: "opacity 0.25s ease",
   },
@@ -418,7 +422,7 @@ const styles: Record<string, React.CSSProperties> = {
     right: 0,
     bottom: 0,
     width: 260,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-1)",
     borderLeft: "1px solid var(--border)",
     display: "flex",
     flexDirection: "column",
@@ -430,7 +434,7 @@ const styles: Record<string, React.CSSProperties> = {
   sidebarBackdrop: {
     position: "fixed",
     inset: 0,
-    background: "rgba(0, 0, 0, 0.5)",
+    background: "rgba(4, 6, 14, 0.62)",
     zIndex: 100,
     transition: "opacity 0.25s ease",
   },
@@ -440,7 +444,7 @@ const styles: Record<string, React.CSSProperties> = {
     left: 0,
     bottom: 0,
     width: 260,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-1)",
     borderRight: "1px solid var(--border)",
     display: "flex",
     flexDirection: "column",
@@ -459,20 +463,23 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-1)",
   },
   mobileHeader: {
     display: "flex",
     alignItems: "center",
     padding: "12px 16px",
+    minHeight: "var(--panel-header-height)",
     borderBottom: "1px solid var(--border)",
+    background: "var(--surface-0)",
   },
   hamburgerBtn: {
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
-    padding: 4,
+    color: "var(--text-muted)",
+    padding: 6,
     display: "flex",
     cursor: "pointer",
+    borderRadius: "var(--radius-sm)",
   },
 };

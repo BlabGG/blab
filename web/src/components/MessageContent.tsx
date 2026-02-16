@@ -108,13 +108,15 @@ export default function MessageContent({ content, users = [] }: Props) {
           seg.type === "text" ? (
             <span key={i}>{seg.value}</span>
           ) : seg.type === "mention" ? (
-            <span
+            <button
               key={i}
+              type="button"
               style={styles.mention}
+              aria-label={`View profile for ${seg.value}`}
               onClick={(e) => handleMentionClick(e, seg.value)}
             >
               @{seg.value}
-            </span>
+            </button>
           ) : (
             <a
               key={i}
@@ -186,12 +188,17 @@ const styles: Record<string, React.CSSProperties> = {
     textDecoration: "none",
   },
   mention: {
+    border: "none",
+    display: "inline",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    lineHeight: "inherit",
     color: "var(--accent)",
     fontWeight: 600,
     cursor: "pointer",
     borderRadius: 3,
     padding: "0 2px",
-    backgroundColor: "rgba(124, 58, 237, 0.12)",
+    backgroundColor: "rgba(109, 94, 252, 0.16)",
   },
   youtubeContainer: {
     maxWidth: "min(480px, 100%)",
