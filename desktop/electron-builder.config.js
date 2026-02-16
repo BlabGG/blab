@@ -37,7 +37,7 @@ module.exports = {
   },
   publish: {
     provider: "github",
-    owner: "dletterle",
+    owner: "dlett",
     repo: "banter",
   },
 };
