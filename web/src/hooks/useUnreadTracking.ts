@@ -50,11 +50,7 @@ export function useUnreadTracking(currentRoomId: string | null | undefined, curr
   // Listen for new_message events to update unread state instantly
   useEffect(() => {
     return addListener("new_message", (payload) => {
-      const { roomId, msgId, mentions } = payload as {
-        roomId: string;
-        msgId: string;
-        mentions?: string[];
-      };
+      const { roomId, msgId, mentions } = payload;
       if (roomId === currentRoomRef.current) return;
       setUnreadMap((prev) => {
         const next = new Map(prev);

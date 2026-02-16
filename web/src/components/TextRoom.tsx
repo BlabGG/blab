@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room, Message, Reaction, User, Conversation } from "../types";
+import type { Room, Message, Reaction, ReactionUpdateEvent, User, Conversation } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
 import { haptic } from "../utils/haptic";
 import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon, HashtagIcon } from "@heroicons/react/24/outline";
@@ -77,9 +77,12 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
     function connect() {
       ws = connectRoomWS(room.id);
       ws.onmessage = (ev) => {
-        const event = JSON.parse(ev.data) as { type: string; payload: unknown };
+        type RoomWSEvent =
+          | { type: "new_message"; payload: Message }
+          | { type: "reaction_update"; payload: ReactionUpdateEvent };
+        const event: RoomWSEvent = JSON.parse(ev.data);
         if (event.type === "new_message") {
-          const msg = event.payload as Message;
+          const msg = event.payload;
           setMessages((prev) => {
             if (prev.some((m) => m.id === msg.id)) return prev;
             return [...prev, msg];
@@ -88,7 +91,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
           lastReadRef.current = msg.id;
           onMarkRead(room.id, msg.id);
         } else if (event.type === "reaction_update") {
-          const { messageId, reactions } = event.payload as { messageId: string; reactions: Reaction[] | null };
+          const { messageId, reactions } = event.payload;
           setMessages((prev) =>
             prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
           );

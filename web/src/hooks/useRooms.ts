@@ -51,23 +51,19 @@ export function useRooms() {
   // Event listeners for room CRUD
   useEffect(() => {
     const unsubs = [
-      addListener("room_created", (payload) => {
-        const room = payload as Room;
+      addListener("room_created", (room) => {
         setRooms((prev) => {
           if (prev.some((r) => r.id === room.id)) return prev;
           return [...prev, room];
         });
       }),
-      addListener("room_updated", (payload) => {
-        const room = payload as Room;
+      addListener("room_updated", (room) => {
         setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)));
       }),
-      addListener("room_deleted", (payload) => {
-        const { roomId } = payload as { roomId: string };
+      addListener("room_deleted", ({ roomId }) => {
         setRooms((prev) => prev.filter((r) => r.id !== roomId));
       }),
-      addListener("rooms_reordered", (payload) => {
-        const { roomIds } = payload as { roomIds: string[] };
+      addListener("rooms_reordered", ({ roomIds }) => {
         setRooms((prev) => {
           const byId = new Map(prev.map((r) => [r.id, r]));
           const reordered = roomIds
@@ -82,8 +78,7 @@ export function useRooms() {
           return [...reordered, ...rest];
         });
       }),
-      addListener("voice_participant_joined", (payload) => {
-        const { roomId, identity } = payload as { roomId: string; identity: string };
+      addListener("voice_participant_joined", ({ roomId, identity }) => {
         setVoiceParticipants((prev) => {
           const next = new Map(prev);
           const current = next.get(roomId) ?? [];
@@ -92,8 +87,7 @@ export function useRooms() {
           return next;
         });
       }),
-      addListener("voice_participant_left", (payload) => {
-        const { roomId, identity } = payload as { roomId: string; identity: string };
+      addListener("voice_participant_left", ({ roomId, identity }) => {
         setVoiceParticipants((prev) => {
           const next = new Map(prev);
           const current = next.get(roomId);
@@ -103,10 +97,7 @@ export function useRooms() {
           return next;
         });
       }),
-      addListener("voice_track_status_changed", (payload) => {
-        const { roomId, identity, isMuted, isCameraOn, isScreenSharing } = payload as {
-          roomId: string; identity: string; isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean;
-        };
+      addListener("voice_track_status_changed", ({ roomId, identity, isMuted, isCameraOn, isScreenSharing }) => {
         setVoiceParticipants((prev) => {
           const current = prev.get(roomId);
           if (!current) return prev;

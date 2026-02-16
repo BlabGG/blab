@@ -81,3 +81,75 @@ export interface SavedServer {
   avatarUrl?: string;
   order: number;
 }
+
+// WebSocket event payload types
+
+export interface NewMessageEvent {
+  roomId: string;
+  msgId: string;
+  userId?: string;
+  preview?: string;
+  mentions?: string[];
+}
+
+export interface ReactionUpdateEvent {
+  messageId: string;
+  reactions: Reaction[] | null;
+}
+
+export interface RoomCreatedEvent extends Room {}
+
+export interface RoomUpdatedEvent extends Room {}
+
+export interface RoomDeletedEvent {
+  roomId: string;
+}
+
+export interface RoomsReorderedEvent {
+  roomIds: string[];
+}
+
+export interface VoiceParticipantJoinedEvent {
+  roomId: string;
+  identity: string;
+}
+
+export interface VoiceParticipantLeftEvent {
+  roomId: string;
+  identity: string;
+}
+
+export interface VoiceTrackStatusChangedEvent {
+  roomId: string;
+  identity: string;
+  isMuted: boolean;
+  isCameraOn: boolean;
+  isScreenSharing: boolean;
+}
+
+export interface ServerSettingsUpdatedEvent extends ServerSettings {}
+
+export interface ConversationCreatedEvent {
+  room: Conversation["room"];
+  members: Conversation["members"];
+}
+
+export interface ConversationMembersAddedEvent {
+  room: Conversation["room"];
+  members: Conversation["members"];
+}
+
+export interface ServerEventMap {
+  new_message: NewMessageEvent;
+  reaction_update: ReactionUpdateEvent;
+  room_created: RoomCreatedEvent;
+  room_updated: RoomUpdatedEvent;
+  room_deleted: RoomDeletedEvent;
+  rooms_reordered: RoomsReorderedEvent;
+  voice_participant_joined: VoiceParticipantJoinedEvent;
+  voice_participant_left: VoiceParticipantLeftEvent;
+  voice_track_status_changed: VoiceTrackStatusChangedEvent;
+  server_settings_updated: ServerSettingsUpdatedEvent;
+  conversation_created: ConversationCreatedEvent;
+  conversation_members_added: ConversationMembersAddedEvent;
+}
