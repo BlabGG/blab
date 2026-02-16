@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
-import type { Room, User, Conversation } from "../types";
-import { isElectron } from "../platform";
 import { logout } from "../api/client";
 import ServerList from "./ServerList";
 import RoomList from "./RoomList";
@@ -13,6 +11,7 @@ import { SidebarDrawerProvider, useSidebarDrawer } from "./SidebarDrawerContext"
 import useSwipeDrawer from "../hooks/useSwipeDrawer";
 import { haptic } from "../utils/haptic";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../styles/shared";
+import { useApp } from "../contexts/AppContext";
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
@@ -24,6 +23,7 @@ function useIsStandalone(): boolean {
   useEffect(() => {
     if (isElectron) return;
     const mq = window.matchMedia("(display-mode: standalone)");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const handler = (e: MediaQueryListEvent) => setStandalone(e.matches || (navigator as any).standalone);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
@@ -32,50 +32,25 @@ function useIsStandalone(): boolean {
 }
 
 interface Props {
-  user: User;
-  onLogout: () => void;
-  onUserUpdate: (user: User) => void;
-  currentRoomId: string | null;
-  onSelectRoom: (room: Room) => void;
-  onOpenSettings: (room: Room) => void;
-  onLeaveVoice: () => void;
-  hasUnread: (roomId: string) => boolean;
-  getMentionCount: (roomId: string) => number;
-  onSendMessage: (user: User) => void;
-  conversations: Conversation[];
-  serverName: string;
-  onOpenServerSettings: () => void;
-  onAddServer: () => void;
   children: React.ReactNode;
 }
 
-export default function Layout(props: Props) {
+export default function Layout({ children }: Props) {
   return (
     <MembersDrawerProvider>
       <SidebarDrawerProvider>
-        <LayoutInner {...props} />
+        <LayoutInner>{children}</LayoutInner>
       </SidebarDrawerProvider>
     </MembersDrawerProvider>
   );
 }
 
-function LayoutInner({
-  user,
-  onLogout,
-  onUserUpdate,
-  currentRoomId,
-  onSelectRoom,
-  onOpenSettings,
-  onLeaveVoice,
-  hasUnread,
-  getMentionCount,
-  onSendMessage,
-  conversations,
-  serverName,
-  onOpenServerSettings,
-  onAddServer,
-  children,
-}: Props) {
+function LayoutInner({ children }: Props) {
+  const {
+    user, onLogout, onUserUpdate, currentRoomId,
+    onSendMessage, serverName, onOpenServerSettings, onAddServer,
+  } = useApp();
+
   const { open, openMembers, closeMembers, toggle, wide } = useMembersDrawer();
   const { sidebarOpen, openSidebar, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
   const mobileSidebarWidth = 320;
@@ -106,6 +81,11 @@ function LayoutInner({
     enabled: !wide,
   });
 
+  // Close mobile sidebar when room changes
+  useEffect(() => {
+    if (isMobile) closeSidebar();
+  }, [currentRoomId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (serverMenuRef.current && !serverMenuRef.current.contains(e.target as Node)) {
@@ -123,11 +103,6 @@ function LayoutInner({
       // ignore
     }
     onLogout();
-  };
-
-  const handleSelectRoom = (room: Room) => {
-    closeSidebar();
-    onSelectRoom(room);
   };
 
   const sidebarContent = (
@@ -162,7 +137,7 @@ function LayoutInner({
           </div>
         )}
       </div>
-      <RoomList currentRoomId={currentRoomId} onSelectRoom={handleSelectRoom} onOpenSettings={onOpenSettings} onLeaveVoice={onLeaveVoice} hasUnread={hasUnread} getMentionCount={getMentionCount} currentUser={user} conversations={conversations} />
+      <RoomList />
       <div style={styles.userPanel}>
         <button
           onClick={() => setShowAvatarModal(true)}

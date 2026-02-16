@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParticipants, useRoomContext } from "@livekit/components-react";
-import type { Room, Participant, Conversation, User } from "../types";
+import type { Room, Participant } from "../types";
 import { useVoice } from "./VoiceContext";
 import { useRooms } from "../hooks/useRooms";
 import { useUsers } from "../hooks/useUsers";
@@ -8,24 +8,19 @@ import { useSpeakingTracker } from "../hooks/useSpeakingTracker";
 import { useTrackStatusReporter } from "../hooks/useTrackStatusReporter";
 import { useVolumeControl } from "../hooks/useVolumeControl";
 import { useRoomDragDrop } from "../hooks/useRoomDragDrop";
+import { useApp } from "../contexts/AppContext";
 import RoomSection from "./RoomSection";
 import CreateRoomForm from "./CreateRoomForm";
 import VoiceStatusBar from "./VoiceStatusBar";
 import ParticipantPopover from "./ParticipantPopover";
 import DMItem from "./DMItem";
 
-interface Props {
-  currentRoomId: string | null;
-  onSelectRoom: (room: Room) => void;
-  onOpenSettings: (room: Room) => void;
-  onLeaveVoice: () => void;
-  hasUnread: (roomId: string) => boolean;
-  getMentionCount: (roomId: string) => number;
-  currentUser: User;
-  conversations: Conversation[];
-}
+export default function RoomList() {
+  const {
+    currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice,
+    hasUnread, getMentionCount, user, conversations,
+  } = useApp();
 
-export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, hasUnread, getMentionCount, currentUser, conversations }: Props) {
   const { voiceRoom } = useVoice();
   const lkParticipants = useParticipants();
   const lkRoom = useRoomContext();
@@ -83,7 +78,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
               <DMItem
                 key={conv.room.id}
                 conversation={conv}
-                currentUserId={currentUser.id}
+                currentUserId={user.id}
                 isActive={conv.room.id === currentRoomId}
                 hasUnread={hasUnread(conv.room.id)}
                 mentionCount={getMentionCount(conv.room.id)}
