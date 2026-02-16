@@ -43,18 +43,20 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        <span>Members — {users.length}</span>
+        <span>Members - {users.length}</span>
         {!wide && (
-          <button onClick={toggle} style={styles.closeBtn} aria-label="Hide members">
+          <button className="ui-icon-btn" onClick={toggle} style={styles.closeBtn} aria-label="Hide members">
             <ArrowRightIcon style={{ width: 18, height: 18 }} />
           </button>
         )}
       </div>
       <div style={styles.list}>
         {users.map((u) => (
-          <div
+          <button
             key={u.id}
+            className="ui-list-item"
             style={styles.member}
+            aria-label={`Open profile for ${u.username}`}
             onClick={(e) => {
               setPopover({ user: u, x: e.clientX, y: e.clientY });
             }}
@@ -64,7 +66,7 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
               {isActive(u) && <span style={styles.dot} />}
             </div>
             <span style={styles.username}>{u.username}</span>
-          </div>
+          </button>
         ))}
       </div>
       {popover && (
@@ -90,35 +92,42 @@ const styles: Record<string, React.CSSProperties> = {
   header: {
     display: "flex",
     alignItems: "center",
-    padding: "16px",
+    height: "var(--panel-header-height)",
+    padding: "0 14px",
     fontSize: 13,
-    fontWeight: 600,
-    lineHeight: "24px",
-    color: "var(--text-secondary)",
+    fontWeight: 700,
+    lineHeight: 1,
+    color: "var(--text-muted)",
     textTransform: "uppercase",
-    letterSpacing: "0.5px",
+    letterSpacing: "0.06em",
     borderBottom: "1px solid var(--border)",
   },
   closeBtn: {
     marginLeft: "auto",
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
     cursor: "pointer",
-    padding: 0,
+    padding: 4,
     display: "flex",
     alignItems: "center",
+    borderRadius: "var(--radius-sm)",
   },
   list: {
     flex: 1,
     overflowY: "auto",
-    padding: "8px 0",
+    padding: "8px",
   },
   member: {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    padding: "6px 16px",
+    width: "100%",
+    padding: "7px 10px",
+    borderRadius: "var(--radius-sm)",
+    border: "none",
+    textAlign: "left",
+    background: "transparent",
     cursor: "pointer",
   },
   avatarWrap: {
@@ -143,12 +152,13 @@ const styles: Record<string, React.CSSProperties> = {
     width: 10,
     height: 10,
     borderRadius: "50%",
-    background: "#3ba55d",
-    border: "2px solid var(--bg-secondary)",
+    background: "var(--status-online)",
+    border: "2px solid var(--surface-1)",
   },
   username: {
     fontSize: 14,
-    fontWeight: 500,
+    fontWeight: 550,
+    color: "var(--text-normal)",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",

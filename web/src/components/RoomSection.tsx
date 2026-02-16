@@ -122,15 +122,16 @@ export default function RoomSection({
 
 const styles: Record<string, React.CSSProperties> = {
   header: {
-    padding: "16px 16px 8px",
+    padding: "14px 10px 8px",
     fontSize: 12,
     textTransform: "uppercase",
-    letterSpacing: 1,
-    color: "var(--text-secondary)",
+    letterSpacing: 0.8,
+    color: "var(--text-muted)",
+    fontWeight: 700,
   },
   empty: {
     padding: "12px 8px",
-    color: "var(--text-secondary)",
+    color: "var(--text-subtle)",
     fontSize: 13,
   },
   indicator: {
@@ -139,7 +140,7 @@ const styles: Record<string, React.CSSProperties> = {
     left: 4,
     right: 4,
     height: 2,
-    background: "#3b82f6",
+    background: "var(--accent)",
     borderRadius: 1,
     pointerEvents: "none",
     zIndex: 1,
@@ -150,7 +151,7 @@ const styles: Record<string, React.CSSProperties> = {
     left: 4,
     right: 4,
     height: 2,
-    background: "#3b82f6",
+    background: "var(--accent)",
     borderRadius: 1,
     pointerEvents: "none",
     zIndex: 1,

@@ -2,7 +2,7 @@ import type { Room } from "../types";
 import { useVoice } from "./VoiceContext";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
-import { UsersIcon, Bars3Icon } from "@heroicons/react/24/outline";
+import { UsersIcon, Bars3Icon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import { useSidebarDrawer } from "./SidebarDrawerContext";
 
@@ -37,14 +37,16 @@ export default function VoiceRoom({ room, onLeave }: Props) {
     <div style={styles.room}>
       <div style={styles.header}>
         {isMobile && (
-          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+          <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
             <Bars3Icon style={{ width: 24, height: 24 }} />
           </button>
         )}
-        <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
+        <span style={styles.icon}>
+          <SpeakerWaveIcon style={{ width: 18, height: 18 }} />
+        </span>
         <h2 style={styles.title}>{room.name}</h2>
         {!wide && (
-          <button onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
+          <button className="ui-icon-btn" onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
             <UsersIcon style={{ width: 20, height: 20 }} />
           </button>
         )}
@@ -64,36 +66,41 @@ const styles: Record<string, React.CSSProperties> = {
   header: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
-    padding: "16px 24px",
+    gap: 10,
+    padding: "14px 20px",
     borderBottom: "1px solid var(--border)",
+    background: "var(--surface-0)",
   },
   icon: {
-    color: "var(--text-secondary)",
-    fontSize: 20,
-    fontWeight: 700,
+    color: "var(--text-muted)",
+    fontSize: 16,
+    display: "inline-flex",
+    alignItems: "center",
   },
   title: {
-    fontSize: 18,
-    fontWeight: 600,
+    fontSize: 17,
+    fontWeight: 650,
+    color: "var(--text-strong)",
   },
   hamburgerBtn: {
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
-    padding: 4,
+    color: "var(--text-muted)",
+    padding: 5,
     display: "flex",
     cursor: "pointer",
+    borderRadius: "var(--radius-sm)",
   },
   membersBtn: {
     marginLeft: "auto",
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
     cursor: "pointer",
-    padding: 0,
+    padding: 5,
     display: "flex",
     alignItems: "center",
+    borderRadius: "var(--radius-sm)",
   },
   center: {
     display: "flex",
@@ -106,6 +113,7 @@ const styles: Record<string, React.CSSProperties> = {
   leaveBtn: {
     background: "var(--accent)",
     color: "white",
-    padding: "8px 20px",
+    padding: "9px 20px",
+    borderRadius: "var(--radius-sm)",
   },
 };

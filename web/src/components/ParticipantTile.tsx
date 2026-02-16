@@ -58,7 +58,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     padding: "10px 16px",
-    borderRadius: 8,
+    borderRadius: "var(--radius-md)",
     border: "2px solid var(--border)",
     background: "var(--bg-secondary)",
     transition: "border-color 0.2s",
@@ -71,7 +71,8 @@ const styles: Record<string, React.CSSProperties> = {
   name: {
     flex: 1,
     fontSize: 14,
-    fontWeight: 500,
+    fontWeight: 600,
+    color: "var(--text-normal)",
   },
   icons: {
     display: "flex",

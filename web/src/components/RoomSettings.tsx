@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bars3Icon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, Bars3Icon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
 import { useSidebarDrawer } from "./SidebarDrawerContext";
@@ -44,13 +44,20 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
     <div style={styles.container}>
       <div style={styles.header}>
         {isMobile && (
-          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+          <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
             <Bars3Icon style={{ width: 24, height: 24 }} />
           </button>
         )}
-        <button onClick={onClose} style={styles.backBtn}>← Back</button>
+        <button className="ui-icon-btn" onClick={onClose} style={styles.backBtn} aria-label="Back to channel">
+          <ArrowLeftIcon style={{ width: 18, height: 18 }} />
+        </button>
         <h2 style={styles.title}>
-          {room.type === "text" ? "#" : "\uD83D\uDD0A"} {room.name} — Settings
+          {room.type === "text" ? (
+            <HashtagIcon style={{ width: 15, height: 15 }} />
+          ) : (
+            <SpeakerWaveIcon style={{ width: 15, height: 15 }} />
+          )}{" "}
+          {room.name} - Settings
         </h2>
       </div>
       <div style={styles.content}>
@@ -96,30 +103,46 @@ const styles: Record<string, React.CSSProperties> = {
   header: {
     display: "flex",
     alignItems: "center",
-    gap: 12,
-    padding: "16px 24px",
+    height: "var(--panel-header-height)",
+    gap: 8,
+    padding: "0 16px",
+    flexShrink: 0,
     borderBottom: "1px solid var(--border)",
+    background: "var(--surface-0)",
   },
   hamburgerBtn: {
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
-    padding: 4,
+    color: "var(--text-muted)",
+    width: 32,
+    height: 32,
+    padding: 0,
     display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     cursor: "pointer",
+    borderRadius: "var(--radius-sm)",
   },
   backBtn: {
-    background: "var(--bg-tertiary)",
-    color: "var(--text-secondary)",
-    padding: "6px 12px",
-    fontSize: 13,
-    cursor: "pointer",
+    background: "var(--surface-2)",
+    color: "var(--text-normal)",
+    border: "1px solid var(--border-strong)",
+    width: 32,
+    height: 32,
+    padding: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     flexShrink: 0,
   },
   title: {
-    fontSize: 18,
-    fontWeight: 600,
-    color: "var(--text-primary)",
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 17,
+    fontWeight: 650,
+    color: "var(--text-strong)",
+    lineHeight: 1,
   },
   content: {
     padding: 24,
@@ -128,26 +151,28 @@ const styles: Record<string, React.CSSProperties> = {
   section: {
     display: "flex",
     flexDirection: "column",
-    gap: 8,
+    gap: 10,
   },
   label: {
     fontSize: 13,
-    fontWeight: 600,
+    fontWeight: 700,
     textTransform: "uppercase",
-    letterSpacing: 0.5,
-    color: "var(--text-secondary)",
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
   },
   input: {
-    padding: "8px 12px",
+    padding: "9px 12px",
     fontSize: 14,
+    background: "var(--surface-0)",
   },
   saveBtn: {
     background: "var(--accent)",
     color: "white",
-    padding: "8px 20px",
+    padding: "10px 20px",
     fontSize: 14,
-    fontWeight: 600,
+    fontWeight: 650,
     cursor: "pointer",
+    borderRadius: "var(--radius-sm)",
     alignSelf: "flex-start",
   },
   error: {

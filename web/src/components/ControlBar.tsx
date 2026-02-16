@@ -91,8 +91,8 @@ export default function ControlBar({ onLeave }: Props) {
       <button onClick={toggleMute} style={{
         ...btnStyle,
         ...styles.muteButton,
-        background: isMicrophoneEnabled ? "var(--bg-tertiary)" : "var(--danger)",
-      }}>
+        background: isMicrophoneEnabled ? "var(--surface-2)" : "var(--danger)",
+      }} aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}>
         {isMicrophoneEnabled
           ? <><SpeakerWaveIcon style={{ width: 16, height: 16 }} />{!isMobile && " Mute"}</>
           : <><SpeakerXMarkIcon style={{ width: 16, height: 16 }} />{!isMobile && " Unmute"}</>
@@ -102,8 +102,8 @@ export default function ControlBar({ onLeave }: Props) {
         <button onClick={toggleCamera} style={{
           ...btnStyle,
           ...styles.cameraButton,
-          background: isCameraEnabled ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
-        }}>
+          background: isCameraEnabled ? "var(--success)" : "var(--surface-2)",
+        }} aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
           {isCameraEnabled
             ? <><VideoCameraIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera Off"}</>
             : <><VideoCameraSlashIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera On"}</>
@@ -145,8 +145,8 @@ export default function ControlBar({ onLeave }: Props) {
         <button onClick={toggleScreenShare} style={{
           ...btnStyle,
           ...styles.cameraButton,
-          background: isScreenShareEnabled ? "var(--success)" : "var(--bg-tertiary)",
-        }}>
+          background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)",
+        }} aria-label={isScreenShareEnabled ? "Stop screen sharing" : "Share screen"}>
           <ComputerDesktopIcon style={{ width: 16, height: 16 }} />
           {!isMobile && (isScreenShareEnabled ? " Stop Share" : " Share Screen")}
         </button>
@@ -156,7 +156,7 @@ export default function ControlBar({ onLeave }: Props) {
             style={{
               ...styles.button,
               ...styles.qualityToggle,
-              background: isScreenShareEnabled ? "var(--success)" : "var(--bg-tertiary)",
+              background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)",
             }}
             title="Screen share quality"
           >
@@ -189,7 +189,7 @@ export default function ControlBar({ onLeave }: Props) {
           )}
         </div>
       </div>
-      <button onClick={onLeave} style={{ ...btnStyle, background: "var(--danger)" }}>
+      <button onClick={onLeave} style={{ ...btnStyle, background: "var(--danger)" }} aria-label="Leave voice channel">
         Leave
       </button>
     </div>
@@ -202,6 +202,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 12,
     padding: 16,
     borderTop: "1px solid var(--border)",
+    background: "var(--surface-0)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -215,6 +216,8 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "10px 24px",
     fontSize: 14,
     fontWeight: 500,
+    border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: "var(--radius-sm)",
   },
   buttonMobile: {
     padding: "10px 12px",
@@ -243,7 +246,7 @@ const styles: Record<string, React.CSSProperties> = {
   qualityToggle: {
     padding: "0 8px",
     height: "100%",
-    background: "var(--bg-tertiary)",
+    background: "var(--surface-2)",
     borderTopLeftRadius: 0,
     borderBottomLeftRadius: 0,
     borderLeft: "1px solid rgba(255,255,255,0.1)",
@@ -260,7 +263,7 @@ const styles: Record<string, React.CSSProperties> = {
     position: "absolute",
     bottom: "calc(100% + 4px)",
     right: 0,
-    background: "var(--bg-secondary)",
+    background: "var(--surface-overlay)",
     border: "1px solid var(--border)",
     borderRadius: 6,
     overflow: "hidden",
@@ -271,7 +274,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     padding: "8px 16px",
     fontSize: 13,
-    color: "white",
+    color: "var(--text-normal)",
     border: "none",
     cursor: "pointer",
     textAlign: "left",

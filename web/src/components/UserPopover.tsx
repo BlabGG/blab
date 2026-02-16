@@ -46,7 +46,7 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
             <span
               style={{
                 ...styles.statusDot,
-                background: isActive ? "#3ba55d" : "#747f8d",
+                background: isActive ? "var(--status-online)" : "var(--text-subtle)",
               }}
             />
             <span style={styles.statusText}>
@@ -75,9 +75,9 @@ const styles: Record<string, React.CSSProperties> = {
     position: "fixed",
     zIndex: 200,
     width: 220,
-    background: "var(--bg-secondary)",
-    border: "1px solid var(--border)",
-    borderRadius: 8,
+    background: "var(--surface-overlay)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-md)",
     padding: 12,
     display: "flex",
     flexDirection: "column",
@@ -97,7 +97,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   name: {
     fontSize: 14,
-    fontWeight: 600,
+    fontWeight: 650,
+    color: "var(--text-strong)",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -115,17 +116,17 @@ const styles: Record<string, React.CSSProperties> = {
   },
   statusText: {
     fontSize: 12,
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
   },
   messageBtn: {
     width: "100%",
-    padding: "6px 0",
+    padding: "7px 0",
     background: "var(--accent)",
     color: "white",
     border: "none",
-    borderRadius: 4,
+    borderRadius: "var(--radius-sm)",
     fontSize: 13,
-    fontWeight: 600,
+    fontWeight: 650,
     cursor: "pointer",
   },
 };

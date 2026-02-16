@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message, Reaction, User, Conversation } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
 import { haptic } from "../utils/haptic";
-import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon } from "@heroicons/react/24/outline";
+import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon, HashtagIcon } from "@heroicons/react/24/outline";
 import AddMembersModal from "./AddMembersModal";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import { useMembersDrawer } from "./MembersDrawerContext";
@@ -204,16 +204,15 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [pickerMsgId]);
+  const headerStyle = isElectron && isMobile
+    ? { ...styles.header, paddingTop: "24px", paddingLeft: "50px" }
+    : styles.header;
 
   return (
     <div style={styles.container}>
-      <div style={{
-        ...styles.header,
-        paddingTop: isElectron && isMobile ? "24px" : styles.header.padding,
-        paddingLeft: isElectron && isMobile ? "50px" : styles.header.padding,
-      }}>
+      <div style={headerStyle}>
         {isMobile && (
-          <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
+          <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
             <Bars3Icon style={{ width: 24, height: 24 }} />
           </button>
         )}
@@ -234,17 +233,19 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
           </>
         ) : (
           <>
-            <span style={styles.icon}>#</span>
+            <span style={styles.icon}>
+              <HashtagIcon style={{ width: 18, height: 18 }} />
+            </span>
             <h2 style={styles.title}>{room.name}</h2>
           </>
         )}
         {room.type === "dm" && conversation && (
-          <button onClick={() => setShowAddMembers(true)} style={styles.membersBtn} aria-label="Add members">
+          <button className="ui-icon-btn" onClick={() => setShowAddMembers(true)} style={styles.membersBtn} aria-label="Add members">
             <UserPlusIcon style={{ width: 20, height: 20 }} />
           </button>
         )}
         {!wide && (
-          <button onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
+          <button className="ui-icon-btn" onClick={toggle} style={styles.membersBtn} aria-label="Toggle members">
             <UsersIcon style={{ width: 20, height: 20 }} />
           </button>
         )}
@@ -301,18 +302,20 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
                 {sender && <Avatar user={sender} size={32} />}
                 <div style={styles.messageBody}>
                   <div style={styles.messageHeader}>
-                    <span
+                    <button
+                      type="button"
                       style={styles.username}
                       onClick={(e) => {
                         if (sender) {
                           setPopover({ user: sender, x: e.clientX, y: e.clientY });
                         }
                       }}
+                      aria-label={`View profile for ${msg.username}`}
                     >
                       {msg.username}
-                    </span>
+                    </button>
                     <span style={styles.timestamp}>
-                      {new Date(msg.createdAt).toLocaleTimeString()}
+                      {new Date(msg.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                     </span>
                   </div>
                   <MessageContent content={msg.content} users={users} />
@@ -330,8 +333,9 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
                     </div>
                   )}
                 </div>
-                {isHovered && (
+                {(isHovered || isMobile) && (
                   <button
+                    className="ui-icon-btn"
                     style={styles.reactionBtn}
                     onClick={() => setPickerMsgId(pickerMsgId === msg.id ? null : msg.id)}
                     aria-label="Add reaction"
@@ -356,6 +360,11 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             </div>
           );
         })}
+        {messages.length === 0 && (
+          <div style={styles.emptyState}>
+            <p style={styles.emptyText}>No messages yet. Start the conversation.</p>
+          </div>
+        )}
         {popover && (
           <UserPopover
             user={popover.user}
@@ -437,50 +446,59 @@ const styles: Record<string, React.CSSProperties> = {
   header: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
-    padding: "16px 24px",
+    height: "var(--panel-header-height)",
+    gap: 10,
+    padding: "0 16px",
     flexShrink: 0,
     borderBottom: "1px solid var(--border)",
+    background: "var(--surface-0)",
   },
   icon: {
-    color: "var(--text-secondary)",
-    fontSize: 20,
-    fontWeight: 700,
+    color: "var(--text-muted)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
-    fontSize: 18,
-    fontWeight: 600,
+    fontSize: 17,
+    fontWeight: 650,
+    color: "var(--text-strong)",
   },
   membersBtn: {
     marginLeft: "auto",
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
+    width: 32,
+    height: 32,
+    color: "var(--text-muted)",
     cursor: "pointer",
     padding: 0,
     display: "flex",
+    justifyContent: "center",
     alignItems: "center",
+    borderRadius: "var(--radius-sm)",
   },
   messages: {
     flex: 1,
     overflow: "auto",
-    padding: "16px 16px",
+    padding: "18px 18px 16px",
     display: "flex",
     flexDirection: "column",
-    gap: 8,
+    gap: 10,
   },
   spacer: {
     flex: 1,
   },
   loadMore: {
     alignSelf: "center",
-    background: "var(--bg-tertiary)",
-    color: "var(--text-secondary)",
-    border: "none",
-    padding: "6px 16px",
-    borderRadius: 4,
+    background: "var(--surface-2)",
+    color: "var(--text-muted)",
+    border: "1px solid var(--border)",
+    padding: "6px 14px",
+    borderRadius: "var(--radius-sm)",
     cursor: "pointer",
-    fontSize: 13,
+    fontSize: 12,
+    fontWeight: 600,
   },
   unreadSeparator: {
     display: "flex",
@@ -503,14 +521,14 @@ const styles: Record<string, React.CSSProperties> = {
   message: {
     display: "flex",
     alignItems: "flex-start",
-    gap: 8,
-    lineHeight: 1.4,
-    padding: "4px 8px",
-    borderRadius: 4,
-    margin: "0 -8px",
+    gap: 10,
+    lineHeight: 1.45,
+    padding: "6px 10px",
+    borderRadius: "var(--radius-sm)",
+    margin: "0 -10px",
   },
   mentionHighlight: {
-    background: "rgba(124, 58, 237, 0.08)",
+    background: "rgba(109, 94, 252, 0.12)",
   },
   messageBody: {
     minWidth: 0,
@@ -519,15 +537,21 @@ const styles: Record<string, React.CSSProperties> = {
   messageHeader: {
     display: "flex",
     alignItems: "baseline",
-    gap: 6,
+    gap: 8,
   },
   username: {
-    fontWeight: 600,
+    background: "transparent",
+    border: "none",
+    padding: 0,
+    fontWeight: 650,
+    color: "var(--text-strong)",
     cursor: "pointer",
+    lineHeight: 1.2,
   },
   timestamp: {
-    color: "var(--text-secondary)",
-    fontSize: 12,
+    color: "var(--text-subtle)",
+    fontSize: 11,
+    letterSpacing: 0.2,
   },
   content: {
     marginTop: 2,
@@ -535,21 +559,23 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   inputBar: {
-    padding: "8px 8px",
+    padding: "10px 12px 12px",
+    borderTop: "1px solid var(--border)",
+    background: "var(--surface-0)",
   },
   messageHovered: {
-    background: "rgba(255,255,255,0.02)",
+    background: "rgba(156, 166, 199, 0.08)",
   },
   reactionBtn: {
     position: "absolute" as const,
-    top: 2,
-    right: 2,
-    background: "var(--bg-tertiary)",
+    top: 4,
+    right: 4,
+    background: "var(--surface-2)",
     border: "1px solid var(--border)",
-    borderRadius: 4,
-    color: "var(--text-secondary)",
+    borderRadius: "var(--radius-sm)",
+    color: "var(--text-muted)",
     cursor: "pointer",
-    padding: "2px 4px",
+    padding: "4px 5px",
     display: "flex",
     alignItems: "center",
   },
@@ -570,45 +596,59 @@ const styles: Record<string, React.CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     gap: 4,
-    padding: "2px 8px",
+    padding: "3px 8px",
     borderRadius: 12,
     border: "1px solid var(--border)",
-    background: "var(--bg-tertiary)",
+    background: "var(--surface-2)",
     cursor: "pointer",
-    fontSize: 13,
-    color: "var(--text-primary)",
+    fontSize: 12,
+    color: "var(--text-normal)",
     lineHeight: 1.4,
   },
   reactionChipActive: {
     borderColor: "var(--accent)",
-    background: "rgba(124, 58, 237, 0.12)",
+    background: "rgba(109, 94, 252, 0.16)",
   },
   reactionCount: {
     fontSize: 12,
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
   },
   hamburgerBtn: {
     background: "none",
     border: "none",
-    color: "var(--text-secondary)",
-    padding: 4,
+    color: "var(--text-muted)",
+    width: 32,
+    height: 32,
+    padding: 0,
     display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
     cursor: "pointer",
+    borderRadius: "var(--radius-sm)",
   },
   reactionTooltip: {
     position: "absolute" as const,
     bottom: "100%",
     left: "50%",
     transform: "translateX(-50%)",
-    background: "var(--bg-primary)",
+    background: "var(--surface-overlay)",
     border: "1px solid var(--border)",
-    borderRadius: 4,
+    borderRadius: "var(--radius-sm)",
     padding: "4px 8px",
     fontSize: 12,
-    color: "var(--text-primary)",
+    color: "var(--text-normal)",
     whiteSpace: "nowrap" as const,
     zIndex: 101,
     marginBottom: 4,
     pointerEvents: "none" as const,
+  },
+  emptyState: {
+    margin: "auto",
+    textAlign: "center",
+    paddingBottom: 40,
+  },
+  emptyText: {
+    color: "var(--text-subtle)",
+    fontSize: 14,
   },
 };

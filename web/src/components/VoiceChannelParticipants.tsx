@@ -63,7 +63,7 @@ export default function VoiceChannelParticipants({
           >
             <span style={{
               ...styles.avatarWrap,
-              boxShadow: isSpeaking ? "0 0 0 2.5px #60a5fa, 0 0 6px #3b82f6" : "none",
+              boxShadow: isSpeaking ? "0 0 0 2px rgba(109, 94, 252, 0.55), 0 0 10px rgba(109, 94, 252, 0.35)" : "none",
             }}>
               <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={18} />
             </span>

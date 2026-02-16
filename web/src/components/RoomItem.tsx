@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Cog6ToothIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import type { Room } from "../types";
 
 interface Props {
@@ -27,9 +28,11 @@ export default function RoomItem({
   const [hovered, setHovered] = useState(false);
   const [cogHovered, setCogHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   return (
-    <button
+    <div
+      className="ui-list-item"
       draggable
       onDragStart={(e) => {
         setIsDragging(true);
@@ -44,22 +47,40 @@ export default function RoomItem({
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${room.type} channel ${room.name}`}
       style={{
         ...styles.item,
-        background: isActive ? "var(--bg-tertiary)" : "transparent",
+        background: isActive ? "var(--surface-3)" : "transparent",
+        color: isActive ? "var(--text-strong)" : "var(--text-normal)",
         opacity: isDragging ? 0.4 : 1,
       }}
     >
-      <span style={styles.icon}>{room.type === "text" ? "#" : "\uD83D\uDD0A"}</span>
+      <span style={styles.icon}>
+        {room.type === "text" ? (
+          <HashtagIcon style={{ width: 14, height: 14 }} />
+        ) : (
+          <SpeakerWaveIcon style={{ width: 14, height: 14 }} />
+        )}
+      </span>
       <span style={styles.name}>{room.name}</span>
       {!isActive && !hovered && mentionCount && mentionCount > 0 ? (
-        <span style={styles.mentionBadge}>{mentionCount}</span>
+        <span className="ui-badge ui-badge-danger" style={styles.mentionBadge}>{mentionCount}</span>
       ) : hasUnread && !isActive && !hovered ? (
         <span style={styles.unreadDot} />
       ) : null}
-      {hovered && (
-        <span
-          role="button"
+      {(hovered || focused) && (
+        <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onSettings();
@@ -68,13 +89,14 @@ export default function RoomItem({
           onMouseLeave={() => setCogHovered(false)}
           style={{
             ...styles.cog,
-            color: cogHovered ? "white" : "var(--text-secondary)",
+            color: cogHovered ? "var(--text-strong)" : "var(--text-muted)",
           }}
+          aria-label={`Channel settings for ${room.name}`}
         >
-          ⚙
-        </span>
+          <Cog6ToothIcon style={{ width: 16, height: 16 }} />
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -82,20 +104,23 @@ const styles: Record<string, React.CSSProperties> = {
   item: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     width: "100%",
-    padding: "8px 12px",
-    borderRadius: 6,
-    color: "var(--text-primary)",
+    padding: "8px 10px",
+    borderRadius: "var(--radius-sm)",
+    color: "var(--text-normal)",
     textAlign: "left",
     fontSize: 14,
     position: "relative",
     cursor: "pointer",
+    lineHeight: 1.35,
   },
   icon: {
-    color: "var(--text-secondary)",
-    fontWeight: 700,
-    fontSize: 16,
+    color: "var(--text-muted)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   name: {
     overflow: "hidden",
@@ -107,32 +132,25 @@ const styles: Record<string, React.CSSProperties> = {
     width: 8,
     height: 8,
     borderRadius: "50%",
-    background: "var(--danger)",
+    background: "var(--accent)",
     flexShrink: 0,
   },
   mentionBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    background: "var(--danger)",
-    color: "white",
-    fontSize: 11,
-    fontWeight: 700,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "0 5px",
     flexShrink: 0,
-    lineHeight: 1,
   },
   cog: {
-    color: "var(--text-secondary)",
-    fontSize: 18,
+    background: "transparent",
+    border: "none",
     cursor: "pointer",
     position: "absolute",
     right: 8,
     top: "50%",
     transform: "translateY(-50%)",
     lineHeight: 1,
+    padding: 4,
+    borderRadius: "var(--radius-sm)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
 };
