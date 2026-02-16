@@ -5,6 +5,7 @@ import { ServerApiClient } from "../api/serverClient";
 
 const STORAGE_KEY = "banter_servers";
 const ACTIVE_KEY = "banter_active_server";
+const PATHS_KEY = "banter_server_paths";
 
 interface MultiServerContextValue {
   servers: SavedServer[];
@@ -49,6 +50,32 @@ function saveActiveUrl(url: string | null) {
   }
 }
 
+function loadServerPaths(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PATHS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveServerPath(serverUrl: string, path: string) {
+  const paths = loadServerPaths();
+  paths[serverUrl] = path;
+  localStorage.setItem(PATHS_KEY, JSON.stringify(paths));
+}
+
+function removeServerPath(serverUrl: string) {
+  const paths = loadServerPaths();
+  delete paths[serverUrl];
+  localStorage.setItem(PATHS_KEY, JSON.stringify(paths));
+}
+
+function restoreServerPath(serverUrl: string) {
+  const paths = loadServerPaths();
+  const path = paths[serverUrl] || "/";
+  history.replaceState(null, "", path);
+}
+
 export function MultiServerProvider({ children }: { children: ReactNode }) {
   const [servers, setServers] = useState<SavedServer[]>(loadServers);
   const [activeServerUrl, setActiveServerUrl] = useState<string | null>(() => {
@@ -59,6 +86,7 @@ export function MultiServerProvider({ children }: { children: ReactNode }) {
   });
   const [serverUnreads, setServerUnreads] = useState<Record<string, boolean>>({});
   const validatedRef = useRef(false);
+  const activeServerUrlRef = useRef(activeServerUrl);
 
   // Persist servers on change
   useEffect(() => {
@@ -68,6 +96,7 @@ export function MultiServerProvider({ children }: { children: ReactNode }) {
   // Persist active URL on change
   useEffect(() => {
     saveActiveUrl(activeServerUrl);
+    activeServerUrlRef.current = activeServerUrl;
   }, [activeServerUrl]);
 
   // Validate tokens on mount
@@ -89,6 +118,11 @@ export function MultiServerProvider({ children }: { children: ReactNode }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addServer = useCallback((server: SavedServer) => {
+    const current = activeServerUrlRef.current;
+    if (current) {
+      saveServerPath(current, window.location.pathname);
+    }
+    history.replaceState(null, "", "/");
     setServers((prev) => {
       const existing = prev.find((s) => s.url === server.url);
       if (existing) {
@@ -100,17 +134,27 @@ export function MultiServerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeServer = useCallback((url: string) => {
+    removeServerPath(url);
     setServers((prev) => prev.filter((s) => s.url !== url));
     setActiveServerUrl((current) => {
       if (current === url) {
         const remaining = loadServers().filter((s) => s.url !== url);
-        return remaining.length > 0 ? remaining[0].url : null;
+        if (remaining.length > 0) {
+          restoreServerPath(remaining[0].url);
+          return remaining[0].url;
+        }
+        return null;
       }
       return current;
     });
   }, []);
 
   const switchServer = useCallback((url: string) => {
+    const current = activeServerUrlRef.current;
+    if (current) {
+      saveServerPath(current, window.location.pathname);
+    }
+    restoreServerPath(url);
     setActiveServerUrl(url);
     setServerUnreads((prev) => ({ ...prev, [url]: false }));
   }, []);
