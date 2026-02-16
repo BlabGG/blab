@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import type { SavedServer } from "./types";
 import { getMe, tokenExchange } from "./api/client";
+import { logError } from "./utils/logger";
 import { MultiServerProvider, useMultiServer } from "./contexts/MultiServerContext";
 import { ServerEventsManager } from "./services/ServerEventsManager";
 import ActiveServerShell from "./components/ActiveServerShell";
@@ -39,7 +40,7 @@ export default function App() {
             const info = await res.json();
             name = info.name || name;
           }
-        } catch {}
+        } catch (e) { logError("App.fetchServerInfo", e); }
 
         const server: SavedServer = {
           url: serverUrl,
@@ -53,8 +54,8 @@ export default function App() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify([server]));
         setMigrationDone(true);
       })
-      .catch(() => {
-        // No cookie session — show add server modal
+      .catch((e) => {
+        logError("App.cookieMigration", e);
         setShowInitialAdd(true);
         setMigrationDone(true);
       });

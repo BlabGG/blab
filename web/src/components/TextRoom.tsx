@@ -14,6 +14,7 @@ import UserPopover from "./UserPopover";
 import MessageItem from "./MessageItem";
 import RoomHeader from "./RoomHeader";
 import { useMessages } from "../hooks/useMessages";
+import { logError } from "../utils/logger";
 
 interface Props {
   room: Room;
@@ -39,7 +40,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   } = useMessages({ roomId: room.id, lastReadMsgId, onMarkRead });
 
   useEffect(() => {
-    listUsers().then(setUsers).catch(() => { });
+    listUsers().then(setUsers).catch((e) => logError("TextRoom.listUsers", e));
   }, []);
 
   const scrollToBottom = useCallback(() => {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchLinkPreview } from "../api/client";
 import type { LinkPreviewData } from "../api/client";
+import { logError } from "../utils/logger";
 
 interface Props {
   url: string;
@@ -15,7 +16,7 @@ export default function LinkPreview({ url }: Props) {
       .then((d) => {
         if (!cancelled) setData(d);
       })
-      .catch(() => {});
+      .catch((e) => logError("LinkPreview.fetch", e));
     return () => {
       cancelled = true;
     };

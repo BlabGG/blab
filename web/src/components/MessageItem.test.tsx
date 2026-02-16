@@ -22,6 +22,7 @@ vi.mock("emoji-picker-react", () => ({
 
 const baseMsg: Message = {
   id: "m1",
+  roomId: "r1",
   content: "Hello world",
   username: "alice",
   userId: "u1",

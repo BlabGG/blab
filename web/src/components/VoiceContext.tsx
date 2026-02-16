@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useRef, useCallback, useEffect } from "react";
 import type { Room } from "../types";
 import { getToken, voiceJoin, voiceLeave, _getActiveClient } from "../api/client";
+import { logError } from "../utils/logger";
 
 interface VoiceState {
   voiceRoom: Room | null;
@@ -33,7 +34,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const leaveVoice = useCallback(() => {
     const oldRoom = voiceRoomRef.current;
     if (oldRoom) {
-      voiceLeave(oldRoom.id).catch(() => {});
+      voiceLeave(oldRoom.id).catch((e) => logError("Voice.leave", e));
     }
     requestId.current++;
     voiceRoomRef.current = null;
@@ -47,7 +48,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const joinVoice = useCallback((room: Room) => {
     const oldRoom = voiceRoomRef.current;
     if (oldRoom && oldRoom.id !== room.id) {
-      voiceLeave(oldRoom.id).catch(() => {});
+      voiceLeave(oldRoom.id).catch((e) => logError("Voice.leave", e));
     }
 
     const id = ++requestId.current;
@@ -63,7 +64,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     getToken(room.name)
       .then((data) => {
         if (requestId.current !== id) return;
-        voiceJoin(room.id).catch(() => {});
+        voiceJoin(room.id).catch((e) => logError("Voice.join", e));
         setToken(data.token);
         // Derive wsUrl from the server URL the client used, not the server's
         // response, since the server may sit behind a proxy and return a URL
@@ -77,7 +78,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
         setConnecting(false);
       })
-      .catch(() => {
+      .catch((e) => {
+        logError("Voice.getToken", e);
         if (requestId.current !== id) return;
         voiceRoomRef.current = null;
         setVoiceRoom(null);

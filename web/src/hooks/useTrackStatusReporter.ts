@@ -3,6 +3,7 @@ import { RoomEvent, Track } from "livekit-client";
 import type { Room as LKRoom, TrackPublication, Participant, RemoteTrackPublication, LocalTrackPublication, RemoteParticipant, LocalParticipant } from "livekit-client";
 import type { Room } from "../types";
 import { reportTrackStatus } from "../api/client";
+import { logError } from "../utils/logger";
 
 function getParticipantTrackStatus(participant: RemoteParticipant | LocalParticipant) {
   const micPub = participant.getTrackPublication(Track.Source.Microphone);
@@ -34,7 +35,7 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null) {
       const roomId = roomIdRef.current;
       if (!roomId) return;
       const status = getParticipantTrackStatus(participant);
-      reportTrackStatus(roomId, status).catch(() => {});
+      reportTrackStatus(roomId, status).catch((e) => logError("TrackStatus.report", e));
     }, 500));
   }, []);
 
