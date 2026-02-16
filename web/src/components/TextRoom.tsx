@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, Message, Reaction, ReactionUpdateEvent, User, Conversation } from "../types";
+import { useReconnectingWebSocket } from "../hooks/useReconnectingWebSocket";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
 import { haptic } from "../utils/haptic";
 import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon, HashtagIcon } from "@heroicons/react/24/outline";
@@ -68,61 +69,30 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   }, [loadMessages]);
 
   // WebSocket subscription for real-time messages
-  useEffect(() => {
-    let unmounted = false;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout>;
-    let backoff = 1000;
+  type RoomWSEvent =
+    | { type: "new_message"; payload: Message }
+    | { type: "reaction_update"; payload: ReactionUpdateEvent };
 
-    function connect() {
-      ws = connectRoomWS(room.id);
-      ws.onmessage = (ev) => {
-        type RoomWSEvent =
-          | { type: "new_message"; payload: Message }
-          | { type: "reaction_update"; payload: ReactionUpdateEvent };
-        const event: RoomWSEvent = JSON.parse(ev.data);
-        if (event.type === "new_message") {
-          const msg = event.payload;
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === msg.id)) return prev;
-            return [...prev, msg];
-          });
-          shouldScroll.current = true;
-          lastReadRef.current = msg.id;
-          onMarkRead(room.id, msg.id);
-        } else if (event.type === "reaction_update") {
-          const { messageId, reactions } = event.payload;
-          setMessages((prev) =>
-            prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
-          );
-        }
-      };
-      ws.onclose = () => {
-        if (unmounted) return;
-        reconnectTimer = setTimeout(() => {
-          backoff = Math.min(backoff * 2, 30000);
-          connect();
-        }, backoff);
-      };
-      ws.onopen = () => {
-        backoff = 1000;
-      };
-    }
-    connect();
-
-    return () => {
-      unmounted = true;
-      clearTimeout(reconnectTimer);
-      if (ws) {
-        if (ws.readyState === WebSocket.CONNECTING) {
-          ws.onmessage = null;
-          ws.onclose = null;
-          ws.onopen = () => ws!.close();
-        } else {
-          ws.close();
-        }
+  useReconnectingWebSocket({
+    createSocket: () => connectRoomWS(room.id),
+    onMessage: (ev) => {
+      const event: RoomWSEvent = JSON.parse(ev.data);
+      if (event.type === "new_message") {
+        const msg = event.payload;
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === msg.id)) return prev;
+          return [...prev, msg];
+        });
+        shouldScroll.current = true;
+        lastReadRef.current = msg.id;
+        onMarkRead(room.id, msg.id);
+      } else if (event.type === "reaction_update") {
+        const { messageId, reactions } = event.payload;
+        setMessages((prev) =>
+          prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
+        );
       }
-    };
+    },
   }, [room.id, onMarkRead]);
 
   const scrollToBottom = useCallback(() => {
