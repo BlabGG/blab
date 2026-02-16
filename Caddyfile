@@ -1,4 +1,4 @@
-templeos.dlett.io {
+{$DOMAIN} {
 	handle /api/* {
 		reverse_proxy banter-server:8081
 	}

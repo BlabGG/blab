@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# --- Colors ---
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+BOLD='\033[1m'
+RESET='\033[0m'
+
+header() { echo -e "\n${BLUE}${BOLD}==> $1${RESET}"; }
+success() { echo -e "${GREEN}$1${RESET}"; }
+error() { echo -e "${RED}ERROR: $1${RESET}" >&2; exit 1; }
+
+# --- Preflight ---
+header "Preflight checks"
+[[ $EUID -eq 0 ]] || error "This script must be run as root"
+[[ -f /etc/debian_version ]] || error "This script requires Ubuntu/Debian"
+success "Running as root on $(. /etc/os-release && echo "$PRETTY_NAME")"
+
+# --- Parse args ---
+CI_MODE=false
+DOMAIN=""
+
+for arg in "$@"; do
+  case "$arg" in
+    --ci) CI_MODE=true ;;
+    -*) error "Unknown flag: $arg" ;;
+    *) DOMAIN="$arg" ;;
+  esac
+done
+
+if [[ -z "$DOMAIN" ]]; then
+  read -rp "Enter domain (e.g. banter.example.com): " DOMAIN
+  [[ -n "$DOMAIN" ]] || error "Domain is required"
+fi
+
+echo "Domain: $DOMAIN"
+echo "Mode:   $( $CI_MODE && echo "CI-managed" || echo "Standalone" )"
+
+# --- Install Docker ---
+header "Docker"
+if command -v docker &>/dev/null; then
+  success "Docker already installed: $(docker --version)"
+else
+  echo "Installing Docker..."
+  curl -fsSL https://get.docker.com | sh
+  success "Docker installed"
+fi
+
+# --- Create /opt/banter ---
+header "Setting up /opt/banter"
+mkdir -p /opt/banter
+
+# --- VAPID keys + .env ---
+ENV_FILE="/opt/banter/.env"
+if [[ -f "$ENV_FILE" ]]; then
+  success ".env already exists, skipping generation"
+else
+  header "Generating VAPID keys"
+  tmpkey=$(mktemp)
+  openssl ecparam -name prime256v1 -genkey -noout -out "$tmpkey" 2>/dev/null
+
+  VAPID_PRIVATE_KEY=$(openssl ec -in "$tmpkey" -outform DER 2>/dev/null | \
+    tail -c +8 | head -c 32 | basenc --base64url -w0 | tr -d '=')
+
+  VAPID_PUBLIC_KEY=$(openssl ec -in "$tmpkey" -pubout -outform DER 2>/dev/null | \
+    tail -c 65 | basenc --base64url -w0 | tr -d '=')
+
+  rm -f "$tmpkey"
+
+  header "Writing .env"
+  cat > "$ENV_FILE" <<EOF
+DOMAIN=${DOMAIN}
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=secret
+VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
+VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
+EOF
+  success ".env written to $ENV_FILE"
+fi
+
+# --- Copy compose + Caddyfile ---
+header "Copying config files"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cp "$SCRIPT_DIR/docker-compose.prod.yml" /opt/banter/
+cp "$SCRIPT_DIR/Caddyfile" /opt/banter/
+success "Copied docker-compose.prod.yml and Caddyfile"
+
+# --- UFW ---
+header "Configuring firewall"
+if command -v ufw &>/dev/null; then
+  ufw allow OpenSSH
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  ufw allow 443/udp
+  ufw allow 7882/udp
+  ufw --force enable
+  success "UFW configured"
+else
+  echo "UFW not found, skipping firewall configuration"
+fi
+
+# --- Mode-specific steps ---
+if $CI_MODE; then
+  header "Generating deploy SSH keypair"
+  DEPLOY_KEY="/opt/banter/deploy_key"
+  if [[ -f "$DEPLOY_KEY" ]]; then
+    success "Deploy key already exists, skipping"
+  else
+    ssh-keygen -t ed25519 -f "$DEPLOY_KEY" -N "" -C "banter-deploy"
+    mkdir -p /root/.ssh
+    cat "${DEPLOY_KEY}.pub" >> /root/.ssh/authorized_keys
+    chmod 600 /root/.ssh/authorized_keys
+    success "Deploy key generated and added to authorized_keys"
+  fi
+
+  header "Setup complete!"
+  echo ""
+  echo "1. Add the following private key as the SSH_PRIVATE_KEY secret in GitHub:"
+  echo ""
+  cat "$DEPLOY_KEY"
+  echo ""
+  echo "2. Point a DNS A record for ${DOMAIN} to this server's IP"
+  echo "3. Push to main — the CD pipeline will deploy containers automatically"
+else
+  header "Starting containers"
+  cd /opt/banter
+  docker compose -f docker-compose.prod.yml pull
+  docker compose -f docker-compose.prod.yml up -d
+  success "Containers started"
+
+  header "Setup complete!"
+  echo ""
+  echo "1. Point a DNS A record for ${DOMAIN} to this server's IP"
+  echo "2. Verify: curl https://${DOMAIN}/api/health"
+fi

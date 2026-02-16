@@ -6,8 +6,8 @@ services:
     environment:
       DATABASE_PATH: /data/banter.db
       LIVEKIT_HOST: http://livekit:7880
-      LIVEKIT_WS_URL: wss://templeos.dlett.io/rtc
-      CORS_ORIGINS: https://templeos.dlett.io
+      LIVEKIT_WS_URL: wss://${DOMAIN}/rtc
+      CORS_ORIGINS: https://${DOMAIN}
     volumes:
       - banter-data:/data
       - banter-avatars:/app/uploads/avatars
@@ -25,6 +25,8 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
     ports:
       - "80:80"
       - "443:443"
