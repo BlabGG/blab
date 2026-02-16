@@ -3,8 +3,6 @@ import type { User } from "../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "./UserPopover";
 
-const URL_REGEX = /(https?:\/\/[^\s<>'")\]]+)/g;
-const MENTION_REGEX = /@(\w+)/g;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const MAX_EMBEDS = 5;
 

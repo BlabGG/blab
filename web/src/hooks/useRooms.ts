@@ -29,7 +29,7 @@ export function useRooms() {
           const parts = await listParticipants(r.id);
           return [r.id, parts] as const;
         } catch {
-          return [r.id, []] as const;
+          return [r.id, [] as Participant[]] as const;
         }
       }),
     );

@@ -1,0 +1,15 @@
+templeos.dlett.io {
+	handle /api/* {
+		reverse_proxy banter-server:8081
+	}
+
+	handle /rtc/* {
+		reverse_proxy livekit:7880
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
