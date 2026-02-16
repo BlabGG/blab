@@ -32,8 +32,8 @@ func Load() *Config {
 	return &Config{
 		Port:            getEnv("PORT", "8081"),
 		LiveKitHost:     getEnv("LIVEKIT_HOST", "http://localhost:7880"),
-		LiveKitAPIKey:   getEnv("LIVEKIT_API_KEY", "devkey"),
-		LiveKitSecret:   getEnv("LIVEKIT_API_SECRET", "secret"),
+		LiveKitAPIKey:   getEnv("LIVEKIT_API_KEY", ""),
+		LiveKitSecret:   getEnv("LIVEKIT_API_SECRET", ""),
 		LiveKitWSURL:    getEnv("LIVEKIT_WS_URL", "ws://localhost:7880"),
 		DatabasePath:    getEnv("DATABASE_PATH", "banter.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),

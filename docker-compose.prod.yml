@@ -18,7 +18,10 @@ services:
   livekit:
     image: livekit/livekit-server:latest
     restart: unless-stopped
-    command: --dev
+    environment:
+      LIVEKIT_CONFIG: |
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
     ports:
       - "7882:7882/udp"
 
