@@ -3,6 +3,7 @@ import type { Room, User, Conversation } from "../types";
 import { listRooms } from "../api/client";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
 import usePushNotifications from "./usePushNotifications";
+import { logError } from "../utils/logger";
 
 interface Options {
   userId: string;
@@ -36,11 +37,11 @@ export function useDesktopNotifications({ userId, currentRoomRef, conversations 
       if (!("Notification" in window) || Notification.permission !== "granted") return;
 
       const notify = (title: string, body: string, tag: string, url: string) => {
-        try { new Notification(title, { body, tag }); } catch { /* ignore */ }
+        try { new Notification(title, { body, tag }); } catch (e) { logError("Notifications.show", e); }
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.ready.then((reg) =>
             reg.showNotification(title, { body, tag, data: { url } })
-          ).catch(() => {});
+          ).catch((e) => logError("Notifications.sw", e));
         }
       };
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { RoomUnread } from "../types";
 import { listReadPositions, markRoomRead, listMentionCounts } from "../api/client";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
+import { logError } from "../utils/logger";
 
 function msgNum(id: string): number {
   const n = parseInt(id.replace("msg_", ""), 10);
@@ -28,16 +29,16 @@ export function useUnreadTracking(currentRoomId: string | null | undefined, curr
           map.set(item.roomId, item);
         }
         setUnreadMap(map);
-      } catch {
-        // ignore
+      } catch (e) {
+        logError("Unread.listPositions", e);
       }
 
       try {
         const counts = await listMentionCounts();
         if (cancelled) return;
         setMentionCounts(new Map(Object.entries(counts)));
-      } catch {
-        // ignore
+      } catch (e) {
+        logError("Unread.listMentions", e);
       }
     };
 
@@ -114,7 +115,7 @@ export function useUnreadTracking(currentRoomId: string | null | undefined, curr
         next.delete(roomId);
         return next;
       });
-      markRoomRead(roomId, msgId).catch(() => {});
+      markRoomRead(roomId, msgId).catch((e) => logError("Unread.markRead", e));
     },
     [],
   );

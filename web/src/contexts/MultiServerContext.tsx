@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef } f
 import type { ReactNode } from "react";
 import type { SavedServer } from "../types";
 import { ServerApiClient } from "../api/serverClient";
+import { logError } from "../utils/logger";
 
 const STORAGE_KEY = "banter_servers";
 const ACTIVE_KEY = "banter_active_server";
@@ -30,7 +31,7 @@ function loadServers(): SavedServer[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch (e) { logError("MultiServer.loadServers", e); }
   return [];
 }
 
@@ -54,7 +55,7 @@ function loadServerPaths(): Record<string, string> {
   try {
     const raw = localStorage.getItem(PATHS_KEY);
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch (e) { logError("MultiServer.loadServerPaths", e); }
   return {};
 }
 
@@ -106,7 +107,8 @@ export function MultiServerProvider({ children }: { children: ReactNode }) {
 
     servers.forEach((server) => {
       const client = new ServerApiClient(server.url, server.token);
-      client.request<{ id: string; username: string; avatarUrl?: string }>("/auth/me").catch(() => {
+      client.request<{ id: string; username: string; avatarUrl?: string }>("/auth/me").catch((e) => {
+        logError("MultiServer.validateToken", e);
         // Token is invalid — mark for re-auth by clearing token
         setServers((prev) =>
           prev.map((s) =>

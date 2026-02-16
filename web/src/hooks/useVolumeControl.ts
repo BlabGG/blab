@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { RoomEvent, RemoteParticipant } from "livekit-client";
 import type { Room as LKRoom, Participant as LKParticipant } from "livekit-client";
 import { listVolumePrefs, setVolumePref } from "../api/client";
+import { logError } from "../utils/logger";
 
 export function useVolumeControl(
   lkParticipants: LKParticipant[],
@@ -17,7 +18,7 @@ export function useVolumeControl(
           setVolumeMap(new Map(prefs.map((p) => [p.targetUsername, p.volume])));
         }
       })
-      .catch(() => {});
+      .catch((e) => logError("Volume.loadPrefs", e));
   }, []);
 
   const handleVolumeChange = useCallback((identity: string, volume: number) => {
@@ -33,7 +34,7 @@ export function useVolumeControl(
       identity,
       setTimeout(() => {
         saveTimers.current.delete(identity);
-        setVolumePref(identity, volume).catch(() => {});
+        setVolumePref(identity, volume).catch((e) => logError("Volume.savePref", e));
       }, 500),
     );
   }, []);

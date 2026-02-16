@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room } from "../types";
 import { listRooms, getRoom } from "../api/client";
 import { useVoice } from "../components/VoiceContext";
+import { logError } from "../utils/logger";
 
 export function useNavigation() {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
@@ -17,7 +18,7 @@ export function useNavigation() {
       const roomId = decodeURIComponent(dmMatch[1]);
       getRoom(roomId)
         .then((room) => setCurrentRoom(room))
-        .catch(() => {});
+        .catch((e) => logError("Navigation.getRoom", e));
       return;
     }
 
@@ -36,7 +37,7 @@ export function useNavigation() {
           }
         }
       })
-      .catch(() => {});
+      .catch((e) => logError("Navigation.listRooms", e));
   }, []);
 
   // Handle browser back/forward navigation
@@ -47,7 +48,7 @@ export function useNavigation() {
         const roomId = decodeURIComponent(dmMatch[1]);
         getRoom(roomId)
           .then((room) => setCurrentRoom(room))
-          .catch(() => {});
+          .catch((e) => logError("Navigation.getRoom", e));
         return;
       }
 
@@ -83,8 +84,8 @@ export function useNavigation() {
           window.dispatchEvent(new PopStateEvent("popstate"));
           navigating = false;
         }
-      } catch {
-        // ignore
+      } catch (e) {
+        logError("Navigation.pendingNav", e);
       }
     }
 
@@ -95,7 +96,7 @@ export function useNavigation() {
 
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "navigate" && event.data.url) {
-        caches.open("sw-pending-nav").then((c) => c.delete("/_pending-nav")).catch(() => {});
+        caches.open("sw-pending-nav").then((c) => c.delete("/_pending-nav")).catch((e) => logError("Navigation.clearCache", e));
         if (window.location.pathname !== event.data.url) {
           history.pushState(null, "", event.data.url);
           window.dispatchEvent(new PopStateEvent("popstate"));
@@ -153,7 +154,7 @@ export function useNavigation() {
             history.replaceState(null, "", "/channels/" + encodeURIComponent(firstText.name));
           }
         })
-        .catch(() => setCurrentRoom(null));
+        .catch((e) => { logError("Navigation.leaveVoice", e); setCurrentRoom(null); });
     }
   }, [leaveVoice]);
 

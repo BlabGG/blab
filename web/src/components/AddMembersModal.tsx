@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import type { Conversation, User } from "../types";
 import { listUsers, addConversationMembers } from "../api/client";
 import Avatar from "./Avatar";
+import { logError } from "../utils/logger";
 
 interface Props {
   conversationRoomId: string;
@@ -27,7 +28,7 @@ export default function AddMembersModal({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    listUsers().then(setAllUsers).catch(() => {});
+    listUsers().then(setAllUsers).catch((e) => logError("AddMembers.listUsers", e));
   }, []);
 
   const excludedIds = new Set([
@@ -94,8 +95,8 @@ export default function AddMembersModal({
       );
       onMembersAdded(updated);
       onClose();
-    } catch {
-      // ignore
+    } catch (e) {
+      logError("AddMembers.add", e);
     } finally {
       setLoading(false);
     }

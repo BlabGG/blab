@@ -3,6 +3,7 @@ import type { Message, ReactionUpdateEvent } from "../types";
 import { listMessages, sendMessage, connectRoomWS, toggleReaction } from "../api/client";
 import { useReconnectingWebSocket } from "./useReconnectingWebSocket";
 import { haptic } from "../utils/haptic";
+import { logError } from "../utils/logger";
 
 type RoomWSEvent =
   | { type: "new_message"; payload: Message }
@@ -32,8 +33,8 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
         onMarkRead(roomId, data[0].id);
       }
       setHasMore(data.length === 50);
-    } catch {
-      /* ignore */
+    } catch (e) {
+      logError("Messages.load", e);
     }
   }, [roomId, onMarkRead]);
 
@@ -74,8 +75,8 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
         shouldScroll.current = false;
       }
       setHasMore(data.length === 50);
-    } catch {
-      /* ignore */
+    } catch (e) {
+      logError("Messages.loadOlder", e);
     }
   }, [roomId, oldestId]);
 
@@ -86,8 +87,8 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
       await sendMessage(roomId, content.trim());
       shouldScroll.current = true;
       haptic("light");
-    } catch {
-      /* ignore */
+    } catch (e) {
+      logError("Messages.send", e);
     } finally {
       setSending(false);
     }
@@ -100,7 +101,7 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
       setMessages((prev) =>
         prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
       );
-    } catch { /* ignore */ }
+    } catch (e) { logError("Messages.toggleReaction", e); }
   }, [roomId]);
 
   return {
