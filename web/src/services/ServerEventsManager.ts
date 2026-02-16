@@ -1,4 +1,5 @@
 import { ServerApiClient } from "../api/serverClient";
+import { logError } from "../utils/logger";
 import type { SavedServer } from "../types";
 
 type UnreadCallback = (serverUrl: string, hasUnread: boolean) => void;
@@ -80,7 +81,7 @@ export class ServerEventsManager {
               this.onUnread(server.url, true);
             }
           }
-        } catch {}
+        } catch (e) { logError("ServerEvents.parse", e); }
       };
 
       ws.onclose = () => {

@@ -20,6 +20,7 @@ import { useDesktopNotifications } from "../hooks/useDesktopNotifications";
 import { useTabTitle } from "../hooks/useTabTitle";
 import { useAppBadge } from "../hooks/useAppBadge";
 import ErrorBoundary from "./ErrorBoundary";
+import { logError } from "../utils/logger";
 
 interface InnerProps {
   user: User;
@@ -70,7 +71,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
 
   // Fetch server settings on mount
   useEffect(() => {
-    getServerSettings().then(setServerSettings).catch(() => {});
+    getServerSettings().then(setServerSettings).catch((e) => logError("AppInner.getServerSettings", e));
   }, []);
 
   // Listen for server settings updates

@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import type { Room } from "../types";
 import { reorderRooms } from "../api/client";
+import { logError } from "../utils/logger";
 
 const sortByPosition = (a: Room, b: Room) => a.position - b.position;
 
@@ -69,7 +70,8 @@ export function useRoomDragDrop(
     const prevRooms = rooms;
     setRooms(updatedRooms);
 
-    reorderRooms(newIDs).catch(() => {
+    reorderRooms(newIDs).catch((e) => {
+      logError("RoomDragDrop.reorder", e);
       setRooms(prevRooms);
     });
   };

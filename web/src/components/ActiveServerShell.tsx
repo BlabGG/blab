@@ -3,6 +3,7 @@ import type { SavedServer, User } from "../types";
 import { ServerApiClient } from "../api/serverClient";
 import { _setActiveClient } from "../api/client";
 import { getMe, logout } from "../api/client";
+import { logError } from "../utils/logger";
 import { VoiceProvider } from "./VoiceContext";
 import { GlobalEventsProvider } from "../contexts/GlobalEventsContext";
 import { ActiveServerContext } from "../contexts/ActiveServerContext";
@@ -34,7 +35,8 @@ export default function ActiveServerShell({ server, onAddServer }: Props) {
           avatarUrl: u.avatarUrl,
         });
       })
-      .catch(() => {
+      .catch((e) => {
+        logError("ActiveServer.getMe", e);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -45,7 +47,7 @@ export default function ActiveServerShell({ server, onAddServer }: Props) {
   }, [server.url, server.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogout = () => {
-    logout().catch(() => {});
+    logout().catch((e) => logError("ActiveServer.logout", e));
     removeServer(server.url);
   };
 

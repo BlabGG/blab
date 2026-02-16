@@ -5,6 +5,7 @@ import Avatar from "./Avatar";
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import UserPopover from "./UserPopover";
+import { logError } from "../utils/logger";
 
 const POLL_INTERVAL = 30_000;
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
@@ -25,7 +26,7 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
     const fetch = () => {
       listUsers()
         .then((u) => active && setUsers(u))
-        .catch(() => {});
+        .catch((e) => logError("MemberList.listUsers", e));
     };
     fetch();
     const id = setInterval(fetch, POLL_INTERVAL);

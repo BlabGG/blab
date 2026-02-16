@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useParticipants, useTracks, VideoTrack } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { listUsers } from "../api/client";
+import { logError } from "../utils/logger";
 import type { User } from "../types";
 import ParticipantTile from "./ParticipantTile";
 
@@ -21,7 +22,7 @@ export default function ParticipantList() {
   );
 
   useEffect(() => {
-    listUsers().then(setUsers).catch(() => {});
+    listUsers().then(setUsers).catch((e) => logError("ParticipantList.listUsers", e));
   }, []);
 
   const usersByName = useMemo(

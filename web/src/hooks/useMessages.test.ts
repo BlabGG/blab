@@ -28,9 +28,9 @@ describe("useMessages", () => {
 
   it("loadMessages fetches and reverses messages", async () => {
     const msgs = [
-      { id: "m3", content: "third", username: "a", userId: "u1", createdAt: "2024-01-03" },
-      { id: "m2", content: "second", username: "a", userId: "u1", createdAt: "2024-01-02" },
-      { id: "m1", content: "first", username: "a", userId: "u1", createdAt: "2024-01-01" },
+      { id: "m3", content: "third", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-03" },
+      { id: "m2", content: "second", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-02" },
+      { id: "m1", content: "first", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-01" },
     ];
     vi.mocked(listMessages).mockResolvedValue(msgs);
 
@@ -46,7 +46,7 @@ describe("useMessages", () => {
 
   it("sets hasMore based on count", async () => {
     const msgs = Array.from({ length: 50 }, (_, i) => ({
-      id: `m${i}`, content: `msg ${i}`, username: "a", userId: "u1", createdAt: "2024-01-01",
+      id: `m${i}`, content: `msg ${i}`, username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-01",
     }));
     vi.mocked(listMessages).mockResolvedValue(msgs);
 
@@ -78,10 +78,11 @@ describe("useMessages", () => {
 
   it("handleToggleReaction updates reactions on a message", async () => {
     const msgs = [
-      { id: "m1", content: "hi", username: "a", userId: "u1", createdAt: "2024-01-01" },
+      { id: "m1", content: "hi", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-01" },
     ];
     vi.mocked(listMessages).mockResolvedValue(msgs);
     vi.mocked(toggleReaction).mockResolvedValue({
+      added: true,
       reactions: [{ emoji: "👍", count: 1, userIds: ["u1"] }],
     });
 
@@ -102,7 +103,7 @@ describe("useMessages", () => {
 
   it("loadOlder prepends older messages", async () => {
     const initial = [
-      { id: "m2", content: "second", username: "a", userId: "u1", createdAt: "2024-01-02" },
+      { id: "m2", content: "second", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-02" },
     ];
     vi.mocked(listMessages).mockResolvedValue(initial);
 
@@ -113,7 +114,7 @@ describe("useMessages", () => {
     await act(async () => {});
 
     const older = [
-      { id: "m1", content: "first", username: "a", userId: "u1", createdAt: "2024-01-01" },
+      { id: "m1", content: "first", username: "a", userId: "u1", roomId: "r1", createdAt: "2024-01-01" },
     ];
     vi.mocked(listMessages).mockResolvedValue(older);
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import type { Conversation } from "../types";
 import { listConversations } from "../api/client";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
+import { logError } from "../utils/logger";
 
 export function useDMs(currentUserId: string) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -10,7 +11,7 @@ export function useDMs(currentUserId: string) {
   useEffect(() => {
     listConversations()
       .then(setConversations)
-      .catch(() => {});
+      .catch((e) => logError("DMs.listConversations", e));
   }, [reconnectCount]);
 
   useEffect(() => {
