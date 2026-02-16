@@ -131,7 +131,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   // Listen for server settings updates
   useEffect(() => {
     return addListener("server_settings_updated", (payload) => {
-      setServerSettings(payload as ServerSettings);
+      setServerSettings(payload);
     });
   }, [addListener]);
 
@@ -303,13 +303,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   // `tag` deduplicates so only one notification appears.
   useEffect(() => {
     return addListener("new_message", (payload) => {
-      const { roomId, userId, preview, mentions } = payload as {
-        roomId: string;
-        msgId: string;
-        userId?: string;
-        preview?: string;
-        mentions?: string[];
-      };
+      const { roomId, userId, preview, mentions } = payload;
       if (currentRoomRef.current?.id === roomId) return;
       if (userId === user.id) return;
 

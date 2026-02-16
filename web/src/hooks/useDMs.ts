@@ -14,8 +14,7 @@ export function useDMs(currentUserId: string) {
   }, [reconnectCount]);
 
   useEffect(() => {
-    return addListener("conversation_created", (payload) => {
-      const data = payload as { room: Conversation["room"]; members: Conversation["members"] };
+    return addListener("conversation_created", (data) => {
       // Only add if current user is a member
       if (!data.members.some((m) => m.id === currentUserId)) return;
       setConversations((prev) => {
@@ -26,8 +25,7 @@ export function useDMs(currentUserId: string) {
   }, [addListener, currentUserId]);
 
   useEffect(() => {
-    return addListener("conversation_members_added", (payload) => {
-      const data = payload as { room: Conversation["room"]; members: Conversation["members"] };
+    return addListener("conversation_members_added", (data) => {
       if (!data.members.some((m) => m.id === currentUserId)) return;
       setConversations((prev) => {
         const idx = prev.findIndex((c) => c.room.id === data.room.id);
