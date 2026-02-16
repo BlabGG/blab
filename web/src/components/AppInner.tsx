@@ -14,6 +14,7 @@ import ServerSettingsModal from "./ServerSettingsModal";
 import { useUnreadTracking } from "../hooks/useUnreadTracking";
 import { useDMs } from "../hooks/useDMs";
 import usePushNotifications from "../hooks/usePushNotifications";
+import ErrorBoundary from "./ErrorBoundary";
 
 interface InnerProps {
   user: User;
@@ -426,41 +427,43 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
         onOpenServerSettings={() => setShowServerSettings(true)}
         onAddServer={onAddServer}
       >
-        {settingsRoom ? (
-          <RoomSettings
-            key={settingsRoom.id}
-            room={settingsRoom}
-            onRoomUpdated={(updated) => {
-              if (currentRoom?.id === updated.id) setCurrentRoom(updated);
-              setSettingsRoom(null);
-            }}
-            onClose={() => setSettingsRoom(null)}
-          />
-        ) : currentRoom ? (
-          currentRoom.type === "voice" ? (
-            <VoiceRoom
-              key={currentRoom.id}
-              room={currentRoom}
-              onLeave={handleLeaveVoice}
+        <ErrorBoundary key={currentRoom?.id ?? "empty"}>
+          {settingsRoom ? (
+            <RoomSettings
+              key={settingsRoom.id}
+              room={settingsRoom}
+              onRoomUpdated={(updated) => {
+                if (currentRoom?.id === updated.id) setCurrentRoom(updated);
+                setSettingsRoom(null);
+              }}
+              onClose={() => setSettingsRoom(null)}
             />
+          ) : currentRoom ? (
+            currentRoom.type === "voice" ? (
+              <VoiceRoom
+                key={currentRoom.id}
+                room={currentRoom}
+                onLeave={handleLeaveVoice}
+              />
+            ) : (
+              <TextRoom
+                key={currentRoom.id}
+                room={currentRoom}
+                lastReadMsgId={getLastReadMsgId(currentRoom.id)}
+                onMarkRead={markRead}
+                currentUserId={user.id}
+                dmRecipient={getDMRecipient(currentRoom)}
+                onSendMessage={handleSendDM}
+                conversation={currentConversation}
+                onMembersUpdated={handleMembersUpdated}
+              />
+            )
           ) : (
-            <TextRoom
-              key={currentRoom.id}
-              room={currentRoom}
-              lastReadMsgId={getLastReadMsgId(currentRoom.id)}
-              onMarkRead={markRead}
-              currentUserId={user.id}
-              dmRecipient={getDMRecipient(currentRoom)}
-              onSendMessage={handleSendDM}
-              conversation={currentConversation}
-              onMembersUpdated={handleMembersUpdated}
-            />
-          )
-        ) : (
-          <div style={styles.empty}>
-            <p style={styles.emptyText}>Select a channel to get started</p>
-          </div>
-        )}
+            <div style={styles.empty}>
+              <p style={styles.emptyText}>Select a channel to get started</p>
+            </div>
+          )}
+        </ErrorBoundary>
       </Layout>
       {showServerSettings && (
         <ServerSettingsModal
