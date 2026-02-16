@@ -1,15 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
+import type { ServerEventMap } from "../types";
 
 interface EventEnvelope {
   type: string;
   payload: unknown;
 }
 
-type EventHandler = (payload: unknown) => void;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyHandler = (payload: any) => void;
 
 interface GlobalEventsContextValue {
-  addListener: (type: string, handler: EventHandler) => () => void;
+  addListener: <K extends keyof ServerEventMap>(type: K, handler: (payload: ServerEventMap[K]) => void) => () => void;
   reconnectCount: number;
 }
 
@@ -29,7 +31,7 @@ interface ProviderProps {
 
 export function GlobalEventsProvider({ children, serverUrl, token }: ProviderProps) {
   const [reconnectCount, setReconnectCount] = useState(0);
-  const listenersRef = useRef<Map<string, Set<EventHandler>>>(new Map());
+  const listenersRef = useRef<Map<string, Set<AnyHandler>>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const backoffRef = useRef(1000);
@@ -98,17 +100,18 @@ export function GlobalEventsProvider({ children, serverUrl, token }: ProviderPro
     };
   }, [serverUrl, token]);
 
-  const addListener = useCallback((type: string, handler: EventHandler) => {
-    if (!listenersRef.current.has(type)) {
-      listenersRef.current.set(type, new Set());
+  const addListener = useCallback(<K extends keyof ServerEventMap>(type: K, handler: (payload: ServerEventMap[K]) => void) => {
+    const key = type as string;
+    if (!listenersRef.current.has(key)) {
+      listenersRef.current.set(key, new Set());
     }
-    listenersRef.current.get(type)!.add(handler);
+    listenersRef.current.get(key)!.add(handler as AnyHandler);
 
     return () => {
-      const set = listenersRef.current.get(type);
+      const set = listenersRef.current.get(key);
       if (set) {
-        set.delete(handler);
-        if (set.size === 0) listenersRef.current.delete(type);
+        set.delete(handler as AnyHandler);
+        if (set.size === 0) listenersRef.current.delete(key);
       }
     };
   }, []);
