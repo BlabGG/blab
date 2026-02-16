@@ -7,6 +7,7 @@ import { VoiceProvider } from "./VoiceContext";
 import { GlobalEventsProvider } from "../contexts/GlobalEventsContext";
 import { ActiveServerContext } from "../contexts/ActiveServerContext";
 import AppInner from "./AppInner";
+import ErrorBoundary from "./ErrorBoundary";
 import { useMultiServer } from "../contexts/MultiServerContext";
 
 interface Props {
@@ -74,7 +75,9 @@ export default function ActiveServerShell({ server, onAddServer }: Props) {
     <ActiveServerContext.Provider value={{ serverUrl: server.url, token: server.token }}>
       <VoiceProvider>
         <GlobalEventsProvider serverUrl={server.url} token={server.token}>
-          <AppInner user={user} onLogout={handleLogout} onUserUpdate={setUser} onAddServer={onAddServer} />
+          <ErrorBoundary>
+            <AppInner user={user} onLogout={handleLogout} onUserUpdate={setUser} onAddServer={onAddServer} />
+          </ErrorBoundary>
         </GlobalEventsProvider>
       </VoiceProvider>
     </ActiveServerContext.Provider>
