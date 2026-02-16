@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
 import type { Room, User, ServerSettings } from "../types";
+import { isElectron } from "../platform";
 import { listRooms, getRoom, findOrCreateConversation, getServerSettings } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
@@ -36,7 +37,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   const [notifPermission, setNotifPermission] = useState(() =>
     "Notification" in window ? Notification.permission : "denied"
   );
-  const showNotifBanner = notifPermission === "default" && "Notification" in window;
+  const showNotifBanner = !isElectron && notifPermission === "default" && "Notification" in window;
 
   usePushNotifications(notifPermission);
 
@@ -215,7 +216,9 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     for (const conv of conversations) {
       if (hasUnread(conv.room.id)) total++;
     }
-    if ("setAppBadge" in navigator) {
+    if (window.electronAPI) {
+      window.electronAPI.setBadgeCount(total);
+    } else if ("setAppBadge" in navigator) {
       if (total > 0) (navigator as any).setAppBadge(total);
       else (navigator as any).clearAppBadge();
     }
@@ -225,7 +228,19 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   // On iOS, the SW writes the target URL to a cache entry because
   // postMessage / navigate() are unreliable when the app is suspended.
   // We check the cache on visibilitychange and on SW message.
+  // In Electron, navigation is handled via IPC instead.
   useEffect(() => {
+    if (isElectron) {
+      // Electron: listen for navigation from notification clicks via IPC
+      const cleanup = window.electronAPI!.onNavigate((url) => {
+        if (window.location.pathname !== url) {
+          history.pushState(null, "", url);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }
+      });
+      return cleanup;
+    }
+
     let navigating = false;
 
     async function consumePendingNav() {
@@ -282,7 +297,8 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   }, []);
 
   // Desktop notifications for DMs and @mentions.
-  // Both new Notification() and reg.showNotification() are called because Chrome
+  // In Electron, we use native notifications via IPC. In the browser, both
+  // new Notification() and reg.showNotification() are called because Chrome
   // inconsistently suppresses one or the other when a SW is active. The shared
   // `tag` deduplicates so only one notification appears.
   useEffect(() => {
@@ -296,6 +312,39 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
       };
       if (currentRoomRef.current?.id === roomId) return;
       if (userId === user.id) return;
+
+      if (isElectron) {
+        const notify = (title: string, body: string, tag: string, url: string) => {
+          window.electronAPI!.showNotification(title, body, { tag, url });
+        };
+
+        const dmConv = conversations.find((c) => c.room.id === roomId);
+        if (dmConv) {
+          const others = dmConv.members.filter((m) => m.id !== user.id);
+          const senderLabel = others.map((m) => m.username).join(", ") || "someone";
+          notify(
+            `Message from ${senderLabel}`,
+            preview || "You received a direct message",
+            `dm-${roomId}`,
+            `/dm/${roomId}`,
+          );
+          return;
+        }
+
+        if (!mentions?.includes(user.id)) return;
+        listRooms().then((rooms) => {
+          const room = rooms.find((r) => r.id === roomId);
+          const channelName = room ? `#${room.name}` : "a channel";
+          notify(
+            `Mentioned in ${channelName}`,
+            preview || "You were mentioned in a message",
+            `mention-${roomId}`,
+            `/channels/${encodeURIComponent(room?.name ?? roomId)}`,
+          );
+        });
+        return;
+      }
+
       if (!("Notification" in window) || Notification.permission !== "granted") return;
 
       const notify = (title: string, body: string, tag: string, url: string) => {

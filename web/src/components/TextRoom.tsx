@@ -11,6 +11,7 @@ import MessageContent from "./MessageContent";
 import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "./Avatar";
 import UserPopover from "./UserPopover";
+import { isElectron } from "../platform";
 
 interface Props {
   room: Room;
@@ -206,7 +207,11 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
 
   return (
     <div style={styles.container}>
-      <div style={styles.header}>
+      <div style={{
+        ...styles.header,
+        paddingTop: isElectron && isMobile ? "24px" : styles.header.padding,
+        paddingLeft: isElectron && isMobile ? "50px" : styles.header.padding,
+      }}>
         {isMobile && (
           <button onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
             <Bars3Icon style={{ width: 24, height: 24 }} />

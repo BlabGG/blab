@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMultiServer } from "../contexts/MultiServerContext";
+import { isElectron } from "../platform";
 
 interface Props {
   onAddServer: () => void;
@@ -23,13 +24,26 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
     }
   };
 
+  const desktopRailWidth = isElectron && !mobileInSidebar ? 78 : styles.container.width;
+  const containerStyle = mobileInSidebar ? styles.mobileContainer : {
+    ...styles.container,
+    width: desktopRailWidth,
+    paddingTop: isElectron ? "24px" : "env(safe-area-inset-top)",
+  };
+  
   return (
-    <div style={mobileInSidebar ? styles.mobileContainer : styles.container}>
-      {servers.map((server) => {
+    <div style={containerStyle}>
+      {servers.map((server, index) => {
         const isActive = server.url === activeServerUrl;
         const hasUnread = serverUnreads[server.url] && !isActive;
+        const wrapperStyle = mobileInSidebar
+          ? styles.mobileIconWrapper
+          : {
+              ...styles.iconWrapper,
+              marginTop: isElectron && index === 0 ? 8 : 0,
+            };
         return (
-          <div key={server.url} style={mobileInSidebar ? styles.mobileIconWrapper : styles.iconWrapper}>
+          <div key={server.url} style={wrapperStyle}>
             {isActive && <div style={mobileInSidebar ? styles.mobileActivePill : styles.activePill} />}
             {hasUnread && !isActive && <div style={mobileInSidebar ? styles.mobileUnreadDot : styles.unreadDot} />}
             <button

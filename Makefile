@@ -1,4 +1,4 @@
-.PHONY: dev-server dev-web dev-livekit prod-livekit install-livekit build-server build-web install
+.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop package-desktop install
 
 # Development
 dev-server:
@@ -6,6 +6,9 @@ dev-server:
 
 dev-web:
 	cd web && npm run dev -- --host 0.0.0.0
+
+dev-desktop:
+	cd desktop && npm run dev
 
 dev-livekit:
 	docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp livekit/livekit-server --dev --bind 0.0.0.0
@@ -24,7 +27,13 @@ build-server:
 build-web:
 	cd web && npm run build
 
+build-desktop:
+	cd desktop && npm run build
+
+package-desktop:
+	cd desktop && npm run package
+
 # Setup
 install:
 	cd server && go mod download
-	cd web && npm install
+	npm install

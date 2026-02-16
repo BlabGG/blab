@@ -1,0 +1,8 @@
+{
+  "name": "banter",
+  "private": true,
+  "workspaces": [
+    "web",
+    "desktop"
+  ]
+}
