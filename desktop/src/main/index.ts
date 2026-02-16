@@ -5,6 +5,7 @@ import { setupTray } from "./tray";
 import { registerIpcHandlers } from "./ipc";
 import { setupUpdater } from "./updater";
 import { setupDeepLinks } from "./deeplinks";
+import { setupScreenShare } from "./screen-share";
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -54,6 +55,7 @@ app.whenReady().then(() => {
 
   createWindow();
   registerIpcHandlers();
+  setupScreenShare();
   setupTray();
   setupUpdater();
   setupDeepLinks();
