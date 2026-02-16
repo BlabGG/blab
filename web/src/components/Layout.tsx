@@ -12,6 +12,7 @@ import { MembersDrawerProvider, useMembersDrawer } from "./MembersDrawerContext"
 import { SidebarDrawerProvider, useSidebarDrawer } from "./SidebarDrawerContext";
 import useSwipeDrawer from "../hooks/useSwipeDrawer";
 import { haptic } from "../utils/haptic";
+import { backdrop as sharedBackdrop, hamburgerBtn } from "../styles/shared";
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
@@ -409,13 +410,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     flexShrink: 0,
   },
-  backdrop: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(4, 6, 14, 0.62)",
-    zIndex: 100,
-    transition: "opacity 0.25s ease",
-  },
+  backdrop: sharedBackdrop,
   drawer: {
     position: "fixed",
     top: 0,
@@ -431,13 +426,7 @@ const styles: Record<string, React.CSSProperties> = {
     paddingTop: "env(safe-area-inset-top)",
     paddingBottom: "env(safe-area-inset-bottom)",
   },
-  sidebarBackdrop: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(4, 6, 14, 0.62)",
-    zIndex: 100,
-    transition: "opacity 0.25s ease",
-  },
+  sidebarBackdrop: sharedBackdrop,
   sidebarDrawer: {
     position: "fixed",
     top: 0,
@@ -473,13 +462,5 @@ const styles: Record<string, React.CSSProperties> = {
     borderBottom: "1px solid var(--border)",
     background: "var(--surface-0)",
   },
-  hamburgerBtn: {
-    background: "none",
-    border: "none",
-    color: "var(--text-muted)",
-    padding: 6,
-    display: "flex",
-    cursor: "pointer",
-    borderRadius: "var(--radius-sm)",
-  },
+  hamburgerBtn,
 };

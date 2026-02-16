@@ -3,6 +3,7 @@ import { ArrowLeftIcon, Bars3Icon, HashtagIcon, SpeakerWaveIcon } from "@heroico
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
 import { useSidebarDrawer } from "./SidebarDrawerContext";
+import { hamburgerBtn, roomHeader } from "../styles/shared";
 
 interface Props {
   room: Room;
@@ -100,29 +101,8 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     overflow: "auto",
   },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    height: "var(--panel-header-height)",
-    gap: 8,
-    padding: "0 16px",
-    flexShrink: 0,
-    borderBottom: "1px solid var(--border)",
-    background: "var(--surface-0)",
-  },
-  hamburgerBtn: {
-    background: "none",
-    border: "none",
-    color: "var(--text-muted)",
-    width: 32,
-    height: 32,
-    padding: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    cursor: "pointer",
-    borderRadius: "var(--radius-sm)",
-  },
+  header: { ...roomHeader, gap: 12 },
+  hamburgerBtn,
   backBtn: {
     background: "var(--surface-2)",
     color: "var(--text-normal)",

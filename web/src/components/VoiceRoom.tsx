@@ -5,6 +5,7 @@ import ControlBar from "./ControlBar";
 import { UsersIcon, Bars3Icon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import { useSidebarDrawer } from "./SidebarDrawerContext";
+import { hamburgerBtn, membersBtn, roomHeader } from "../styles/shared";
 
 interface Props {
   room: Room;
@@ -63,14 +64,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     height: "100%",
   },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-    padding: "14px 20px",
-    borderBottom: "1px solid var(--border)",
-    background: "var(--surface-0)",
-  },
+  header: roomHeader,
   icon: {
     color: "var(--text-muted)",
     fontSize: 16,
@@ -82,26 +76,8 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 650,
     color: "var(--text-strong)",
   },
-  hamburgerBtn: {
-    background: "none",
-    border: "none",
-    color: "var(--text-muted)",
-    padding: 5,
-    display: "flex",
-    cursor: "pointer",
-    borderRadius: "var(--radius-sm)",
-  },
-  membersBtn: {
-    marginLeft: "auto",
-    background: "none",
-    border: "none",
-    color: "var(--text-muted)",
-    cursor: "pointer",
-    padding: 5,
-    display: "flex",
-    alignItems: "center",
-    borderRadius: "var(--radius-sm)",
-  },
+  hamburgerBtn,
+  membersBtn,
   center: {
     display: "flex",
     flexDirection: "column",

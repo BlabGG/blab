@@ -11,7 +11,7 @@ import MessageContent from "./MessageContent";
 import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "./Avatar";
 import UserPopover from "./UserPopover";
-import { isElectron } from "../platform";
+import { hamburgerBtn, membersBtn, roomHeader } from "../styles/shared";
 
 interface Props {
   room: Room;
@@ -446,16 +446,7 @@ const styles: Record<string, React.CSSProperties> = {
     height: "100%",
     overflow: "hidden",
   },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    height: "var(--panel-header-height)",
-    gap: 10,
-    padding: "0 16px",
-    flexShrink: 0,
-    borderBottom: "1px solid var(--border)",
-    background: "var(--surface-0)",
-  },
+  header: roomHeader,
   icon: {
     color: "var(--text-muted)",
     display: "inline-flex",
@@ -467,20 +458,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 650,
     color: "var(--text-strong)",
   },
-  membersBtn: {
-    marginLeft: "auto",
-    background: "none",
-    border: "none",
-    width: 32,
-    height: 32,
-    color: "var(--text-muted)",
-    cursor: "pointer",
-    padding: 0,
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: "var(--radius-sm)",
-  },
+  membersBtn,
   messages: {
     flex: 1,
     overflow: "auto",
@@ -616,19 +594,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 12,
     color: "var(--text-muted)",
   },
-  hamburgerBtn: {
-    background: "none",
-    border: "none",
-    color: "var(--text-muted)",
-    width: 32,
-    height: 32,
-    padding: 0,
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    cursor: "pointer",
-    borderRadius: "var(--radius-sm)",
-  },
+  hamburgerBtn,
   reactionTooltip: {
     position: "absolute" as const,
     bottom: "100%",
