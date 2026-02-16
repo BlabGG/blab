@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isElectron } from "../platform";
 import { getVAPIDKey, subscribePush } from "../api/client";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -14,6 +15,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export default function usePushNotifications(permission: NotificationPermission) {
   useEffect(() => {
+    // Electron uses native notifications via IPC, not VAPID web push
+    if (isElectron) return;
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
     if (permission !== "granted") return;
 

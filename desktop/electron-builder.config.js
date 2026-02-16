@@ -1,0 +1,43 @@
+/**
+ * @type {import('electron-builder').Configuration}
+ */
+module.exports = {
+  appId: "io.banter.desktop",
+  productName: "Banter",
+  directories: {
+    buildResources: "build",
+    output: "release",
+  },
+  files: ["out/**/*"],
+  mac: {
+    target: ["dmg", "zip"],
+    category: "public.app-category.social-networking",
+    darkModeSupport: true,
+    entitlements: "build/entitlements.mac.plist",
+    entitlementsInherit: "build/entitlements.mac.plist",
+  },
+  dmg: {
+    artifactName: "${productName}-${version}-${arch}.dmg",
+  },
+  win: {
+    target: ["nsis"],
+  },
+  nsis: {
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
+    artifactName: "${productName}-${version}-setup.exe",
+  },
+  linux: {
+    target: ["AppImage", "deb"],
+    category: "Network;Chat",
+  },
+  protocols: {
+    name: "Banter",
+    schemes: ["banter"],
+  },
+  publish: {
+    provider: "github",
+    owner: "dletterle",
+    repo: "banter",
+  },
+};
