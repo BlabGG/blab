@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { ArrowLeftIcon, Bars3Icon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
-import { useSidebarDrawer } from "./SidebarDrawerContext";
-import { hamburgerBtn, roomHeader } from "../styles/shared";
+import RoomHeader from "./RoomHeader";
 
 interface Props {
   room: Room;
@@ -12,7 +10,6 @@ interface Props {
 }
 
 export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
-  const { toggleSidebar, isMobile } = useSidebarDrawer();
   const [name, setName] = useState(room.name);
   const [audioQuality, setAudioQuality] = useState(room.audioQuality || "medium");
   const [saving, setSaving] = useState(false);
@@ -43,15 +40,8 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
 
   return (
     <div style={styles.container}>
-      <div style={styles.header}>
-        {isMobile && (
-          <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
-            <Bars3Icon style={{ width: 24, height: 24 }} />
-          </button>
-        )}
-        <button className="ui-icon-btn" onClick={onClose} style={styles.backBtn} aria-label="Back to channel">
-          <ArrowLeftIcon style={{ width: 18, height: 18 }} />
-        </button>
+      <RoomHeader style={{ gap: 12 }}>
+        <button onClick={onClose} style={styles.backBtn}>← Back</button>
         <h2 style={styles.title}>
           {room.type === "text" ? (
             <HashtagIcon style={{ width: 15, height: 15 }} />
@@ -60,7 +50,7 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
           )}{" "}
           {room.name} - Settings
         </h2>
-      </div>
+      </RoomHeader>
       <div style={styles.content}>
         <form onSubmit={handleSubmit} style={styles.section}>
           <label style={styles.label}>Channel Name</label>
@@ -101,8 +91,6 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     overflow: "auto",
   },
-  header: { ...roomHeader, gap: 12 },
-  hamburgerBtn,
   backBtn: {
     background: "var(--surface-2)",
     color: "var(--text-normal)",
