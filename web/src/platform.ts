@@ -4,6 +4,8 @@ export interface ElectronAPI {
   focusWindow: () => void;
   onDeepLink: (callback: (url: string) => void) => () => void;
   onNavigate: (callback: (url: string) => void) => () => void;
+  onScreenShareSources?: (callback: (sources: any[]) => void) => () => void;
+  selectScreenShareSource?: (sourceId: string | null) => void;
 }
 
 declare global {
