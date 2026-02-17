@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { createUser, seedAuth } from '../helpers/auth';
-import { createRoom, deleteRoom } from '../helpers/api';
+import { createRoom, deleteRoom, grantSuperAdmin } from '../helpers/api';
 
 test.describe('Create room', () => {
   test('creates a text channel via UI', async ({ page, request }) => {
     const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
     await seedAuth(page, token, user);
 
     await expect(
@@ -25,6 +26,7 @@ test.describe('Create room', () => {
   // Skipped: creating voice channels requires a running LiveKit server
   test.skip('creates a voice channel via UI', async ({ page, request }) => {
     const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
     await seedAuth(page, token, user);
 
     await expect(
@@ -50,6 +52,7 @@ test.describe('Create room', () => {
 test.describe('Edit room', () => {
   test('renames a room via settings', async ({ page, request }) => {
     const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
     const room = await createRoom(request, token, `edit-${Date.now()}`);
     await seedAuth(page, token, user);
 
