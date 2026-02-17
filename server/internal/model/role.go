@@ -11,6 +11,7 @@ type Role struct {
 	DisplaySeparately bool            `json:"displaySeparately"`
 	Mentionable       bool            `json:"mentionable"`
 	IsSystem          bool            `json:"isSystem"`
+	IsEveryone        bool            `json:"isEveryone"`
 	Permissions       RolePermissions `json:"permissions"`
 	CreatedAt         time.Time       `json:"createdAt"`
 }

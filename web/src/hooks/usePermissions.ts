@@ -18,7 +18,7 @@ export function usePermissions(user: User, roles: Role[]): Permissions {
     const manageServerSettings = userRoles.some((r) => r.permissions.manageServerSettings);
     const manageRoles = userRoles.some((r) => r.permissions.manageRoles);
     const manageMessages = userRoles.some((r) => r.permissions.manageMessages);
-    const isSuperAdmin = userRoles.some((r) => r.isSystem);
+    const isSuperAdmin = userRoles.some((r) => r.isSystem && !r.isEveryone);
 
     return { manageChannels, manageServerSettings, manageRoles, manageMessages, isSuperAdmin };
   }, [user.roles, roles]);

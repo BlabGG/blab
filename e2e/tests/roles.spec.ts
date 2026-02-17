@@ -11,11 +11,21 @@ test.describe('Roles API', () => {
     const { token } = await createUser(request);
     const roles = await listRoles(request, token);
 
-    expect(roles.length).toBeGreaterThanOrEqual(1);
-    const superAdmin = roles.find((r) => r.isSystem);
+    expect(roles.length).toBeGreaterThanOrEqual(2);
+    const superAdmin = roles.find((r) => r.isSystem && !r.isEveryone);
     expect(superAdmin).toBeTruthy();
     expect(superAdmin!.name).toBe('Super Admin');
     expect(superAdmin!.permissions.manageRoles).toBe(true);
+  });
+
+  test('list roles returns the Everyone role', async ({ request }) => {
+    const { token } = await createUser(request);
+    const roles = await listRoles(request, token);
+
+    const everyone = roles.find((r) => r.isEveryone);
+    expect(everyone).toBeTruthy();
+    expect(everyone!.name).toBe('Everyone');
+    expect(everyone!.isSystem).toBe(true);
   });
 
   test('create, update, and delete a role', async ({ request }) => {
@@ -55,7 +65,7 @@ test.describe('Roles API', () => {
     await grantSuperAdmin(request, user.id);
 
     const roles = await listRoles(request, token);
-    const superAdmin = roles.find((r) => r.isSystem)!;
+    const superAdmin = roles.find((r) => r.isSystem && !r.isEveryone)!;
 
     const res = await request.delete(`${API_BASE}/api/roles/${superAdmin.id}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -88,6 +98,48 @@ test.describe('Roles API', () => {
     const res = await request.post(`${API_BASE}/api/roles`, {
       headers: { Authorization: `Bearer ${token}` },
       data: { name: 'Unauthorized' },
+    });
+    expect(res.status()).toBe(403);
+  });
+
+  test('cannot add member to Everyone role', async ({ request }) => {
+    const { user: admin, token: adminToken } = await createUser(request);
+    const { user: member } = await createUser(request);
+    await grantSuperAdmin(request, admin.id);
+
+    const roles = await listRoles(request, adminToken);
+    const everyone = roles.find((r) => r.isEveryone)!;
+
+    const res = await request.post(`${API_BASE}/api/roles/${everyone.id}/members`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { userId: member.id },
+    });
+    expect(res.status()).toBe(400);
+  });
+
+  test('cannot remove member from Everyone role', async ({ request }) => {
+    const { user: admin, token: adminToken } = await createUser(request);
+    const { user: member } = await createUser(request);
+    await grantSuperAdmin(request, admin.id);
+
+    const roles = await listRoles(request, adminToken);
+    const everyone = roles.find((r) => r.isEveryone)!;
+
+    const res = await request.delete(`${API_BASE}/api/roles/${everyone.id}/members/${member.id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.status()).toBe(400);
+  });
+
+  test('cannot delete Everyone role', async ({ request }) => {
+    const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
+
+    const roles = await listRoles(request, token);
+    const everyone = roles.find((r) => r.isEveryone)!;
+
+    const res = await request.delete(`${API_BASE}/api/roles/${everyone.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status()).toBe(403);
   });

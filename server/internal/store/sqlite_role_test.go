@@ -430,3 +430,116 @@ func TestGetByNameNotFound(t *testing.T) {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
 }
+
+func TestGetRolesForUserIncludesEveryone(t *testing.T) {
+	db := setupTestDB(t)
+	rs := NewSQLiteRoleStore(db)
+	us := NewSQLiteUserStore(db)
+
+	// Insert everyone role manually
+	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
+		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
+		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
+
+	u, _ := us.Create("alice", "hash")
+
+	// User has no explicit roles
+	roles, err := rs.GetRolesForUser(u.ID)
+	if err != nil {
+		t.Fatalf("get roles for user: %v", err)
+	}
+	if len(roles) != 1 {
+		t.Fatalf("want 1 role (everyone), got %d", len(roles))
+	}
+	if roles[0].ID != "role_everyone" {
+		t.Errorf("want role_everyone, got %s", roles[0].ID)
+	}
+}
+
+func TestUserHasPermissionViaEveryone(t *testing.T) {
+	db := setupTestDB(t)
+	rs := NewSQLiteRoleStore(db)
+	us := NewSQLiteUserStore(db)
+
+	// Insert everyone role with manage_messages permission
+	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
+		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
+		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 1)`)
+
+	u, _ := us.Create("bob", "hash")
+
+	// User has no explicit roles, but everyone role grants manage_messages
+	has, err := rs.UserHasPermission(u.ID, "manage_messages")
+	if err != nil {
+		t.Fatalf("check permission: %v", err)
+	}
+	if !has {
+		t.Error("want manage_messages true via everyone role")
+	}
+
+	// manage_channels is not granted
+	has, err = rs.UserHasPermission(u.ID, "manage_channels")
+	if err != nil {
+		t.Fatalf("check permission: %v", err)
+	}
+	if has {
+		t.Error("want manage_channels false")
+	}
+}
+
+func TestAddMemberToEveryoneRoleFails(t *testing.T) {
+	db := setupTestDB(t)
+	rs := NewSQLiteRoleStore(db)
+	us := NewSQLiteUserStore(db)
+
+	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
+		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
+		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
+
+	u, _ := us.Create("carol", "hash")
+
+	err := rs.AddMember("role_everyone", u.ID)
+	if err == nil {
+		t.Fatal("expected error adding member to everyone role, got nil")
+	}
+	if err.Error() != "cannot add members to everyone role" {
+		t.Errorf("want 'cannot add members to everyone role', got %v", err)
+	}
+}
+
+func TestRemoveMemberFromEveryoneRoleFails(t *testing.T) {
+	db := setupTestDB(t)
+	rs := NewSQLiteRoleStore(db)
+	us := NewSQLiteUserStore(db)
+
+	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
+		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
+		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
+
+	u, _ := us.Create("dave", "hash")
+
+	err := rs.RemoveMember("role_everyone", u.ID)
+	if err == nil {
+		t.Fatal("expected error removing member from everyone role, got nil")
+	}
+	if err.Error() != "cannot remove members from everyone role" {
+		t.Errorf("want 'cannot remove members from everyone role', got %v", err)
+	}
+}
+
+func TestEveryoneRoleCannotBeDeleted(t *testing.T) {
+	db := setupTestDB(t)
+	rs := NewSQLiteRoleStore(db)
+
+	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
+		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
+		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
+
+	err := rs.Delete("role_everyone")
+	if err == nil {
+		t.Fatal("expected error deleting everyone role, got nil")
+	}
+	if err.Error() != "cannot delete system role" {
+		t.Errorf("want 'cannot delete system role', got %v", err)
+	}
+}

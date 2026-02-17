@@ -36,6 +36,7 @@ export interface Role {
   displaySeparately: boolean;
   mentionable: boolean;
   isSystem: boolean;
+  isEveryone: boolean;
   permissions: RolePermissions;
   createdAt: string;
 }

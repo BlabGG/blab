@@ -98,6 +98,7 @@ CREATE TABLE roles (
    display_separately          INTEGER NOT NULL DEFAULT 0,
    mentionable                 INTEGER NOT NULL DEFAULT 0,
    is_system                   INTEGER NOT NULL DEFAULT 0,
+   is_everyone                 INTEGER NOT NULL DEFAULT 0,
    perm_manage_channels        INTEGER NOT NULL DEFAULT 0,
    perm_manage_server_settings INTEGER NOT NULL DEFAULT 0,
    perm_manage_roles           INTEGER NOT NULL DEFAULT 0,
