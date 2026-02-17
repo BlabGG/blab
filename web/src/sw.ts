@@ -4,6 +4,13 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare let self: ServiceWorkerGlobalScope;
 
+// Activate new service worker immediately so updated precache is served
+// without requiring the user to close all tabs.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) =>
+  event.waitUntil(self.clients.claim()),
+);
+
 // Precache all assets built by Vite
 precacheAndRoute(self.__WB_MANIFEST);
 
