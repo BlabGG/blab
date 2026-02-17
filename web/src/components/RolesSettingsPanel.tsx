@@ -63,11 +63,15 @@ export default function RolesSettingsPanel({ onClose }: Props) {
     setMentionable(role.mentionable);
     setPerms(role.permissions);
     setError("");
-    try {
-      const m = await listRoleMembers(role.id);
-      setMembers(m);
-    } catch (e) {
-      logError("RolesSettings.listMembers", e);
+    if (!role.isEveryone) {
+      try {
+        const m = await listRoleMembers(role.id);
+        setMembers(m);
+      } catch (e) {
+        logError("RolesSettings.listMembers", e);
+        setMembers([]);
+      }
+    } else {
       setMembers([]);
     }
   }, []);
@@ -273,43 +277,51 @@ export default function RolesSettingsPanel({ onClose }: Props) {
                   ))}
                 </div>
 
-                <div style={styles.section}>
-                  <label style={styles.label}>Members ({members.length})</label>
-                  <div style={styles.membersList}>
-                    {members.map((uid) => {
-                      const user = users.find((u) => u.id === uid);
-                      return (
-                        <div key={uid} style={styles.memberItem}>
-                          <span style={{ flex: 1 }}>{user?.username ?? uid}</span>
-                          <button
-                            onClick={() => handleRemoveMember(uid)}
-                            style={styles.removeMemberBtn}
-                          >
-                            &times;
-                          </button>
-                        </div>
-                      );
-                    })}
+                {selected.isEveryone ? (
+                  <div style={styles.section}>
+                    <p style={styles.everyoneBanner}>
+                      This role applies to all server members. Manage permissions above to set defaults for everyone.
+                    </p>
                   </div>
-                  {nonMembers.length > 0 && (
-                    <select
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          handleAddMember(e.target.value);
-                          e.target.value = "";
-                        }
-                      }}
-                      style={{ ...styles.input, width: "100%", marginTop: 8 }}
-                    >
-                      <option value="">Add member...</option>
-                      {nonMembers.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.username}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+                ) : (
+                  <div style={styles.section}>
+                    <label style={styles.label}>Members ({members.length})</label>
+                    <div style={styles.membersList}>
+                      {members.map((uid) => {
+                        const user = users.find((u) => u.id === uid);
+                        return (
+                          <div key={uid} style={styles.memberItem}>
+                            <span style={{ flex: 1 }}>{user?.username ?? uid}</span>
+                            <button
+                              onClick={() => handleRemoveMember(uid)}
+                              style={styles.removeMemberBtn}
+                            >
+                              &times;
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {nonMembers.length > 0 && (
+                      <select
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            handleAddMember(e.target.value);
+                            e.target.value = "";
+                          }
+                        }}
+                        style={{ ...styles.input, width: "100%", marginTop: 8 }}
+                      >
+                        <option value="">Add member...</option>
+                        {nonMembers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.username}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
 
                 {error && <p style={styles.error}>{error}</p>}
 
@@ -560,5 +572,14 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 18,
     padding: "0 4px",
     lineHeight: 1,
+  },
+  everyoneBanner: {
+    fontSize: 13,
+    color: "var(--text-muted)",
+    background: "var(--surface-0)",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-sm)",
+    padding: "10px 14px",
+    margin: 0,
   },
 };
