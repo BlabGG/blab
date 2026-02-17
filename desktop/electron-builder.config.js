@@ -14,8 +14,11 @@ module.exports = {
     target: ["dmg", "zip"],
     category: "public.app-category.social-networking",
     darkModeSupport: true,
+    hardenedRuntime: true,
+    gatekeeperAssess: false,
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
+    notarize: true,
   },
   dmg: {
     artifactName: "${productName}-${version}-${arch}.dmg",
