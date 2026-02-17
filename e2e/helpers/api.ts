@@ -169,6 +169,7 @@ interface Role {
   displaySeparately: boolean;
   mentionable: boolean;
   isSystem: boolean;
+  isEveryone: boolean;
   permissions: {
     manageChannels: boolean;
     manageServerSettings: boolean;
@@ -324,7 +325,7 @@ async function grantSuperAdmin(
 ): Promise<void> {
   const admin = await getAdminToken(request);
   const roles = await listRoles(request, admin.token);
-  const superAdmin = roles.find((r) => r.isSystem);
+  const superAdmin = roles.find((r) => r.isSystem && !r.isEveryone);
   if (!superAdmin) throw new Error('Super Admin role not found');
   await addRoleMember(request, admin.token, superAdmin.id, userId);
 }

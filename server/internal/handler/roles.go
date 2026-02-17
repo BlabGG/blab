@@ -242,6 +242,14 @@ func (h *RoleHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.roles.AddMember(roleID, req.UserID); err != nil {
+		if err == store.ErrNotFound {
+			writeError(w, http.StatusNotFound, "role not found")
+			return
+		}
+		if err.Error() == "cannot add members to everyone role" {
+			writeError(w, http.StatusBadRequest, "cannot add members to everyone role")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to add member")
 		return
 	}
@@ -272,6 +280,10 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to get role")
 		return
 	}
+	if role.IsEveryone {
+		writeError(w, http.StatusBadRequest, "cannot remove members from everyone role")
+		return
+	}
 	if role.IsSystem {
 		count, err := h.roles.MemberCount(roleID)
 		if err != nil {
@@ -287,6 +299,10 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 	if err := h.roles.RemoveMember(roleID, targetUserID); err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "member not found")
+			return
+		}
+		if err.Error() == "cannot remove members from everyone role" {
+			writeError(w, http.StatusBadRequest, "cannot remove members from everyone role")
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "failed to remove member")
