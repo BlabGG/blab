@@ -5,7 +5,7 @@ dev-server:
 	cd server && go run ./cmd/server
 
 dev-web:
-	cd web && npm run dev -- --host 0.0.0.0
+	cd web && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 
 dev-desktop:
 	cd desktop && npm run dev
