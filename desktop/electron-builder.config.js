@@ -19,6 +19,9 @@ module.exports = {
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     notarize: true,
+    extendInfo: {
+      NSCameraUseContinuityCameraDeviceType: true,
+    },
   },
   dmg: {
     artifactName: "${productName}-${version}-${arch}.dmg",
