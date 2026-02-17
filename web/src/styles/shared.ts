@@ -24,7 +24,8 @@ export const roomHeader: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  padding: "16px 24px",
+  height: "var(--panel-header-height)",
+  padding: "0 24px",
   flexShrink: 0,
   borderBottom: "1px solid var(--border)",
 };
