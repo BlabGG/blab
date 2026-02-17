@@ -1,0 +1,145 @@
+import { type APIRequestContext, type Page } from '@playwright/test';
+
+const API_BASE = `http://localhost:8091`;
+const APP_URL = `http://localhost:5179`;
+
+interface User {
+  id: string;
+  username: string;
+  avatarUrl: string;
+}
+
+interface AuthResult {
+  user: User;
+  token: string;
+}
+
+let counter = 0;
+
+function uniqueUsername(prefix = 'user'): string {
+  return `${prefix}_${Date.now()}_${++counter}`;
+}
+
+async function createUser(
+  request: APIRequestContext,
+  username?: string,
+  password = 'testpass123'
+): Promise<AuthResult & { password: string; username: string }> {
+  const name = username ?? uniqueUsername();
+  const res = await request.post(`${API_BASE}/api/auth/signup`, {
+    data: { username: name, password, rememberMe: true },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Signup failed (${res.status()}): ${body}`);
+  }
+  const data = (await res.json()) as AuthResult;
+  return { ...data, password, username: data.user.username };
+}
+
+async function loginUser(
+  request: APIRequestContext,
+  username: string,
+  password: string
+): Promise<AuthResult> {
+  const res = await request.post(`${API_BASE}/api/auth/login`, {
+    data: { username, password, rememberMe: true },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Login failed (${res.status()}): ${body}`);
+  }
+  return (await res.json()) as AuthResult;
+}
+
+/**
+ * Seeds auth state into the page's localStorage and navigates to the app.
+ * The page will be ready with the sidebar visible after this returns.
+ */
+async function seedAuth(page: Page, token: string, user: User): Promise<void> {
+  const server = {
+    url: APP_URL,
+    name: 'Banter',
+    token,
+    username: user.username,
+    userId: user.id,
+    avatarUrl: user.avatarUrl || '',
+    order: 0,
+  };
+
+  // Navigate to establish the correct origin
+  await page.goto('/');
+
+  // Set localStorage on the correct origin
+  await page.evaluate(
+    ({ server, url }) => {
+      localStorage.setItem('banter_servers', JSON.stringify([server]));
+      localStorage.setItem('banter_active_server', url);
+    },
+    { server, url: APP_URL }
+  );
+
+  // Reload so the app picks up the seeded auth
+  await page.reload();
+}
+
+async function loginViaUI(
+  page: Page,
+  username: string,
+  password: string
+): Promise<void> {
+  // Step 1: Enter server URL
+  await page.getByPlaceholder('https://chat.example.com').fill(APP_URL);
+  await page.getByRole('button', { name: 'Connect' }).click();
+
+  // Step 2: Wait for auth form
+  await page.getByPlaceholder('Username').waitFor();
+
+  // If we're in signup mode (button says "Create Account"), switch to login.
+  // The toggle link "Sign in" is inside a paragraph "Already have an account?"
+  const signInToggle = page.locator('p').filter({ hasText: 'Already have an account?' }).locator('button');
+  if (await signInToggle.isVisible().catch(() => false)) {
+    await signInToggle.click();
+  }
+
+  await page.getByPlaceholder('Username').fill(username);
+  await page.getByPlaceholder('Password (6+ characters)').fill(password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+}
+
+async function signupViaUI(
+  page: Page,
+  username: string,
+  password: string
+): Promise<void> {
+  // Step 1: Enter server URL
+  await page.getByPlaceholder('https://chat.example.com').fill(APP_URL);
+  await page.getByRole('button', { name: 'Connect' }).click();
+
+  // Step 2: Wait for auth form
+  await page.getByPlaceholder('Username').waitFor();
+
+  // Default mode is "login". Switch to signup via the toggle link
+  // "Don't have an account? Sign up"
+  const signUpToggle = page.locator('p').filter({ hasText: "Don't have an account?" }).locator('button');
+  if (await signUpToggle.isVisible().catch(() => false)) {
+    await signUpToggle.click();
+  }
+
+  await page.getByPlaceholder('Username').fill(username);
+  await page.getByPlaceholder('Password (6+ characters)').fill(password);
+  await page.getByRole('button', { name: 'Create Account' }).click();
+}
+
+export {
+  createUser,
+  loginUser,
+  seedAuth,
+  loginViaUI,
+  signupViaUI,
+  uniqueUsername,
+  API_BASE,
+  APP_URL,
+  type AuthResult,
+  type User,
+};

@@ -1,4 +1,4 @@
-.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop package-desktop install
+.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop package-desktop install e2e e2e-ui
 
 # Development
 dev-server:
@@ -32,6 +32,13 @@ build-desktop:
 
 package-desktop:
 	cd desktop && npm run package
+
+# E2E Testing
+e2e:
+	cd e2e && npx playwright test
+
+e2e-ui:
+	cd e2e && npx playwright test --ui
 
 # Setup
 install:

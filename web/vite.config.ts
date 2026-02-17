@@ -40,7 +40,7 @@ export default defineConfig({
     allowedHosts: ['chat.dlett.io'],
     proxy: {
       '/api': {
-        target: 'http://localhost:8081',
+        target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8081',
         changeOrigin: true,
         ws: true,
       },
