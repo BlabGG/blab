@@ -21,7 +21,7 @@ vi.mock("../contexts/GlobalEventsContext", () => {
 });
 
 const { listRoles } = await import("../api/client");
-const { __listeners: listeners } = await import("../contexts/GlobalEventsContext") as { __listeners: Map<string, Set<(p: unknown) => void>> };
+const { __listeners: listeners } = await import("../contexts/GlobalEventsContext") as unknown as { __listeners: Map<string, Set<(p: unknown) => void>> };
 
 function emit(type: string, payload: unknown) {
   listeners.get(type)?.forEach((h) => h(payload));
