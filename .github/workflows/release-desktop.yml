@@ -66,13 +66,19 @@ jobs:
           _WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           _WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
-          [ -n "$_CSC_LINK" ] && export CSC_LINK="$_CSC_LINK"
-          [ -n "$_CSC_KEY_PASSWORD" ] && export CSC_KEY_PASSWORD="$_CSC_KEY_PASSWORD"
+          if [ -n "$_CSC_LINK" ]; then
+            export CSC_LINK="$_CSC_LINK"
+            export CSC_KEY_PASSWORD="$_CSC_KEY_PASSWORD"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
           [ -n "$_APPLE_ID" ] && export APPLE_ID="$_APPLE_ID"
           [ -n "$_APPLE_APP_SPECIFIC_PASSWORD" ] && export APPLE_APP_SPECIFIC_PASSWORD="$_APPLE_APP_SPECIFIC_PASSWORD"
           [ -n "$_APPLE_TEAM_ID" ] && export APPLE_TEAM_ID="$_APPLE_TEAM_ID"
-          [ -n "$_WIN_CSC_LINK" ] && export WIN_CSC_LINK="$_WIN_CSC_LINK"
-          [ -n "$_WIN_CSC_KEY_PASSWORD" ] && export WIN_CSC_KEY_PASSWORD="$_WIN_CSC_KEY_PASSWORD"
+          if [ -n "$_WIN_CSC_LINK" ]; then
+            export WIN_CSC_LINK="$_WIN_CSC_LINK"
+            export WIN_CSC_KEY_PASSWORD="$_WIN_CSC_KEY_PASSWORD"
+          fi
           npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
 
       - name: Upload artifacts
