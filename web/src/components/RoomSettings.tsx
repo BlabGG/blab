@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
-import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "./RoomHeader";
 
 interface Props {
@@ -42,7 +42,9 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
   return (
     <div style={styles.container}>
       <RoomHeader style={{ gap: 12 }}>
-        <button onClick={onClose} style={styles.backBtn}>← Back</button>
+        <button onClick={onClose} style={styles.backBtn} aria-label="Back">
+          <ArrowLeftIcon style={{ width: 18, height: 18 }} />
+        </button>
         <h2 style={styles.title}>
           {room.type === "text" ? (
             <HashtagIcon style={{ width: 15, height: 15 }} />
@@ -96,6 +98,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "var(--surface-2)",
     color: "var(--text-normal)",
     border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-sm)",
     width: 32,
     height: 32,
     padding: 0,
@@ -103,6 +106,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+    cursor: "pointer",
   },
   title: {
     display: "flex",
