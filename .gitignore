@@ -7,6 +7,11 @@ server/tmp/
 *.db-wal
 uploads/
 
+# E2E
+e2e/.tmp/
+e2e/test-results/
+e2e/playwright-report/
+
 # Node
 node_modules/
 web/dist/

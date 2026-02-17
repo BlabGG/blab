@@ -1,0 +1,47 @@
+import { defineConfig, devices } from '@playwright/test';
+import path from 'path';
+
+const CI = !!process.env.CI;
+const SERVER_PORT = 8091;
+const WEB_PORT = 5179;
+
+const dbPath = path.resolve(__dirname, '.tmp/test.db');
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: false,
+  workers: 1,
+  retries: CI ? 2 : 0,
+  reporter: CI ? 'html' : 'list',
+  timeout: 30_000,
+
+  use: {
+    baseURL: `http://localhost:${WEB_PORT}`,
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+  },
+
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
+
+  webServer: [
+    {
+      command: `DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} go run ./cmd/server`,
+      cwd: '../server',
+      port: SERVER_PORT,
+      reuseExistingServer: !CI,
+      timeout: 30_000,
+    },
+    {
+      command: `VITE_API_PROXY_TARGET=http://localhost:${SERVER_PORT} npx vite --port ${WEB_PORT} --strictPort`,
+      cwd: '../web',
+      port: WEB_PORT,
+      reuseExistingServer: !CI,
+      timeout: 15_000,
+    },
+  ],
+});
