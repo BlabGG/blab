@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
 import type { Room, User, ServerSettings } from "../types";
-import { findOrCreateConversation, getServerSettings } from "../api/client";
+import { findOrCreateConversation, getMe, getServerSettings } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
 import { AppProvider } from "../contexts/AppContext";
@@ -79,6 +79,19 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
       setServerSettings(payload);
     });
   }, [addListener]);
+
+  // Refresh current user when roles change
+  useEffect(() => {
+    const refresh = () => {
+      getMe().then(onUserUpdate).catch((e) => logError("AppInner.refreshUser", e));
+    };
+    const unsubs = [
+      addListener("role_updated", refresh),
+      addListener("role_member_added", refresh),
+      addListener("role_member_removed", refresh),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [addListener, onUserUpdate]);
 
   const handleSendDM = useCallback(
     async (targetUser: User) => {

@@ -10,6 +10,7 @@ import MessageItem from "./MessageItem";
 import RoomHeader from "./RoomHeader";
 import { useMessages } from "../hooks/useMessages";
 import { useApp } from "../contexts/AppContext";
+import { useGlobalEvents } from "../contexts/GlobalEventsContext";
 import { logError } from "../utils/logger";
 
 interface Props {
@@ -30,6 +31,8 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const { roles, permissions } = useApp();
+  const { addListener } = useGlobalEvents();
+  const [roleVersion, setRoleVersion] = useState(0);
 
   const {
     messages, setMessages, hasMore, sending, shouldScroll, lastReadRef,
@@ -46,8 +49,18 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   }, [room.id, setMessages]);
 
   useEffect(() => {
+    const bump = () => setRoleVersion((n) => n + 1);
+    const unsubs = [
+      addListener("role_updated", bump),
+      addListener("role_member_added", bump),
+      addListener("role_member_removed", bump),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [addListener]);
+
+  useEffect(() => {
     listUsers().then(setUsers).catch((e) => logError("TextRoom.listUsers", e));
-  }, []);
+  }, [roleVersion]);
 
   const scrollToBottom = useCallback(() => {
     const el = messagesRef.current;

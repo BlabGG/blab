@@ -70,7 +70,7 @@ export default function MessageItem({
                 if (sender) onUsernameClick(e, sender);
               }}
             >
-              {senderDisplay.icon ? `${senderDisplay.icon} ` : ""}{msg.username}
+              {msg.username}{senderDisplay.icon ? ` ${senderDisplay.icon}` : ""}
             </span>
             <span style={styles.timestamp}>
               {new Date(msg.createdAt).toLocaleTimeString()}

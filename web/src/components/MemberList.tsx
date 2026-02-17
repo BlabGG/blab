@@ -6,6 +6,7 @@ import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import UserPopover from "./UserPopover";
 import { useApp } from "../contexts/AppContext";
+import { useGlobalEvents } from "../contexts/GlobalEventsContext";
 import { getUserDisplayRole } from "../utils/roleDisplay";
 import { logError } from "../utils/logger";
 
@@ -21,8 +22,20 @@ interface Props {
 export default function MemberList({ refreshToken, currentUserId, onSendMessage }: Props) {
   const { toggle, wide } = useMembersDrawer();
   const { roles } = useApp();
+  const { addListener } = useGlobalEvents();
   const [users, setUsers] = useState<User[]>([]);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
+  const [roleVersion, setRoleVersion] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setRoleVersion((n) => n + 1);
+    const unsubs = [
+      addListener("role_updated", bump),
+      addListener("role_member_added", bump),
+      addListener("role_member_removed", bump),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [addListener]);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +50,7 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
       active = false;
       clearInterval(id);
     };
-  }, [refreshToken]);
+  }, [refreshToken, roleVersion]);
 
   const isActive = (u: User) => {
     if (!u.lastSeenAt) return false;
@@ -92,7 +105,7 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
           {isActive(u) && <span style={styles.dot} />}
         </div>
         <span style={{ ...styles.username, ...(display.color ? { color: display.color } : {}) }}>
-          {display.icon ? `${display.icon} ` : ""}{u.username}
+          {u.username}{display.icon ? ` ${display.icon}` : ""}
         </span>
       </button>
     );
