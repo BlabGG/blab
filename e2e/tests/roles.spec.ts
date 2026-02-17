@@ -109,7 +109,7 @@ test.describe('Roles UI', () => {
     await page.getByRole('button', { name: 'Roles' }).click();
 
     // Roles panel should be visible with the Super Admin role
-    await expect(page.getByText('Super Admin')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Super Admin').first()).toBeVisible({ timeout: 5_000 });
     await expect(page.getByText('+ Create Role')).toBeVisible();
   });
 
@@ -132,7 +132,7 @@ test.describe('Roles UI', () => {
     await page.getByText('+ Create Role').click();
 
     // "New Role" should appear and be selected
-    await expect(page.getByDisplayValue('New Role')).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('input[maxlength="64"]')).toHaveValue('New Role', { timeout: 5_000 });
   });
 
   test('roles menu item hidden without permission', async ({ page, request }) => {

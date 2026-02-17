@@ -40,7 +40,7 @@ test.describe('Send message', () => {
     await page.keyboard.press('Enter');
 
     // Wait for message to appear, then check editor is empty
-    await expect(page.getByText('Message to send')).toBeVisible();
+    await expect(page.getByText('Message to send').first()).toBeVisible();
     await expect(editor).toHaveText('');
   });
 });
