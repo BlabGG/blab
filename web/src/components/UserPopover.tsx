@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { User } from "../types";
 import Avatar from "./Avatar";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
 
@@ -26,9 +27,11 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
     return () => document.removeEventListener("mousedown", handle);
   }, [onClose]);
 
+  const userDisplay = getUserDisplayRole(user);
   const showMessageBtn = onSendMessage && currentUserId && user.id !== currentUserId;
+  const hasRoles = user.roles && user.roles.length > 0;
   const cardW = 220;
-  const cardH = showMessageBtn ? 140 : 100;
+  const cardH = (showMessageBtn ? 140 : 100) + (hasRoles ? 30 : 0);
   const left = Math.min(x, window.innerWidth - cardW - 8);
   const top = Math.min(y, window.innerHeight - cardH - 8);
 
@@ -41,7 +44,9 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
       <div style={styles.header}>
         <Avatar user={user} size={36} />
         <div style={styles.info}>
-          <span style={styles.name}>{user.username}</span>
+          <span style={{ ...styles.name, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}>
+            {userDisplay.icon ? `${userDisplay.icon} ` : ""}{user.username}
+          </span>
           <div style={styles.statusRow}>
             <span
               style={{
@@ -55,6 +60,15 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
           </div>
         </div>
       </div>
+      {hasRoles && (
+        <div style={styles.roleBadges}>
+          {user.roles!.map((r) => (
+            <span key={r.id} style={{ ...styles.roleBadge, ...(r.color ? { borderColor: r.color, color: r.color } : {}) }}>
+              {r.icon ? `${r.icon} ` : ""}{r.name}
+            </span>
+          ))}
+        </div>
+      )}
       {showMessageBtn && (
         <button
           style={styles.messageBtn}
@@ -117,6 +131,20 @@ const styles: Record<string, React.CSSProperties> = {
   statusText: {
     fontSize: 12,
     color: "var(--text-muted)",
+  },
+  roleBadges: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    gap: 4,
+  },
+  roleBadge: {
+    fontSize: 11,
+    fontWeight: 600,
+    padding: "2px 6px",
+    borderRadius: 4,
+    border: "1px solid var(--border)",
+    color: "var(--text-muted)",
+    background: "var(--surface-2)",
   },
   messageBtn: {
     width: "100%",

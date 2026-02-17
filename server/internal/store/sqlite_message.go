@@ -101,6 +101,35 @@ func (s *SQLiteMessageStore) List(roomID string, before string, limit int) ([]*m
 	return messages, nil
 }
 
+func (s *SQLiteMessageStore) Get(id string) (*model.Message, error) {
+	msg := &model.Message{}
+	err := s.db.QueryRow(
+		`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
+		 FROM messages m
+		 JOIN users u ON u.id = m.user_id
+		 WHERE m.id = ?`, id,
+	).Scan(&msg.ID, &msg.RoomID, &msg.UserID, &msg.Username, &msg.Content, &msg.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get message: %w", err)
+	}
+	return msg, nil
+}
+
+func (s *SQLiteMessageStore) Delete(id string) error {
+	res, err := s.db.Exec("DELETE FROM messages WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("delete message: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *SQLiteMessageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
 	if len(roomIDs) == 0 {
 		return map[string]string{}, nil

@@ -31,13 +31,14 @@ type MessageHandler struct {
 	mentions      store.MentionStore
 	reactions     store.ReactionStore
 	conversations store.ConversationStore
+	roles         store.RoleStore
 	hub           *hub.Hub
 	globalHub     *hub.GlobalHub
 	pushSender    *push.Sender
 }
 
-func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, h *hub.Hub, g *hub.GlobalHub, ps *push.Sender) *MessageHandler {
-	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, hub: h, globalHub: g, pushSender: ps}
+func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h *hub.Hub, g *hub.GlobalHub, ps *push.Sender) *MessageHandler {
+	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps}
 }
 
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +168,40 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 			mentionedUserIDs = append(mentionedUserIDs, mentioned.ID)
 		}
 	}
+	// Also check for @RoleName mentions
+	allRoles, _ := h.roles.List()
+	for _, role := range allRoles {
+		if !role.Mentionable {
+			continue
+		}
+		if strings.Contains(req.Content, "@"+role.Name) {
+			roleMembers, err := h.roles.GetMembers(role.ID)
+			if err != nil {
+				continue
+			}
+			msgSeqForRole := extractMsgSeq(msg.ID)
+			for _, memberID := range roleMembers {
+				if memberID == user.ID {
+					continue
+				}
+				alreadyMentioned := false
+				for _, existing := range mentionedUserIDs {
+					if existing == memberID {
+						alreadyMentioned = true
+						break
+					}
+				}
+				if alreadyMentioned {
+					continue
+				}
+				if err := h.mentions.Create(msg.ID, memberID, roomID, msgSeqForRole); err != nil {
+					log.Printf("create role mention: %v", err)
+				}
+				mentionedUserIDs = append(mentionedUserIDs, memberID)
+			}
+		}
+	}
+
 	msg.Mentions = mentionedUserIDs
 
 	go h.hub.Broadcast(roomID, msg)
@@ -347,4 +382,62 @@ func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Requ
 			}
 		}
 	}()
+}
+
+func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomID")
+	messageID := chi.URLParam(r, "messageID")
+
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+
+	msg, err := h.messages.Get(messageID)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "message not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get message")
+		return
+	}
+
+	if msg.RoomID != roomID {
+		writeError(w, http.StatusNotFound, "message not found")
+		return
+	}
+
+	// Own messages: always allowed. Others' messages: requires manage_messages permission.
+	if msg.UserID != user.ID {
+		has, err := h.roles.UserHasPermission(user.ID, "manage_messages")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if !has {
+			writeError(w, http.StatusForbidden, "you do not have permission to do this")
+			return
+		}
+	}
+
+	if err := h.messages.Delete(messageID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to delete message")
+		return
+	}
+
+	go h.hub.BroadcastEvent(roomID, hub.RoomEvent{
+		Type: "message_deleted",
+		Payload: map[string]string{
+			"roomId":    roomID,
+			"messageId": messageID,
+		},
+	})
+	go h.globalHub.Broadcast(hub.Event{Type: "message_deleted", Payload: map[string]string{
+		"roomId":    roomID,
+		"messageId": messageID,
+	}})
+
+	w.WriteHeader(http.StatusNoContent)
 }

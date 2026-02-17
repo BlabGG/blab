@@ -19,6 +19,15 @@ function makeValue(overrides: Partial<AppContextValue> = {}): AppContextValue {
     onLogout: vi.fn(),
     onUserUpdate: vi.fn(),
     onAddServer: vi.fn(),
+    roles: [],
+    permissions: {
+      manageChannels: false,
+      manageServerSettings: false,
+      manageRoles: false,
+      manageMessages: false,
+      isSuperAdmin: false,
+    },
+    onOpenRolesSettings: vi.fn(),
     ...overrides,
   };
 }

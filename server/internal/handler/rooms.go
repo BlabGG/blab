@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"banter/server/internal/hub"
+	authmw "banter/server/internal/middleware"
 	"banter/server/internal/store"
 	"banter/server/pkg/lkservice"
 
@@ -17,12 +18,13 @@ import (
 type RoomHandler struct {
 	store     store.RoomStore
 	users     store.UserStore
+	roles     store.RoleStore
 	lk        *lkservice.Service
 	globalHub *hub.GlobalHub
 }
 
-func NewRoomHandler(s store.RoomStore, us store.UserStore, lk *lkservice.Service, g *hub.GlobalHub) *RoomHandler {
-	return &RoomHandler{store: s, users: us, lk: lk, globalHub: g}
+func NewRoomHandler(s store.RoomStore, us store.UserStore, roles store.RoleStore, lk *lkservice.Service, g *hub.GlobalHub) *RoomHandler {
+	return &RoomHandler{store: s, users: us, roles: roles, lk: lk, globalHub: g}
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +36,29 @@ func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rooms)
 }
 
+func (h *RoomHandler) requirePermission(w http.ResponseWriter, userID, permission string) bool {
+	has, err := h.roles.UserHasPermission(userID, permission)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return false
+	}
+	if !has {
+		writeError(w, http.StatusForbidden, "you do not have permission to do this")
+		return false
+	}
+	return true
+}
+
 func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	if !h.requirePermission(w, user.ID, "manage_channels") {
+		return
+	}
+
 	var req struct {
 		Name string `json:"name"`
 		Type string `json:"type"`
@@ -83,6 +107,15 @@ func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	if !h.requirePermission(w, user.ID, "manage_channels") {
+		return
+	}
+
 	id := chi.URLParam(r, "roomID")
 	var req struct {
 		Name         string `json:"name"`
@@ -106,6 +139,15 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	if !h.requirePermission(w, user.ID, "manage_channels") {
+		return
+	}
+
 	id := chi.URLParam(r, "roomID")
 	room, err := h.store.Get(id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -134,6 +176,15 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	if !h.requirePermission(w, user.ID, "manage_channels") {
+		return
+	}
+
 	var req struct {
 		RoomIDs []string `json:"roomIDs"`
 	}

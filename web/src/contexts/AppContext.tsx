@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
-import type { Room, User, Conversation } from "../types";
+import type { Room, User, Conversation, Role } from "../types";
+import type { Permissions } from "../hooks/usePermissions";
 
 export interface AppContextValue {
   user: User;
@@ -16,6 +17,9 @@ export interface AppContextValue {
   onLogout: () => void;
   onUserUpdate: (user: User) => void;
   onAddServer: () => void;
+  roles: Role[];
+  permissions: Permissions;
+  onOpenRolesSettings: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);

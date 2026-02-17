@@ -18,7 +18,7 @@ import DMItem from "./DMItem";
 export default function RoomList() {
   const {
     currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice,
-    hasUnread, getMentionCount, user, conversations,
+    hasUnread, getMentionCount, user, conversations, permissions,
   } = useApp();
 
   const { voiceRoom } = useVoice();
@@ -56,7 +56,7 @@ export default function RoomList() {
     dragSection,
     dragIndex,
     onSelectRoom,
-    onOpenSettings,
+    onOpenSettings: permissions.manageChannels ? onOpenSettings : undefined,
     onDragStart: handleDragStart,
     onDragOver: handleDragOver,
     onDrop: handleDrop,
@@ -89,7 +89,7 @@ export default function RoomList() {
         )}
       </div>
       <VoiceStatusBar onLeave={onLeaveVoice} />
-      <CreateRoomForm onRoomCreated={handleRoomCreated} />
+      {permissions.manageChannels && <CreateRoomForm onRoomCreated={handleRoomCreated} />}
       {popover && (
         <ParticipantPopover
           participant={popover.participant}
