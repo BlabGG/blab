@@ -39,7 +39,7 @@ const sender = users[0];
 const testRoles: Role[] = [
   {
     id: "role_1", name: "Admin", color: "#ff0000", icon: "⭐", position: 0,
-    displaySeparately: true, mentionable: false, isSystem: false, createdAt: "",
+    displaySeparately: true, mentionable: false, isSystem: false, isEveryone: false, createdAt: "",
     permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true },
   },
 ];

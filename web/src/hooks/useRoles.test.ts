@@ -36,7 +36,7 @@ describe("useRoles", () => {
 
   it("fetches roles on mount", async () => {
     const roles = [
-      { id: "r1", name: "Admin", color: "#ff0000", icon: "⭐", position: 0, displaySeparately: true, mentionable: false, isSystem: true, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" },
+      { id: "r1", name: "Admin", color: "#ff0000", icon: "⭐", position: 0, displaySeparately: true, mentionable: false, isSystem: true, isEveryone: false, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" },
     ];
     vi.mocked(listRoles).mockResolvedValue(roles);
 
@@ -52,7 +52,7 @@ describe("useRoles", () => {
     const { result } = renderHook(() => useRoles());
     await act(async () => {});
 
-    const newRole = { id: "r2", name: "Mod", color: "#00ff00", icon: "", position: 1, displaySeparately: false, mentionable: true, isSystem: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: true }, createdAt: "" };
+    const newRole = { id: "r2", name: "Mod", color: "#00ff00", icon: "", position: 1, displaySeparately: false, mentionable: true, isSystem: false, isEveryone: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: true }, createdAt: "" };
 
     act(() => emit("role_created", newRole));
 
@@ -61,7 +61,7 @@ describe("useRoles", () => {
   });
 
   it("handles role_updated event", async () => {
-    const existing = { id: "r1", name: "Admin", color: "#ff0000", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" };
+    const existing = { id: "r1", name: "Admin", color: "#ff0000", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" };
     vi.mocked(listRoles).mockResolvedValue([existing]);
 
     const { result } = renderHook(() => useRoles());
@@ -76,8 +76,8 @@ describe("useRoles", () => {
 
   it("handles role_deleted event", async () => {
     const roles = [
-      { id: "r1", name: "Admin", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" },
-      { id: "r2", name: "Mod", color: "", icon: "", position: 1, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
+      { id: "r1", name: "Admin", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true }, createdAt: "" },
+      { id: "r2", name: "Mod", color: "", icon: "", position: 1, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
     ];
     vi.mocked(listRoles).mockResolvedValue(roles);
 
@@ -92,8 +92,8 @@ describe("useRoles", () => {
 
   it("handles roles_reordered event", async () => {
     const roles = [
-      { id: "r1", name: "A", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
-      { id: "r2", name: "B", color: "", icon: "", position: 1, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
+      { id: "r1", name: "A", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
+      { id: "r2", name: "B", color: "", icon: "", position: 1, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" },
     ];
     vi.mocked(listRoles).mockResolvedValue(roles);
 
@@ -109,7 +109,7 @@ describe("useRoles", () => {
   });
 
   it("does not add duplicate role on role_created", async () => {
-    const existing = { id: "r1", name: "Admin", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" };
+    const existing = { id: "r1", name: "Admin", color: "", icon: "", position: 0, displaySeparately: false, mentionable: false, isSystem: false, isEveryone: false, permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false }, createdAt: "" };
     vi.mocked(listRoles).mockResolvedValue([existing]);
 
     const { result } = renderHook(() => useRoles());
