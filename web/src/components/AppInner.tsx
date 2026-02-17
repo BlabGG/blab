@@ -2,8 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
 import type { Room, User, ServerSettings } from "../types";
-import { isElectron } from "../platform";
-import { listRooms, getRoom, findOrCreateConversation, getServerSettings } from "../api/client";
 import { findOrCreateConversation, getServerSettings } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
@@ -43,10 +41,6 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
   const { addListener } = useGlobalEvents();
 
-  const [notifPermission, setNotifPermission] = useState(() =>
-    "Notification" in window ? Notification.permission : "denied"
-  );
-  const showNotifBanner = !isElectron && notifPermission === "default" && "Notification" in window;
   const getDMRecipient = useTabTitle({ currentRoom, conversations, userId: user.id });
   useAppBadge(conversations, hasUnread);
 

@@ -1,12 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Room, Message, Reaction, ReactionUpdateEvent, User, Conversation } from "../types";
-import { useReconnectingWebSocket } from "../hooks/useReconnectingWebSocket";
-import { listMessages, sendMessage, connectRoomWS, toggleReaction, listUsers } from "../api/client";
-import { haptic } from "../utils/haptic";
-import { UsersIcon, FaceSmileIcon, UserPlusIcon, Bars3Icon, HashtagIcon } from "@heroicons/react/24/outline";
 import type { Room, User, Conversation } from "../types";
 import { listUsers } from "../api/client";
-import { UsersIcon, UserPlusIcon } from "@heroicons/react/24/outline";
+import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
 import AddMembersModal from "./AddMembersModal";
 import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "./Avatar";

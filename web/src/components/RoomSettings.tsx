@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Room } from "../types";
 import { updateRoom } from "../api/client";
+import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "./RoomHeader";
 
 interface Props {
