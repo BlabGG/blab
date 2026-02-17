@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, session } from "electron";
+import { app, BrowserWindow, shell, session, nativeImage } from "electron";
 import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import { setupTray } from "./tray";
@@ -9,12 +9,17 @@ import { setupScreenShare } from "./screen-share";
 
 let mainWindow: BrowserWindow | null = null;
 
+const appIcon = nativeImage.createFromPath(
+  join(__dirname, "../../build/icon.png"),
+);
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 800,
     minHeight: 600,
+    icon: appIcon,
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 16, y: 12 },
     backgroundColor: "#1a1a2e",
@@ -47,6 +52,10 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === "darwin" && app.dock && !appIcon.isEmpty()) {
+    app.dock.setIcon(appIcon);
+  }
+
   // Auto-grant microphone and camera permissions for LiveKit
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     const allowed = ["media", "microphone", "camera", "display-capture"];
