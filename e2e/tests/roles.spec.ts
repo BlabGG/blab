@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { createUser, seedAuth } from '../helpers/auth';
+import { createUser, seedAuth, API_BASE } from '../helpers/auth';
 import {
   listRoles, createRole, updateRole, deleteRole,
   addRoleMember, removeRoleMember, listRoleMembers,
+  grantSuperAdmin, getAdminToken,
 } from '../helpers/api';
 
 test.describe('Roles API', () => {
@@ -19,11 +20,7 @@ test.describe('Roles API', () => {
 
   test('create, update, and delete a role', async ({ request }) => {
     const { user, token } = await createUser(request);
-
-    // Grant Super Admin so we have manage_roles
-    const roles = await listRoles(request, token);
-    const superAdmin = roles.find((r) => r.isSystem)!;
-    await addRoleMember(request, token, superAdmin.id, user.id);
+    await grantSuperAdmin(request, user.id);
 
     // Create
     const role = await createRole(request, token, {
@@ -55,11 +52,12 @@ test.describe('Roles API', () => {
 
   test('cannot delete system role', async ({ request }) => {
     const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
+
     const roles = await listRoles(request, token);
     const superAdmin = roles.find((r) => r.isSystem)!;
-    await addRoleMember(request, token, superAdmin.id, user.id);
 
-    const res = await request.delete(`http://localhost:8091/api/roles/${superAdmin.id}`, {
+    const res = await request.delete(`${API_BASE}/api/roles/${superAdmin.id}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status()).toBe(403);
@@ -68,11 +66,7 @@ test.describe('Roles API', () => {
   test('role member management', async ({ request }) => {
     const { user: admin, token: adminToken } = await createUser(request);
     const { user: member } = await createUser(request);
-
-    // Grant admin Super Admin role
-    const roles = await listRoles(request, adminToken);
-    const superAdmin = roles.find((r) => r.isSystem)!;
-    await addRoleMember(request, adminToken, superAdmin.id, admin.id);
+    await grantSuperAdmin(request, admin.id);
 
     // Create a role and add member
     const role = await createRole(request, adminToken, { name: 'Members' });
@@ -91,7 +85,7 @@ test.describe('Roles API', () => {
     const { token } = await createUser(request);
 
     // This user has no roles, so no permissions
-    const res = await request.post('http://localhost:8091/api/roles', {
+    const res = await request.post(`${API_BASE}/api/roles`, {
       headers: { Authorization: `Bearer ${token}` },
       data: { name: 'Unauthorized' },
     });
@@ -102,11 +96,7 @@ test.describe('Roles API', () => {
 test.describe('Roles UI', () => {
   test('opens roles settings panel from dropdown', async ({ page, request }) => {
     const { user, token } = await createUser(request);
-
-    // Grant Super Admin so we have manage_roles
-    const roles = await listRoles(request, token);
-    const superAdmin = roles.find((r) => r.isSystem)!;
-    await addRoleMember(request, token, superAdmin.id, user.id);
+    await grantSuperAdmin(request, user.id);
 
     await seedAuth(page, token, user);
 
@@ -125,10 +115,7 @@ test.describe('Roles UI', () => {
 
   test('creates a role via UI', async ({ page, request }) => {
     const { user, token } = await createUser(request);
-
-    const roles = await listRoles(request, token);
-    const superAdmin = roles.find((r) => r.isSystem)!;
-    await addRoleMember(request, token, superAdmin.id, user.id);
+    await grantSuperAdmin(request, user.id);
 
     await seedAuth(page, token, user);
 

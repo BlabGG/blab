@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createUser, seedAuth } from '../helpers/auth';
-import { addRoleMember, listRoles } from '../helpers/api';
+import { grantSuperAdmin } from '../helpers/api';
 import path from 'path';
 import fs from 'fs';
 
@@ -8,13 +8,8 @@ test.describe('Server settings', () => {
   test('updates server name', async ({ page, request }) => {
     const { user, token } = await createUser(request);
 
-    // First user gets Super Admin via migration, but new users don't.
-    // Grant manage_server_settings by adding user to the Super Admin role.
-    const roles = await listRoles(request, token);
-    const superAdmin = roles.find((r) => r.isSystem);
-    if (superAdmin) {
-      await addRoleMember(request, token, superAdmin.id, user.id);
-    }
+    // Grant Super Admin so the user has manage_server_settings permission
+    await grantSuperAdmin(request, user.id);
 
     await seedAuth(page, token, user);
 
