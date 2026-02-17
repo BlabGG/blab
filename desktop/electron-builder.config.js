@@ -2,6 +2,7 @@
  * @type {import('electron-builder').Configuration}
  */
 module.exports = {
+  electronVersion: require("electron/package.json").version,
   appId: "io.banter.desktop",
   productName: "Banter",
   directories: {
