@@ -10,7 +10,7 @@ import Layout from "./Layout";
 import VoiceRoom from "./VoiceRoom";
 import TextRoom from "./TextRoom";
 import RoomSettings from "./RoomSettings";
-import ServerSettingsModal from "./ServerSettingsModal";
+import ServerSettingsPanel from "./ServerSettingsPanel";
 import RolesSettingsPanel from "./RolesSettingsPanel";
 import { useUnreadTracking } from "../hooks/useUnreadTracking";
 import { useDMs } from "../hooks/useDMs";
@@ -32,8 +32,6 @@ interface InnerProps {
 
 export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: InnerProps) {
   const [serverSettings, setServerSettings] = useState<ServerSettings>({ serverName: "Banter", systemChannelId: "" });
-  const [showServerSettings, setShowServerSettings] = useState(false);
-  const [showRolesSettings, setShowRolesSettings] = useState(false);
   const { roles } = useRoles();
   const permissions = usePermissions(user, roles);
   const { voiceRoom, token, wsUrl, handleDisconnected } = useVoice();
@@ -41,6 +39,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
 
   const {
     currentRoom, settingsRoom, setSettingsRoom,
+    settingsView, setSettingsView,
     currentRoomRef, navigateToRoom, navigateToDM, handleLeaveVoice,
   } = useNavigation();
 
@@ -97,8 +96,8 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     [user.id, setConversations, navigateToDM],
   );
 
-  const openServerSettings = useCallback(() => setShowServerSettings(true), []);
-  const openRolesSettings = useCallback(() => setShowRolesSettings(true), []);
+  const openServerSettings = useCallback(() => setSettingsView("serverSettings"), [setSettingsView]);
+  const openRolesSettings = useCallback(() => setSettingsView("rolesSettings"), [setSettingsView]);
 
   const appContextValue = useMemo(() => ({
     user,
@@ -158,7 +157,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
       )}
       <AppProvider value={appContextValue}>
       <Layout>
-        <ErrorBoundary key={currentRoom?.id ?? "empty"}>
+        <ErrorBoundary key={settingsRoom?.id ?? settingsView ?? currentRoom?.id ?? "empty"}>
           {settingsRoom ? (
             <RoomSettings
               key={settingsRoom.id}
@@ -167,6 +166,15 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
                 setSettingsRoom(null);
               }}
               onClose={() => setSettingsRoom(null)}
+            />
+          ) : settingsView === "serverSettings" ? (
+            <ServerSettingsPanel
+              onClose={() => setSettingsView(null)}
+              onUpdated={setServerSettings}
+            />
+          ) : settingsView === "rolesSettings" ? (
+            <RolesSettingsPanel
+              onClose={() => setSettingsView(null)}
             />
           ) : currentRoom ? (
             currentRoom.type === "voice" ? (
@@ -196,17 +204,6 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
         </ErrorBoundary>
       </Layout>
       </AppProvider>
-      {showServerSettings && (
-        <ServerSettingsModal
-          onClose={() => setShowServerSettings(false)}
-          onUpdated={setServerSettings}
-        />
-      )}
-      {showRolesSettings && (
-        <RolesSettingsPanel
-          onClose={() => setShowRolesSettings(false)}
-        />
-      )}
     </LiveKitRoom>
   );
 }

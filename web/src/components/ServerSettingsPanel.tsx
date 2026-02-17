@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
 import type { Room, ServerSettings } from "../types";
 import { getServerSettings, updateServerSettings, listRooms } from "../api/client";
+import { ArrowLeftIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
+import RoomHeader from "./RoomHeader";
 
 interface Props {
   onClose: () => void;
   onUpdated: (settings: ServerSettings) => void;
 }
 
-export default function ServerSettingsModal({ onClose, onUpdated }: Props) {
+export default function ServerSettingsPanel({ onClose, onUpdated }: Props) {
   const [settings, setSettings] = useState<ServerSettings | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [serverName, setServerName] = useState("");
@@ -51,14 +53,17 @@ export default function ServerSettingsModal({ onClose, onUpdated }: Props) {
   const textChannels = rooms.filter((r) => r.type === "text");
 
   return (
-    <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <div style={styles.header}>
-          <h2 style={styles.title}>Server Settings</h2>
-          <button onClick={onClose} style={styles.closeBtn}>
-            &times;
-          </button>
-        </div>
+    <div style={styles.container}>
+      <RoomHeader style={{ gap: 12 }}>
+        <button onClick={onClose} style={styles.backBtn} aria-label="Back">
+          <ArrowLeftIcon style={{ width: 18, height: 18 }} />
+        </button>
+        <h2 style={styles.title}>
+          <Cog6ToothIcon style={{ width: 15, height: 15 }} />
+          {" "}Server Settings
+        </h2>
+      </RoomHeader>
+      <div style={styles.content}>
         {settings === null ? (
           <div style={styles.loading}>Loading...</div>
         ) : (
@@ -104,50 +109,40 @@ export default function ServerSettingsModal({ onClose, onUpdated }: Props) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(4, 6, 14, 0.72)",
-    backdropFilter: "blur(2px)",
+  container: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "auto",
+  },
+  backBtn: {
+    background: "var(--surface-2)",
+    color: "var(--text-normal)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-sm)",
+    width: 32,
+    height: 32,
+    padding: 0,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 200,
-  },
-  modal: {
-    background: "var(--surface-1)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-lg)",
-    boxShadow: "var(--shadow-2)",
-    width: 440,
-    maxWidth: "90vw",
-    maxHeight: "80vh",
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "16px 20px",
-    borderBottom: "1px solid var(--border)",
+    flexShrink: 0,
+    cursor: "pointer",
   },
   title: {
-    fontSize: 18,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 17,
     fontWeight: 650,
     color: "var(--text-strong)",
+    lineHeight: 1,
   },
-  closeBtn: {
-    background: "none",
-    border: "none",
-    fontSize: 22,
-    color: "var(--text-muted)",
-    cursor: "pointer",
-    padding: "0 4px",
+  content: {
+    padding: 24,
+    maxWidth: 600,
   },
   form: {
-    padding: 20,
     display: "flex",
     flexDirection: "column",
     gap: 10,

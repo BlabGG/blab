@@ -4,6 +4,8 @@ import {
   listRoles, createRole, updateRole, deleteRole,
   listRoleMembers, addRoleMember, removeRoleMember, listUsers,
 } from "../api/client";
+import { ArrowLeftIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
+import RoomHeader from "./RoomHeader";
 import { logError } from "../utils/logger";
 
 interface Props {
@@ -141,242 +143,232 @@ export default function RolesSettingsPanel({ onClose }: Props) {
   const nonMembers = users.filter((u) => !members.includes(u.id));
 
   return (
-    <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <div style={styles.header}>
-          <h2 style={styles.title}>Roles</h2>
-          <button onClick={onClose} style={styles.closeBtn}>&times;</button>
-        </div>
-        {loading ? (
-          <div style={styles.loading}>Loading...</div>
-        ) : (
-          <div style={styles.body}>
-            {/* Left panel: role list */}
-            <div style={styles.leftPanel}>
-              <button onClick={handleCreate} style={styles.createBtn}>
-                + Create Role
-              </button>
-              {roles
-                .sort((a, b) => a.position - b.position)
-                .map((role) => (
-                  <button
-                    key={role.id}
-                    className="ui-list-item"
-                    onClick={() => loadRole(role)}
-                    style={{
-                      ...styles.roleItem,
-                      background: role.id === selectedId ? "var(--surface-3)" : "transparent",
-                    }}
-                  >
-                    {role.color && (
-                      <span style={{ ...styles.colorDot, background: role.color }} />
-                    )}
-                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>
-                      {role.icon ? `${role.icon} ` : ""}{role.name}
-                    </span>
-                    {role.isSystem && <span style={styles.systemBadge}>System</span>}
-                  </button>
-                ))}
-            </div>
-
-            {/* Right panel: role editor */}
-            <div style={styles.rightPanel}>
-              {selected ? (
-                <>
-                  <div style={styles.fieldGroup}>
-                    <label style={styles.label}>Name</label>
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={64}
-                      style={styles.input}
-                    />
-                  </div>
-
-                  <div style={styles.fieldGroup}>
-                    <label style={styles.label}>Color</label>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input
-                        type="color"
-                        value={color || "#888888"}
-                        onChange={(e) => setColor(e.target.value)}
-                        style={styles.colorPicker}
-                      />
-                      <input
-                        value={color}
-                        onChange={(e) => setColor(e.target.value)}
-                        placeholder="#e74c3c"
-                        style={{ ...styles.input, flex: 1 }}
-                      />
-                      {color && (
-                        <button onClick={() => setColor("")} style={styles.clearBtn}>Clear</button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div style={styles.fieldGroup}>
-                    <label style={styles.label}>Icon (emoji)</label>
-                    <input
-                      value={icon}
-                      onChange={(e) => setIcon(e.target.value)}
-                      placeholder="e.g. ⭐"
-                      maxLength={4}
-                      style={{ ...styles.input, width: 120 }}
-                    />
-                  </div>
-
-                  <div style={styles.section}>
-                    <div style={styles.toggleRow}>
-                      <label style={styles.toggleLabel}>Display separately in member list</label>
-                      <input
-                        type="checkbox"
-                        checked={displaySeparately}
-                        onChange={(e) => setDisplaySeparately(e.target.checked)}
-                      />
-                    </div>
-                    <div style={styles.toggleRow}>
-                      <label style={styles.toggleLabel}>Allow anyone to @mention this role</label>
-                      <input
-                        type="checkbox"
-                        checked={mentionable}
-                        onChange={(e) => setMentionable(e.target.checked)}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={styles.section}>
-                    <label style={styles.label}>Permissions</label>
-                    {(
-                      [
-                        ["manageChannels", "Manage Channels"],
-                        ["manageServerSettings", "Manage Server Settings"],
-                        ["manageRoles", "Manage Roles"],
-                        ["manageMessages", "Manage Messages"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <div key={key} style={styles.toggleRow}>
-                        <label style={styles.toggleLabel}>{label}</label>
-                        <input
-                          type="checkbox"
-                          checked={perms[key]}
-                          onChange={(e) =>
-                            setPerms((prev) => ({ ...prev, [key]: e.target.checked }))
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={styles.section}>
-                    <label style={styles.label}>Members ({members.length})</label>
-                    <div style={styles.membersList}>
-                      {members.map((uid) => {
-                        const user = users.find((u) => u.id === uid);
-                        return (
-                          <div key={uid} style={styles.memberItem}>
-                            <span style={{ flex: 1 }}>{user?.username ?? uid}</span>
-                            <button
-                              onClick={() => handleRemoveMember(uid)}
-                              style={styles.removeMemberBtn}
-                            >
-                              &times;
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {nonMembers.length > 0 && (
-                      <select
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            handleAddMember(e.target.value);
-                            e.target.value = "";
-                          }
-                        }}
-                        style={{ ...styles.input, width: "100%", marginTop: 8 }}
-                      >
-                        <option value="">Add member...</option>
-                        {nonMembers.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.username}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-
-                  {error && <p style={styles.error}>{error}</p>}
-
-                  <div style={styles.actions}>
-                    <button
-                      onClick={handleSave}
-                      disabled={saving || !name.trim()}
-                      style={styles.saveBtn}
-                    >
-                      {saving ? "Saving..." : "Save Changes"}
-                    </button>
-                    {!selected.isSystem && (
-                      <button onClick={handleDelete} style={styles.deleteBtn}>
-                        Delete Role
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div style={styles.emptyState}>
-                  <p style={{ color: "var(--text-muted)" }}>Select a role to edit</p>
-                </div>
-              )}
-            </div>
+    <div style={styles.container}>
+      <RoomHeader style={{ gap: 12 }}>
+        <button onClick={onClose} style={styles.backBtn} aria-label="Back">
+          <ArrowLeftIcon style={{ width: 18, height: 18 }} />
+        </button>
+        <h2 style={styles.headerTitle}>
+          <ShieldCheckIcon style={{ width: 15, height: 15 }} />
+          {" "}Roles
+        </h2>
+      </RoomHeader>
+      {loading ? (
+        <div style={styles.loading}>Loading...</div>
+      ) : (
+        <div style={styles.body}>
+          {/* Left panel: role list */}
+          <div style={styles.leftPanel}>
+            <button onClick={handleCreate} style={styles.createBtn}>
+              + Create Role
+            </button>
+            {roles
+              .sort((a, b) => a.position - b.position)
+              .map((role) => (
+                <button
+                  key={role.id}
+                  className="ui-list-item"
+                  onClick={() => loadRole(role)}
+                  style={{
+                    ...styles.roleItem,
+                    background: role.id === selectedId ? "var(--surface-3)" : "transparent",
+                  }}
+                >
+                  {role.color && (
+                    <span style={{ ...styles.colorDot, background: role.color }} />
+                  )}
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>
+                    {role.icon ? `${role.icon} ` : ""}{role.name}
+                  </span>
+                  {role.isSystem && <span style={styles.systemBadge}>System</span>}
+                </button>
+              ))}
           </div>
-        )}
-      </div>
+
+          {/* Right panel: role editor */}
+          <div style={styles.rightPanel}>
+            {selected ? (
+              <>
+                <div style={styles.fieldGroup}>
+                  <label style={styles.label}>Name</label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={64}
+                    style={styles.input}
+                  />
+                </div>
+
+                <div style={styles.fieldGroup}>
+                  <label style={styles.label}>Color</label>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="color"
+                      value={color || "#888888"}
+                      onChange={(e) => setColor(e.target.value)}
+                      style={styles.colorPicker}
+                    />
+                    <input
+                      value={color}
+                      onChange={(e) => setColor(e.target.value)}
+                      placeholder="#e74c3c"
+                      style={{ ...styles.input, flex: 1 }}
+                    />
+                    {color && (
+                      <button onClick={() => setColor("")} style={styles.clearBtn}>Clear</button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={styles.fieldGroup}>
+                  <label style={styles.label}>Icon (emoji)</label>
+                  <input
+                    value={icon}
+                    onChange={(e) => setIcon(e.target.value)}
+                    placeholder="e.g. ⭐"
+                    maxLength={4}
+                    style={{ ...styles.input, width: 120 }}
+                  />
+                </div>
+
+                <div style={styles.section}>
+                  <div style={styles.toggleRow}>
+                    <label style={styles.toggleLabel}>Display separately in member list</label>
+                    <input
+                      type="checkbox"
+                      checked={displaySeparately}
+                      onChange={(e) => setDisplaySeparately(e.target.checked)}
+                    />
+                  </div>
+                  <div style={styles.toggleRow}>
+                    <label style={styles.toggleLabel}>Allow anyone to @mention this role</label>
+                    <input
+                      type="checkbox"
+                      checked={mentionable}
+                      onChange={(e) => setMentionable(e.target.checked)}
+                    />
+                  </div>
+                </div>
+
+                <div style={styles.section}>
+                  <label style={styles.label}>Permissions</label>
+                  {(
+                    [
+                      ["manageChannels", "Manage Channels"],
+                      ["manageServerSettings", "Manage Server Settings"],
+                      ["manageRoles", "Manage Roles"],
+                      ["manageMessages", "Manage Messages"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key} style={styles.toggleRow}>
+                      <label style={styles.toggleLabel}>{label}</label>
+                      <input
+                        type="checkbox"
+                        checked={perms[key]}
+                        onChange={(e) =>
+                          setPerms((prev) => ({ ...prev, [key]: e.target.checked }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div style={styles.section}>
+                  <label style={styles.label}>Members ({members.length})</label>
+                  <div style={styles.membersList}>
+                    {members.map((uid) => {
+                      const user = users.find((u) => u.id === uid);
+                      return (
+                        <div key={uid} style={styles.memberItem}>
+                          <span style={{ flex: 1 }}>{user?.username ?? uid}</span>
+                          <button
+                            onClick={() => handleRemoveMember(uid)}
+                            style={styles.removeMemberBtn}
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {nonMembers.length > 0 && (
+                    <select
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleAddMember(e.target.value);
+                          e.target.value = "";
+                        }
+                      }}
+                      style={{ ...styles.input, width: "100%", marginTop: 8 }}
+                    >
+                      <option value="">Add member...</option>
+                      {nonMembers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.username}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {error && <p style={styles.error}>{error}</p>}
+
+                <div style={styles.actions}>
+                  <button
+                    onClick={handleSave}
+                    disabled={saving || !name.trim()}
+                    style={styles.saveBtn}
+                  >
+                    {saving ? "Saving..." : "Save Changes"}
+                  </button>
+                  {!selected.isSystem && (
+                    <button onClick={handleDelete} style={styles.deleteBtn}>
+                      Delete Role
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div style={styles.emptyState}>
+                <p style={{ color: "var(--text-muted)" }}>Select a role to edit</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(4, 6, 14, 0.72)",
-    backdropFilter: "blur(2px)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 200,
-  },
-  modal: {
-    background: "var(--surface-1)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-lg)",
-    boxShadow: "var(--shadow-2)",
-    width: 720,
-    maxWidth: "95vw",
-    maxHeight: "85vh",
+  container: {
+    flex: 1,
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
   },
-  header: {
+  backBtn: {
+    background: "var(--surface-2)",
+    color: "var(--text-normal)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-sm)",
+    width: 32,
+    height: 32,
+    padding: 0,
     display: "flex",
     alignItems: "center",
-    justifyContent: "space-between",
-    padding: "16px 20px",
-    borderBottom: "1px solid var(--border)",
+    justifyContent: "center",
+    flexShrink: 0,
+    cursor: "pointer",
   },
-  title: {
-    fontSize: 18,
+  headerTitle: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 17,
     fontWeight: 650,
     color: "var(--text-strong)",
-  },
-  closeBtn: {
-    background: "none",
-    border: "none",
-    fontSize: 22,
-    color: "var(--text-muted)",
-    cursor: "pointer",
-    padding: "0 4px",
+    lineHeight: 1,
   },
   body: {
     display: "flex",
