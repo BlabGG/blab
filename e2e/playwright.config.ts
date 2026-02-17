@@ -30,7 +30,7 @@ export default defineConfig({
 
   webServer: [
     {
-      command: `DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} go run ./cmd/server`,
+      command: `mkdir -p ${path.dirname(dbPath)} && DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} go run ./cmd/server`,
       cwd: '../server',
       port: SERVER_PORT,
       reuseExistingServer: !CI,

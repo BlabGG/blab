@@ -97,9 +97,9 @@ export interface ReactionUpdateEvent {
   reactions: Reaction[] | null;
 }
 
-export interface RoomCreatedEvent extends Room {}
+export type RoomCreatedEvent = Room;
 
-export interface RoomUpdatedEvent extends Room {}
+export type RoomUpdatedEvent = Room;
 
 export interface RoomDeletedEvent {
   roomId: string;
@@ -127,7 +127,7 @@ export interface VoiceTrackStatusChangedEvent {
   isScreenSharing: boolean;
 }
 
-export interface ServerSettingsUpdatedEvent extends ServerSettings {}
+export type ServerSettingsUpdatedEvent = ServerSettings;
 
 export interface ConversationCreatedEvent {
   room: Conversation["room"];
