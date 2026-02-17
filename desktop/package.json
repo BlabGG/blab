@@ -2,6 +2,11 @@
   "name": "banter-desktop",
   "version": "1.0.0",
   "private": true,
+  "homepage": "https://github.com/dlett/banter",
+  "author": {
+    "name": "dlett",
+    "email": "daniel@dlett.io"
+  },
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
