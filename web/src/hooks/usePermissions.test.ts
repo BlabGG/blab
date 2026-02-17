@@ -12,6 +12,7 @@ function makeRole(overrides: Partial<Role> = {}): Role {
     displaySeparately: false,
     mentionable: false,
     isSystem: false,
+    isEveryone: false,
     permissions: {
       manageChannels: false,
       manageServerSettings: false,
