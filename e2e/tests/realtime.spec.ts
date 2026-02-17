@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createUser, seedAuth } from '../helpers/auth';
-import { createRoom, deleteRoom, sendMessage, toggleReaction } from '../helpers/api';
+import { createRoom, deleteRoom, sendMessage, toggleReaction, grantSuperAdmin } from '../helpers/api';
 
 test.describe('Two-user messaging', () => {
   test('User A sends message, User B sees it without reload', async ({
@@ -89,6 +89,7 @@ test.describe('Room events', () => {
   }) => {
     const { user: userA, token: tokenA } = await createUser(request);
     const { user: userB, token: tokenB } = await createUser(request);
+    await grantSuperAdmin(request, userA.id);
 
     const contextA = await browser.newContext();
     const contextB = await browser.newContext();

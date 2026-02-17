@@ -9,6 +9,7 @@ const dbPath = path.resolve(__dirname, '.tmp/test.db');
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './global-setup.ts',
   fullyParallel: false,
   workers: 1,
   retries: CI ? 2 : 0,

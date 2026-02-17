@@ -1,4 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
 import { API_BASE } from './auth';
 
 interface Room {
@@ -28,8 +30,10 @@ async function createRoom(
   name: string,
   type: 'text' | 'voice' = 'text'
 ): Promise<Room> {
+  // Room creation requires manage_channels – use admin token
+  const admin = await getAdminToken(request);
   const res = await request.post(`${API_BASE}/api/rooms`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${admin.token}` },
     data: { name, type },
   });
   if (!res.ok()) {
@@ -54,8 +58,10 @@ async function deleteRoom(
   token: string,
   roomId: string
 ): Promise<void> {
+  // Room deletion requires manage_channels – use admin token
+  const admin = await getAdminToken(request);
   await request.delete(`${API_BASE}/api/rooms/${roomId}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${admin.token}` },
   });
 }
 
@@ -144,8 +150,10 @@ async function updateServerSettings(
   token: string,
   settings: Record<string, string>
 ): Promise<void> {
+  // Updating server settings requires manage_server_settings – use admin token
+  const admin = await getAdminToken(request);
   await request.patch(`${API_BASE}/api/server-settings`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${admin.token}` },
     data: settings,
   });
 }
@@ -277,6 +285,50 @@ async function listRoleMembers(
   return (await res.json()) as string[];
 }
 
+// Admin helper – reads the admin credentials written by global-setup.ts.
+// Falls back to login if the file is missing (e.g. running a single test).
+const ADMIN_FILE = path.join(__dirname, '..', '.tmp', 'admin.json');
+
+let _adminPromise: Promise<{ token: string; userId: string }> | null = null;
+
+function getAdminToken(request: APIRequestContext): Promise<{ token: string; userId: string }> {
+  if (!_adminPromise) {
+    _adminPromise = (async () => {
+      // Read credentials from global-setup output
+      if (fs.existsSync(ADMIN_FILE)) {
+        const data = JSON.parse(fs.readFileSync(ADMIN_FILE, 'utf-8'));
+        return { token: data.token as string, userId: data.userId as string };
+      }
+      // Fallback: try to login as the admin user
+      const res = await request.post(`${API_BASE}/api/auth/login`, {
+        data: { username: 'e2e_admin', password: 'adminpass123', rememberMe: true },
+      });
+      if (!res.ok()) {
+        const body = await res.text();
+        throw new Error(`Admin login failed (${res.status()}): ${body}`);
+      }
+      const data = await res.json();
+      return { token: data.token as string, userId: data.user.id as string };
+    })();
+  }
+  return _adminPromise;
+}
+
+/**
+ * Grant Super Admin role to a user.  Uses the cached admin token (which
+ * already has manage_roles) to perform the operation.
+ */
+async function grantSuperAdmin(
+  request: APIRequestContext,
+  userId: string
+): Promise<void> {
+  const admin = await getAdminToken(request);
+  const roles = await listRoles(request, admin.token);
+  const superAdmin = roles.find((r) => r.isSystem);
+  if (!superAdmin) throw new Error('Super Admin role not found');
+  await addRoleMember(request, admin.token, superAdmin.id, userId);
+}
+
 export {
   createRoom,
   listRooms,
@@ -294,6 +346,8 @@ export {
   addRoleMember,
   removeRoleMember,
   listRoleMembers,
+  getAdminToken,
+  grantSuperAdmin,
   type Room,
   type Message,
   type Conversation,
