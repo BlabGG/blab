@@ -20,12 +20,41 @@ export interface Participant {
   isScreenSharing?: boolean;
 }
 
+export interface RolePermissions {
+  manageChannels: boolean;
+  manageServerSettings: boolean;
+  manageRoles: boolean;
+  manageMessages: boolean;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  position: number;
+  displaySeparately: boolean;
+  mentionable: boolean;
+  isSystem: boolean;
+  permissions: RolePermissions;
+  createdAt: string;
+}
+
+export interface UserRole {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  position: number;
+}
+
 export interface User {
   id: string;
   username: string;
   createdAt: string;
   lastSeenAt?: string;
   avatarUrl?: string;
+  roles?: UserRole[];
 }
 
 export interface Reaction {
@@ -129,6 +158,32 @@ export interface VoiceTrackStatusChangedEvent {
 
 export type ServerSettingsUpdatedEvent = ServerSettings;
 
+export type RoleCreatedEvent = Role;
+export type RoleUpdatedEvent = Role;
+
+export interface RoleDeletedEvent {
+  roleId: string;
+}
+
+export interface RolesReorderedEvent {
+  roleIds: string[];
+}
+
+export interface RoleMemberAddedEvent {
+  roleId: string;
+  userId: string;
+}
+
+export interface RoleMemberRemovedEvent {
+  roleId: string;
+  userId: string;
+}
+
+export interface MessageDeletedEvent {
+  roomId: string;
+  messageId: string;
+}
+
 export interface ConversationCreatedEvent {
   room: Conversation["room"];
   members: Conversation["members"];
@@ -152,4 +207,11 @@ export interface ServerEventMap {
   server_settings_updated: ServerSettingsUpdatedEvent;
   conversation_created: ConversationCreatedEvent;
   conversation_members_added: ConversationMembersAddedEvent;
+  role_created: RoleCreatedEvent;
+  role_updated: RoleUpdatedEvent;
+  role_deleted: RoleDeletedEvent;
+  roles_reordered: RolesReorderedEvent;
+  role_member_added: RoleMemberAddedEvent;
+  role_member_removed: RoleMemberRemovedEvent;
+  message_deleted: MessageDeletedEvent;
 }

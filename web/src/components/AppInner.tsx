@@ -11,12 +11,15 @@ import VoiceRoom from "./VoiceRoom";
 import TextRoom from "./TextRoom";
 import RoomSettings from "./RoomSettings";
 import ServerSettingsModal from "./ServerSettingsModal";
+import RolesSettingsPanel from "./RolesSettingsPanel";
 import { useUnreadTracking } from "../hooks/useUnreadTracking";
 import { useDMs } from "../hooks/useDMs";
 import { useNavigation } from "../hooks/useNavigation";
 import { useDesktopNotifications } from "../hooks/useDesktopNotifications";
 import { useTabTitle } from "../hooks/useTabTitle";
 import { useAppBadge } from "../hooks/useAppBadge";
+import { useRoles } from "../hooks/useRoles";
+import { usePermissions } from "../hooks/usePermissions";
 import ErrorBoundary from "./ErrorBoundary";
 import { logError } from "../utils/logger";
 
@@ -30,6 +33,9 @@ interface InnerProps {
 export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: InnerProps) {
   const [serverSettings, setServerSettings] = useState<ServerSettings>({ serverName: "Banter", systemChannelId: "" });
   const [showServerSettings, setShowServerSettings] = useState(false);
+  const [showRolesSettings, setShowRolesSettings] = useState(false);
+  const { roles } = useRoles();
+  const permissions = usePermissions(user, roles);
   const { voiceRoom, token, wsUrl, handleDisconnected } = useVoice();
   const { conversations, setConversations } = useDMs(user.id);
 
@@ -92,6 +98,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
   );
 
   const openServerSettings = useCallback(() => setShowServerSettings(true), []);
+  const openRolesSettings = useCallback(() => setShowRolesSettings(true), []);
 
   const appContextValue = useMemo(() => ({
     user,
@@ -108,10 +115,14 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     onLogout,
     onUserUpdate,
     onAddServer,
+    roles,
+    permissions,
+    onOpenRolesSettings: openRolesSettings,
   }), [
     user, currentRoom?.id, navigateToRoom, setSettingsRoom, handleLeaveVoice,
     hasUnread, getMentionCount, handleSendDM, conversations,
     serverSettings.serverName, openServerSettings, onLogout, onUserUpdate, onAddServer,
+    roles, permissions, openRolesSettings,
   ]);
 
   const audioPreset =
@@ -189,6 +200,11 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
         <ServerSettingsModal
           onClose={() => setShowServerSettings(false)}
           onUpdated={setServerSettings}
+        />
+      )}
+      {showRolesSettings && (
+        <RolesSettingsPanel
+          onClose={() => setShowRolesSettings(false)}
         />
       )}
     </LiveKitRoom>

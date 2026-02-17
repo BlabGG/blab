@@ -23,6 +23,8 @@ type MessageStore interface {
 	Create(roomID, userID, content string) (*model.Message, error)
 	List(roomID string, before string, limit int) ([]*model.Message, error)
 	LatestIDs(roomIDs []string) (map[string]string, error)
+	Get(id string) (*model.Message, error)
+	Delete(id string) error
 }
 
 type UserStore interface {
@@ -98,4 +100,21 @@ type PushSubscriptionStore interface {
 	Delete(endpoint string) error
 	ListForUser(userID string) ([]PushSubscription, error)
 	ListForUsers(userIDs []string) ([]PushSubscription, error)
+}
+
+type RoleStore interface {
+	Create(name, color, icon string, position int, displaySeparately, mentionable bool, perms model.RolePermissions) (*model.Role, error)
+	Get(id string) (*model.Role, error)
+	List() ([]*model.Role, error)
+	Update(role *model.Role) error
+	Delete(id string) error
+	Reorder(ids []string) error
+	AddMember(roleID, userID string) error
+	RemoveMember(roleID, userID string) error
+	GetMembers(roleID string) ([]string, error)
+	GetRolesForUser(userID string) ([]*model.UserRole, error)
+	GetRolesForUsers(userIDs []string) (map[string][]*model.UserRole, error)
+	UserHasPermission(userID string, permission string) (bool, error)
+	GetByName(name string) (*model.Role, error)
+	MemberCount(roleID string) (int, error)
 }

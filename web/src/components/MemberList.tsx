@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { listUsers } from "../api/client";
 import type { User } from "../types";
 import Avatar from "./Avatar";
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { useMembersDrawer } from "./MembersDrawerContext";
 import UserPopover from "./UserPopover";
+import { useApp } from "../contexts/AppContext";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 import { logError } from "../utils/logger";
 
 const POLL_INTERVAL = 30_000;
@@ -18,6 +20,7 @@ interface Props {
 
 export default function MemberList({ refreshToken, currentUserId, onSendMessage }: Props) {
   const { toggle, wide } = useMembersDrawer();
+  const { roles } = useApp();
   const [users, setUsers] = useState<User[]>([]);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
 
@@ -41,6 +44,60 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
     return Date.now() - new Date(u.lastSeenAt).getTime() < ACTIVE_THRESHOLD;
   };
 
+  // Group users by displaySeparately roles
+  const displaySepRoles = useMemo(() =>
+    roles
+      .filter((r) => r.displaySeparately)
+      .sort((a, b) => a.position - b.position),
+    [roles]
+  );
+
+  const groups = useMemo(() => {
+    const result: { label: string; color?: string; users: User[] }[] = [];
+    const assigned = new Set<string>();
+
+    for (const role of displaySepRoles) {
+      const roleUsers = users.filter((u) => {
+        if (assigned.has(u.id)) return false;
+        return u.roles?.some((r) => r.id === role.id);
+      });
+      if (roleUsers.length > 0) {
+        roleUsers.forEach((u) => assigned.add(u.id));
+        result.push({ label: role.name, color: role.color || undefined, users: roleUsers });
+      }
+    }
+
+    const ungrouped = users.filter((u) => !assigned.has(u.id));
+    if (ungrouped.length > 0) {
+      result.push({ label: "Members", users: ungrouped });
+    }
+
+    return result;
+  }, [users, displaySepRoles]);
+
+  const renderUser = (u: User) => {
+    const display = getUserDisplayRole(u);
+    return (
+      <button
+        key={u.id}
+        className="ui-list-item"
+        style={styles.member}
+        aria-label={`Open profile for ${u.username}`}
+        onClick={(e) => {
+          setPopover({ user: u, x: e.clientX, y: e.clientY });
+        }}
+      >
+        <div style={styles.avatarWrap}>
+          <Avatar user={u} size={32} />
+          {isActive(u) && <span style={styles.dot} />}
+        </div>
+        <span style={{ ...styles.username, ...(display.color ? { color: display.color } : {}) }}>
+          {display.icon ? `${display.icon} ` : ""}{u.username}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div style={styles.container}>
       <div style={styles.header}>
@@ -52,23 +109,18 @@ export default function MemberList({ refreshToken, currentUserId, onSendMessage 
         )}
       </div>
       <div style={styles.list}>
-        {users.map((u) => (
-          <button
-            key={u.id}
-            className="ui-list-item"
-            style={styles.member}
-            aria-label={`Open profile for ${u.username}`}
-            onClick={(e) => {
-              setPopover({ user: u, x: e.clientX, y: e.clientY });
-            }}
-          >
-            <div style={styles.avatarWrap}>
-              <Avatar user={u} size={32} />
-              {isActive(u) && <span style={styles.dot} />}
+        {groups.length > 1 ? (
+          groups.map((g) => (
+            <div key={g.label}>
+              <div style={{ ...styles.groupHeader, ...(g.color ? { color: g.color } : {}) }}>
+                {g.label} — {g.users.length}
+              </div>
+              {g.users.map(renderUser)}
             </div>
-            <span style={styles.username}>{u.username}</span>
-          </button>
-        ))}
+          ))
+        ) : (
+          users.map(renderUser)
+        )}
       </div>
       {popover && (
         <UserPopover
@@ -118,6 +170,14 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     overflowY: "auto",
     padding: "8px",
+  },
+  groupHeader: {
+    padding: "10px 10px 4px",
+    fontSize: 11,
+    fontWeight: 700,
+    textTransform: "uppercase" as const,
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
   },
   member: {
     display: "flex",

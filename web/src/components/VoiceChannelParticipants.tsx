@@ -2,6 +2,7 @@ import type { Participant as LKParticipant } from "livekit-client";
 import { Track } from "livekit-client";
 import type { Room, Participant, User } from "../types";
 import Avatar from "./Avatar";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 import { SpeakerXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 
 interface Props {
@@ -67,7 +68,10 @@ export default function VoiceChannelParticipants({
             }}>
               <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={18} />
             </span>
-            <span style={styles.participantName}>{p.identity}</span>
+            <span style={{
+              ...styles.participantName,
+              ...(pUser ? (() => { const d = getUserDisplayRole(pUser); return d.color ? { color: d.color } : {}; })() : {}),
+            }}>{p.identity}</span>
             <div style={styles.icons}>
               {isMuted && (
                 <SpeakerXMarkIcon style={{ width: 14, height: 14, color: "var(--danger)" }} />

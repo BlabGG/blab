@@ -1,13 +1,24 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import type { User } from "../types";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import type { User, Role } from "../types";
 import Avatar from "./Avatar";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
+
+interface MentionSuggestion {
+  type: "user" | "role";
+  id: string;
+  label: string;
+  color?: string;
+  icon?: string;
+  user?: User;
+}
 
 interface Props {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   users: User[];
+  roles?: Role[];
   placeholder?: string;
   disabled?: boolean;
   sending?: boolean;
@@ -93,6 +104,7 @@ export default function MentionAutocomplete({
   onChange,
   onSubmit,
   users,
+  roles = [],
   placeholder,
   disabled,
   sending,
@@ -106,9 +118,19 @@ export default function MentionAutocomplete({
   const [focused, setFocused] = useState(false);
   const [sendBtnHovered, setSendBtnHovered] = useState(false);
 
-  const filteredUsers = users.filter((u) =>
-    u.username.toLowerCase().startsWith(mentionQuery.toLowerCase())
-  );
+  const suggestions: MentionSuggestion[] = useMemo(() => {
+    const q = mentionQuery.toLowerCase();
+    const userItems: MentionSuggestion[] = users
+      .filter((u) => u.username.toLowerCase().startsWith(q))
+      .map((u) => {
+        const display = getUserDisplayRole(u);
+        return { type: "user", id: u.id, label: u.username, color: display.color, icon: display.icon, user: u };
+      });
+    const roleItems: MentionSuggestion[] = roles
+      .filter((r) => r.mentionable && r.name.toLowerCase().startsWith(q))
+      .map((r) => ({ type: "role", id: r.id, label: r.name, color: r.color || undefined, icon: r.icon || undefined }));
+    return [...userItems, ...roleItems];
+  }, [users, roles, mentionQuery]);
 
   const checkForMention = useCallback(() => {
     const el = editorRef.current;
@@ -205,22 +227,22 @@ export default function MentionAutocomplete({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (showDropdown && filteredUsers.length > 0) {
+    if (showDropdown && suggestions.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setSelectedIndex((i) => (i + 1) % filteredUsers.length);
+        setSelectedIndex((i) => (i + 1) % suggestions.length);
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
         setSelectedIndex(
-          (i) => (i - 1 + filteredUsers.length) % filteredUsers.length
+          (i) => (i - 1 + suggestions.length) % suggestions.length
         );
         return;
       }
       if (e.key === "Tab" || e.key === "Enter") {
         e.preventDefault();
-        insertMention(filteredUsers[selectedIndex].username);
+        insertMention(suggestions[selectedIndex].label);
         return;
       }
       if (e.key === "Escape") {
@@ -251,11 +273,11 @@ export default function MentionAutocomplete({
 
   return (
     <div style={styles.outer}>
-      {showDropdown && filteredUsers.length > 0 && (
+      {showDropdown && suggestions.length > 0 && (
         <div style={styles.dropdown}>
-          {filteredUsers.slice(0, 8).map((user, i) => (
+          {suggestions.slice(0, 8).map((s, i) => (
             <div
-              key={user.id}
+              key={`${s.type}-${s.id}`}
               style={{
                 ...styles.dropdownItem,
                 background:
@@ -263,12 +285,18 @@ export default function MentionAutocomplete({
               }}
               onMouseDown={(e) => {
                 e.preventDefault();
-                insertMention(user.username);
+                insertMention(s.label);
               }}
               onMouseEnter={() => setSelectedIndex(i)}
             >
-              <Avatar user={user} size={24} />
-              <span style={styles.dropdownUsername}>{user.username}</span>
+              {s.user ? (
+                <Avatar user={s.user} size={24} />
+              ) : (
+                <span style={{ ...styles.roleDot, background: s.color || "var(--text-muted)" }} />
+              )}
+              <span style={{ ...styles.dropdownUsername, ...(s.color ? { color: s.color } : {}) }}>
+                {s.icon ? `${s.icon} ` : ""}{s.type === "role" ? `@${s.label}` : s.label}
+              </span>
             </div>
           ))}
         </div>
@@ -397,5 +425,11 @@ const styles: Record<string, React.CSSProperties> = {
   dropdownUsername: {
     fontSize: 14,
     fontWeight: 550,
+  },
+  roleDot: {
+    width: 24,
+    height: 24,
+    borderRadius: "50%",
+    flexShrink: 0,
   },
 };

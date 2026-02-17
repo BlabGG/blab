@@ -5,17 +5,19 @@ import (
 	"net/http"
 
 	"banter/server/internal/hub"
+	authmw "banter/server/internal/middleware"
 	"banter/server/internal/model"
 	"banter/server/internal/store"
 )
 
 type ServerSettingsHandler struct {
 	store     store.ServerSettingsStore
+	roles     store.RoleStore
 	globalHub *hub.GlobalHub
 }
 
-func NewServerSettingsHandler(s store.ServerSettingsStore, g *hub.GlobalHub) *ServerSettingsHandler {
-	return &ServerSettingsHandler{store: s, globalHub: g}
+func NewServerSettingsHandler(s store.ServerSettingsStore, roles store.RoleStore, g *hub.GlobalHub) *ServerSettingsHandler {
+	return &ServerSettingsHandler{store: s, roles: roles, globalHub: g}
 }
 
 func (h *ServerSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +30,21 @@ func (h *ServerSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ServerSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	has, err := h.roles.UserHasPermission(user.ID, "manage_server_settings")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if !has {
+		writeError(w, http.StatusForbidden, "you do not have permission to do this")
+		return
+	}
+
 	var req model.ServerSettings
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")

@@ -8,7 +8,7 @@ interface Props {
   hasUnread?: boolean;
   mentionCount?: number;
   onClick: () => void;
-  onSettings: () => void;
+  onSettings?: () => void;
   onDragStart: (e: React.DragEvent) => void;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent) => void;
@@ -78,7 +78,7 @@ export default function RoomItem({
       ) : hasUnread && !isActive && !hovered ? (
         <span style={styles.unreadDot} />
       ) : null}
-      {(hovered || focused) && (
+      {(hovered || focused) && onSettings && (
         <button
           type="button"
           onClick={(e) => {
