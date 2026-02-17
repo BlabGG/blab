@@ -18,7 +18,7 @@ interface Props {
   dragSection: React.RefObject<"text" | "voice" | null>;
   dragIndex: React.RefObject<number>;
   onSelectRoom: (room: Room) => void;
-  onOpenSettings: (room: Room) => void;
+  onOpenSettings?: (room: Room) => void;
   onDragStart: (section: "text" | "voice", index: number) => void;
   onDragOver: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
   onDrop: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
@@ -92,7 +92,7 @@ export default function RoomSection({
                 hasUnread={section === "text" && hasUnread(room.id)}
                 mentionCount={section === "text" ? getMentionCount(room.id) : undefined}
                 onClick={() => onSelectRoom(room)}
-                onSettings={() => onOpenSettings(room)}
+                onSettings={onOpenSettings ? () => onOpenSettings(room) : undefined}
                 onDragStart={() => onDragStart(section, index)}
                 onDragOver={(e) => onDragOver(e, section, index)}
                 onDrop={(e) => onDrop(e, section, index)}

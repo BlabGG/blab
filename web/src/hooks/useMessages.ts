@@ -7,7 +7,8 @@ import { logError } from "../utils/logger";
 
 type RoomWSEvent =
   | { type: "new_message"; payload: Message }
-  | { type: "reaction_update"; payload: ReactionUpdateEvent };
+  | { type: "reaction_update"; payload: ReactionUpdateEvent }
+  | { type: "message_deleted"; payload: { roomId: string; messageId: string } };
 
 interface Options {
   roomId: string;
@@ -60,6 +61,9 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
         setMessages((prev) =>
           prev.map((m) => m.id === messageId ? { ...m, reactions: reactions ?? undefined } : m)
         );
+      } else if (event.type === "message_deleted") {
+        const { messageId } = event.payload;
+        setMessages((prev) => prev.filter((m) => m.id !== messageId));
       }
     },
   }, [roomId, onMarkRead]);
@@ -106,6 +110,7 @@ export function useMessages({ roomId, lastReadMsgId, onMarkRead }: Options) {
 
   return {
     messages,
+    setMessages,
     hasMore,
     sending,
     shouldScroll,

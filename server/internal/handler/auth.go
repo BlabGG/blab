@@ -22,12 +22,13 @@ type AuthHandler struct {
 	sessions       store.SessionStore
 	serverSettings store.ServerSettingsStore
 	messages       store.MessageStore
+	roles          store.RoleStore
 	globalHub      *hub.GlobalHub
 	chatHub        *hub.Hub
 }
 
-func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
-	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, globalHub: globalHub, chatHub: chatHub}
+func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, roles store.RoleStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
+	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, roles: roles, globalHub: globalHub, chatHub: chatHub}
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
@@ -66,6 +67,16 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Auto-assign Super Admin to first user
+	if user.ID == "user_1" {
+		_ = h.roles.AddMember("role_1", user.ID)
+	}
+
+	// Hydrate roles
+	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+		user.Roles = roles
+	}
+
 	token := h.startSession(w, user.ID, req.RememberMe)
 
 	go h.sendWelcomeMessage(user.ID, req.Username)
@@ -97,6 +108,11 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
+	}
+
+	// Hydrate roles
+	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+		user.Roles = roles
 	}
 
 	token := h.startSession(w, user.ID, req.RememberMe)
@@ -136,6 +152,9 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
+	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+		user.Roles = roles
+	}
 	writeJSON(w, http.StatusOK, user)
 }
 
@@ -144,6 +163,20 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
+	}
+	// Batch-load roles for all users
+	if len(users) > 0 {
+		ids := make([]string, len(users))
+		for i, u := range users {
+			ids[i] = u.ID
+		}
+		if rolesMap, err := h.roles.GetRolesForUsers(ids); err == nil {
+			for _, u := range users {
+				if r, ok := rolesMap[u.ID]; ok {
+					u.Roles = r
+				}
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, users)
 }

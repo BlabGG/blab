@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import type { Message, Reaction, User } from "../types";
-import { FaceSmileIcon } from "@heroicons/react/24/outline";
+import type { Message, Reaction, User, Role } from "../types";
+import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import MessageContent from "./MessageContent";
 import Avatar from "./Avatar";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 
 interface Props {
   msg: Message;
@@ -11,14 +12,20 @@ interface Props {
   currentUserId: string;
   showUnreadSeparator: boolean;
   users: User[];
+  roles?: Role[];
+  canManageMessages?: boolean;
   onToggleReaction: (messageId: string, emoji: string) => void;
   onUsernameClick: (e: React.MouseEvent, user: User) => void;
+  onDeleteMessage?: (messageId: string) => void;
 }
 
 export default function MessageItem({
   msg, sender, currentUserId, showUnreadSeparator, users,
-  onToggleReaction, onUsernameClick,
+  roles, canManageMessages,
+  onToggleReaction, onUsernameClick, onDeleteMessage,
 }: Props) {
+  const senderDisplay = sender ? getUserDisplayRole(sender) : {};
+  const canDelete = msg.userId === currentUserId || canManageMessages;
   const [hovered, setHovered] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -58,18 +65,18 @@ export default function MessageItem({
         <div style={styles.messageBody}>
           <div style={styles.messageHeader}>
             <span
-              style={styles.username}
+              style={{ ...styles.username, ...(senderDisplay.color ? { color: senderDisplay.color } : {}) }}
               onClick={(e) => {
                 if (sender) onUsernameClick(e, sender);
               }}
             >
-              {msg.username}
+              {senderDisplay.icon ? `${senderDisplay.icon} ` : ""}{msg.username}
             </span>
             <span style={styles.timestamp}>
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <MessageContent content={msg.content} users={users} />
+          <MessageContent content={msg.content} users={users} roles={roles} />
           {msg.reactions && msg.reactions.length > 0 && (
             <div style={styles.reactionsRow}>
               {msg.reactions.map((r) => (
@@ -85,13 +92,24 @@ export default function MessageItem({
           )}
         </div>
         {hovered && (
-          <button
-            style={styles.reactionBtn}
-            onClick={() => setPickerOpen((v) => !v)}
-            aria-label="Add reaction"
-          >
-            <FaceSmileIcon style={{ width: 18, height: 18 }} />
-          </button>
+          <div style={styles.hoverActions}>
+            {canDelete && onDeleteMessage && (
+              <button
+                style={styles.reactionBtn}
+                onClick={() => onDeleteMessage(msg.id)}
+                aria-label="Delete message"
+              >
+                <TrashIcon style={{ width: 18, height: 18 }} />
+              </button>
+            )}
+            <button
+              style={styles.reactionBtn}
+              onClick={() => setPickerOpen((v) => !v)}
+              aria-label="Add reaction"
+            >
+              <FaceSmileIcon style={{ width: 18, height: 18 }} />
+            </button>
+          </div>
         )}
       </div>
       {pickerOpen && (
@@ -194,10 +212,14 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--text-secondary)",
     fontSize: 12,
   },
-  reactionBtn: {
+  hoverActions: {
     position: "absolute" as const,
     top: 2,
     right: 2,
+    display: "flex",
+    gap: 2,
+  },
+  reactionBtn: {
     background: "var(--bg-tertiary)",
     border: "1px solid var(--border)",
     borderRadius: 4,

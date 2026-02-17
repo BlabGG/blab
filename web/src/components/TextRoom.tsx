@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, User, Conversation } from "../types";
-import { listUsers } from "../api/client";
+import { listUsers, deleteMessage } from "../api/client";
 import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
 import AddMembersModal from "./AddMembersModal";
 import MentionAutocomplete from "./MentionAutocomplete";
@@ -9,6 +9,7 @@ import UserPopover from "./UserPopover";
 import MessageItem from "./MessageItem";
 import RoomHeader from "./RoomHeader";
 import { useMessages } from "../hooks/useMessages";
+import { useApp } from "../contexts/AppContext";
 import { logError } from "../utils/logger";
 
 interface Props {
@@ -28,11 +29,21 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
   const [users, setUsers] = useState<User[]>([]);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const { roles, permissions } = useApp();
 
   const {
-    messages, hasMore, sending, shouldScroll, lastReadRef,
+    messages, setMessages, hasMore, sending, shouldScroll, lastReadRef,
     loadOlder, send, handleToggleReaction,
   } = useMessages({ roomId: room.id, lastReadMsgId, onMarkRead });
+
+  const handleDeleteMessage = useCallback(async (messageId: string) => {
+    try {
+      await deleteMessage(room.id, messageId);
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    } catch (e) {
+      logError("TextRoom.deleteMessage", e);
+    }
+  }, [room.id, setMessages]);
 
   useEffect(() => {
     listUsers().then(setUsers).catch((e) => logError("TextRoom.listUsers", e));
@@ -137,8 +148,11 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
               currentUserId={currentUserId}
               showUnreadSeparator={!!showSeparator}
               users={users}
+              roles={roles}
+              canManageMessages={permissions.manageMessages}
               onToggleReaction={handleToggleReaction}
               onUsernameClick={handleUsernameClick}
+              onDeleteMessage={handleDeleteMessage}
             />
           );
         })}
@@ -169,6 +183,7 @@ export default function TextRoom({ room, lastReadMsgId, onMarkRead, currentUserI
             handleSend({ preventDefault: () => { } } as React.FormEvent);
           }}
           users={users}
+          roles={roles}
           placeholder={
             room.type === "dm"
               ? conversation && conversation.members.length > 2

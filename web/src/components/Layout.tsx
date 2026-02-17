@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import { logout } from "../api/client";
 import { isElectron } from "../platform";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 import ServerList from "./ServerList";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
@@ -50,7 +51,9 @@ function LayoutInner({ children }: Props) {
   const {
     user, onLogout, onUserUpdate, currentRoomId,
     onSendMessage, serverName, onOpenServerSettings, onAddServer,
+    permissions, onOpenRolesSettings,
   } = useApp();
+  const userDisplay = getUserDisplayRole(user);
 
   const { open, openMembers, closeMembers, toggle, wide } = useMembersDrawer();
   const { sidebarOpen, openSidebar, toggleSidebar, closeSidebar, isMobile } = useSidebarDrawer();
@@ -125,16 +128,30 @@ function LayoutInner({ children }: Props) {
         </button>
         {showServerMenu && (
           <div style={styles.serverMenu}>
-            <button
-              className="ui-list-item"
-              onClick={() => {
-                setShowServerMenu(false);
-                onOpenServerSettings();
-              }}
-              style={styles.serverMenuItem}
-            >
-              Server Settings
-            </button>
+            {permissions.manageServerSettings && (
+              <button
+                className="ui-list-item"
+                onClick={() => {
+                  setShowServerMenu(false);
+                  onOpenServerSettings();
+                }}
+                style={styles.serverMenuItem}
+              >
+                Server Settings
+              </button>
+            )}
+            {permissions.manageRoles && (
+              <button
+                className="ui-list-item"
+                onClick={() => {
+                  setShowServerMenu(false);
+                  onOpenRolesSettings();
+                }}
+                style={styles.serverMenuItem}
+              >
+                Roles
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -147,7 +164,9 @@ function LayoutInner({ children }: Props) {
         >
           <Avatar user={user} size={32} />
         </button>
-        <span style={styles.username}>{user.username}</span>
+        <span style={{ ...styles.username, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}>
+          {userDisplay.icon ? `${userDisplay.icon} ` : ""}{user.username}
+        </span>
         <button onClick={handleLogout} style={styles.logoutBtn}>
           Logout
         </button>

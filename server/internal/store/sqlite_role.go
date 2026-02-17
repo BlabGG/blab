@@ -1,0 +1,369 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"banter/server/internal/model"
+)
+
+type SQLiteRoleStore struct {
+	db *sql.DB
+}
+
+func NewSQLiteRoleStore(db *sql.DB) *SQLiteRoleStore {
+	return &SQLiteRoleStore{db: db}
+}
+
+func (s *SQLiteRoleStore) Create(name, color, icon string, position int, displaySeparately, mentionable bool, perms model.RolePermissions) (*model.Role, error) {
+	var seq int
+	err := s.db.QueryRow("UPDATE role_seq SET value = value + 1 WHERE id = 1 RETURNING value").Scan(&seq)
+	if err != nil {
+		return nil, fmt.Errorf("increment role sequence: %w", err)
+	}
+
+	id := fmt.Sprintf("role_%d", seq)
+	now := time.Now()
+
+	_, err = s.db.Exec(
+		`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+		id, name, color, icon, position, boolToInt(displaySeparately), boolToInt(mentionable),
+		boolToInt(perms.ManageChannels), boolToInt(perms.ManageServerSettings),
+		boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("insert role: %w", err)
+	}
+
+	return &model.Role{
+		ID:                id,
+		Name:              name,
+		Color:             color,
+		Icon:              icon,
+		Position:          position,
+		DisplaySeparately: displaySeparately,
+		Mentionable:       mentionable,
+		IsSystem:          false,
+		Permissions:       perms,
+		CreatedAt:         now,
+	}, nil
+}
+
+func (s *SQLiteRoleStore) Get(id string) (*model.Role, error) {
+	r := &model.Role{}
+	var displaySep, mention, system int
+	var permCh, permSS, permR, permM int
+	err := s.db.QueryRow(
+		`SELECT id, name, color, icon, position, display_separately, mentionable, is_system,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at
+		 FROM roles WHERE id = ?`, id,
+	).Scan(&r.ID, &r.Name, &r.Color, &r.Icon, &r.Position, &displaySep, &mention, &system,
+		&permCh, &permSS, &permR, &permM, &r.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query role: %w", err)
+	}
+	r.DisplaySeparately = displaySep == 1
+	r.Mentionable = mention == 1
+	r.IsSystem = system == 1
+	r.Permissions = model.RolePermissions{
+		ManageChannels:       permCh == 1,
+		ManageServerSettings: permSS == 1,
+		ManageRoles:          permR == 1,
+		ManageMessages:       permM == 1,
+	}
+	return r, nil
+}
+
+func (s *SQLiteRoleStore) GetByName(name string) (*model.Role, error) {
+	r := &model.Role{}
+	var displaySep, mention, system int
+	var permCh, permSS, permR, permM int
+	err := s.db.QueryRow(
+		`SELECT id, name, color, icon, position, display_separately, mentionable, is_system,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at
+		 FROM roles WHERE name = ?`, name,
+	).Scan(&r.ID, &r.Name, &r.Color, &r.Icon, &r.Position, &displaySep, &mention, &system,
+		&permCh, &permSS, &permR, &permM, &r.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query role by name: %w", err)
+	}
+	r.DisplaySeparately = displaySep == 1
+	r.Mentionable = mention == 1
+	r.IsSystem = system == 1
+	r.Permissions = model.RolePermissions{
+		ManageChannels:       permCh == 1,
+		ManageServerSettings: permSS == 1,
+		ManageRoles:          permR == 1,
+		ManageMessages:       permM == 1,
+	}
+	return r, nil
+}
+
+func (s *SQLiteRoleStore) List() ([]*model.Role, error) {
+	rows, err := s.db.Query(
+		`SELECT id, name, color, icon, position, display_separately, mentionable, is_system,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at
+		 FROM roles ORDER BY position ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("list roles: %w", err)
+	}
+	defer rows.Close()
+
+	var roles []*model.Role
+	for rows.Next() {
+		r := &model.Role{}
+		var displaySep, mention, system int
+		var permCh, permSS, permR, permM int
+		if err := rows.Scan(&r.ID, &r.Name, &r.Color, &r.Icon, &r.Position, &displaySep, &mention, &system,
+			&permCh, &permSS, &permR, &permM, &r.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan role: %w", err)
+		}
+		r.DisplaySeparately = displaySep == 1
+		r.Mentionable = mention == 1
+		r.IsSystem = system == 1
+		r.Permissions = model.RolePermissions{
+			ManageChannels:       permCh == 1,
+			ManageServerSettings: permSS == 1,
+			ManageRoles:          permR == 1,
+			ManageMessages:       permM == 1,
+		}
+		roles = append(roles, r)
+	}
+	if roles == nil {
+		roles = []*model.Role{}
+	}
+	return roles, rows.Err()
+}
+
+func (s *SQLiteRoleStore) Update(role *model.Role) error {
+	_, err := s.db.Exec(
+		`UPDATE roles SET name=?, color=?, icon=?, position=?, display_separately=?, mentionable=?,
+			perm_manage_channels=?, perm_manage_server_settings=?, perm_manage_roles=?, perm_manage_messages=?
+		 WHERE id=?`,
+		role.Name, role.Color, role.Icon, role.Position,
+		boolToInt(role.DisplaySeparately), boolToInt(role.Mentionable),
+		boolToInt(role.Permissions.ManageChannels), boolToInt(role.Permissions.ManageServerSettings),
+		boolToInt(role.Permissions.ManageRoles), boolToInt(role.Permissions.ManageMessages),
+		role.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("update role: %w", err)
+	}
+	return nil
+}
+
+func (s *SQLiteRoleStore) Delete(id string) error {
+	// Check if system role
+	var isSystem int
+	err := s.db.QueryRow("SELECT is_system FROM roles WHERE id = ?", id).Scan(&isSystem)
+	if err == sql.ErrNoRows {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("check system role: %w", err)
+	}
+	if isSystem == 1 {
+		return errors.New("cannot delete system role")
+	}
+
+	res, err := s.db.Exec("DELETE FROM roles WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("delete role: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *SQLiteRoleStore) Reorder(ids []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare("UPDATE roles SET position = ? WHERE id = ?")
+	if err != nil {
+		return fmt.Errorf("prepare reorder: %w", err)
+	}
+	defer stmt.Close()
+
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, id); err != nil {
+			return fmt.Errorf("reorder role %s: %w", id, err)
+		}
+	}
+
+	return tx.Commit()
+}
+
+func (s *SQLiteRoleStore) AddMember(roleID, userID string) error {
+	_, err := s.db.Exec(
+		"INSERT OR IGNORE INTO role_members (role_id, user_id) VALUES (?, ?)",
+		roleID, userID,
+	)
+	if err != nil {
+		return fmt.Errorf("add role member: %w", err)
+	}
+	return nil
+}
+
+func (s *SQLiteRoleStore) RemoveMember(roleID, userID string) error {
+	res, err := s.db.Exec(
+		"DELETE FROM role_members WHERE role_id = ? AND user_id = ?",
+		roleID, userID,
+	)
+	if err != nil {
+		return fmt.Errorf("remove role member: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *SQLiteRoleStore) GetMembers(roleID string) ([]string, error) {
+	rows, err := s.db.Query("SELECT user_id FROM role_members WHERE role_id = ?", roleID)
+	if err != nil {
+		return nil, fmt.Errorf("get role members: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan role member: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return ids, rows.Err()
+}
+
+func (s *SQLiteRoleStore) GetRolesForUser(userID string) ([]*model.UserRole, error) {
+	rows, err := s.db.Query(
+		`SELECT r.id, r.name, r.color, r.icon, r.position
+		 FROM roles r
+		 JOIN role_members rm ON rm.role_id = r.id
+		 WHERE rm.user_id = ?
+		 ORDER BY r.position ASC`, userID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get roles for user: %w", err)
+	}
+	defer rows.Close()
+
+	var roles []*model.UserRole
+	for rows.Next() {
+		ur := &model.UserRole{}
+		if err := rows.Scan(&ur.ID, &ur.Name, &ur.Color, &ur.Icon, &ur.Position); err != nil {
+			return nil, fmt.Errorf("scan user role: %w", err)
+		}
+		roles = append(roles, ur)
+	}
+	if roles == nil {
+		roles = []*model.UserRole{}
+	}
+	return roles, rows.Err()
+}
+
+func (s *SQLiteRoleStore) GetRolesForUsers(userIDs []string) (map[string][]*model.UserRole, error) {
+	if len(userIDs) == 0 {
+		return map[string][]*model.UserRole{}, nil
+	}
+
+	placeholders := make([]string, len(userIDs))
+	args := make([]interface{}, len(userIDs))
+	for i, id := range userIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+
+	query := fmt.Sprintf(
+		`SELECT rm.user_id, r.id, r.name, r.color, r.icon, r.position
+		 FROM roles r
+		 JOIN role_members rm ON rm.role_id = r.id
+		 WHERE rm.user_id IN (%s)
+		 ORDER BY r.position ASC`,
+		strings.Join(placeholders, ","),
+	)
+
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get roles for users: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string][]*model.UserRole)
+	for rows.Next() {
+		var userID string
+		ur := &model.UserRole{}
+		if err := rows.Scan(&userID, &ur.ID, &ur.Name, &ur.Color, &ur.Icon, &ur.Position); err != nil {
+			return nil, fmt.Errorf("scan user role: %w", err)
+		}
+		result[userID] = append(result[userID], ur)
+	}
+	return result, rows.Err()
+}
+
+func (s *SQLiteRoleStore) UserHasPermission(userID string, permission string) (bool, error) {
+	var col string
+	switch permission {
+	case "manage_channels":
+		col = "perm_manage_channels"
+	case "manage_server_settings":
+		col = "perm_manage_server_settings"
+	case "manage_roles":
+		col = "perm_manage_roles"
+	case "manage_messages":
+		col = "perm_manage_messages"
+	default:
+		return false, fmt.Errorf("unknown permission: %s", permission)
+	}
+
+	query := fmt.Sprintf(
+		`SELECT COUNT(*) FROM roles r
+		 JOIN role_members rm ON rm.role_id = r.id
+		 WHERE rm.user_id = ? AND r.%s = 1`, col,
+	)
+
+	var count int
+	err := s.db.QueryRow(query, userID).Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("check permission: %w", err)
+	}
+	return count > 0, nil
+}
+
+func (s *SQLiteRoleStore) MemberCount(roleID string) (int, error) {
+	var count int
+	err := s.db.QueryRow("SELECT COUNT(*) FROM role_members WHERE role_id = ?", roleID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("count role members: %w", err)
+	}
+	return count, nil
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

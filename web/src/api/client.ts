@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings, LoginResponse } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings, LoginResponse, Role, RolePermissions } from "../types";
 import type { ServerApiClient } from "./serverClient";
 
 const API_BASE = "/api";
@@ -279,6 +279,78 @@ export function unsubscribePush(endpoint: string): Promise<void> {
     method: "DELETE",
     body: JSON.stringify({ endpoint }),
   });
+}
+
+// Roles
+
+export function listRoles(): Promise<Role[]> {
+  return request<Role[]>("/roles");
+}
+
+export function createRole(data: {
+  name: string;
+  color?: string;
+  icon?: string;
+  position?: number;
+  displaySeparately?: boolean;
+  mentionable?: boolean;
+  permissions?: Partial<RolePermissions>;
+}): Promise<Role> {
+  return request<Role>("/roles", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function getRole(roleID: string): Promise<Role> {
+  return request<Role>(`/roles/${roleID}`);
+}
+
+export function updateRole(roleID: string, data: Partial<{
+  name: string;
+  color: string;
+  icon: string;
+  position: number;
+  displaySeparately: boolean;
+  mentionable: boolean;
+  permissions: RolePermissions;
+}>): Promise<Role> {
+  return request<Role>(`/roles/${roleID}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteRole(roleID: string): Promise<void> {
+  return request<void>(`/roles/${roleID}`, { method: "DELETE" });
+}
+
+export function reorderRoles(roleIds: string[]): Promise<void> {
+  return request<void>("/roles/order", {
+    method: "PUT",
+    body: JSON.stringify({ roleIds }),
+  });
+}
+
+export function listRoleMembers(roleID: string): Promise<string[]> {
+  return request<string[]>(`/roles/${roleID}/members`);
+}
+
+export function addRoleMember(roleID: string, userId: string): Promise<void> {
+  return request<void>(`/roles/${roleID}/members`, {
+    method: "POST",
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export function removeRoleMember(roleID: string, userId: string): Promise<void> {
+  return request<void>(`/roles/${roleID}/members/${userId}`, { method: "DELETE" });
+}
+
+// Message Delete
+
+export function deleteMessage(roomID: string, messageID: string): Promise<void> {
+  return request<void>(`/rooms/${roomID}/messages/${messageID}`, { method: "DELETE" });
 }
 
 // Voice Status

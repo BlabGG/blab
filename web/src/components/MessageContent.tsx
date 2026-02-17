@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { User } from "../types";
+import type { User, Role } from "../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "./UserPopover";
+import { getUserDisplayRole } from "../utils/roleDisplay";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const MAX_EMBEDS = 5;
@@ -73,12 +74,16 @@ function parseContent(content: string, validUsernames: Set<string>): Segment[] {
 interface Props {
   content: string;
   users?: User[];
+  roles?: Role[];
 }
 
-export default function MessageContent({ content, users = [] }: Props) {
+export default function MessageContent({ content, users = [], roles = [] }: Props) {
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const validUsernames = new Set(users.map((u) => u.username));
-  const segments = parseContent(content, validUsernames);
+  // Also treat mentionable role names as valid mentions
+  const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
+  const allValidNames = new Set([...validUsernames, ...mentionableRoleNames]);
+  const segments = parseContent(content, allValidNames);
   const urls = segments.filter((s) => s.type === "url").map((s) => s.value);
   const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
   const youtubeUrls = youtubeData.filter((d) => d.yt !== null);
@@ -101,6 +106,19 @@ export default function MessageContent({ content, users = [] }: Props) {
     }
   };
 
+  const getMentionColor = (name: string): string | undefined => {
+    // Check if it's a role mention
+    const role = roles.find((r) => r.name === name);
+    if (role && role.color) return role.color;
+    // Check user role color
+    const user = users.find((u) => u.username === name);
+    if (user) {
+      const display = getUserDisplayRole(user);
+      return display.color;
+    }
+    return undefined;
+  };
+
   return (
     <div className="message-content" style={styles.wrapper}>
       <div style={styles.text}>
@@ -111,7 +129,13 @@ export default function MessageContent({ content, users = [] }: Props) {
             <button
               key={i}
               type="button"
-              style={styles.mention}
+              style={{
+                ...styles.mention,
+                ...(getMentionColor(seg.value) ? {
+                  color: getMentionColor(seg.value),
+                  backgroundColor: `${getMentionColor(seg.value)}22`,
+                } : {}),
+              }}
               aria-label={`View profile for ${seg.value}`}
               onClick={(e) => handleMentionClick(e, seg.value)}
             >
