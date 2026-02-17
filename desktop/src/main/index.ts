@@ -13,6 +13,42 @@ const appIcon = nativeImage.createFromPath(
   join(__dirname, "../../build/icon.png"),
 );
 
+function createInsetIcon(icon: nativeImage, scale = 0.86): nativeImage {
+  if (icon.isEmpty()) return icon;
+
+  const { width, height } = icon.getSize();
+  if (width <= 0 || height <= 0) return icon;
+
+  const clampedScale = Math.min(Math.max(scale, 0.1), 1);
+  if (clampedScale === 1) return icon;
+
+  const innerWidth = Math.max(1, Math.round(width * clampedScale));
+  const innerHeight = Math.max(1, Math.round(height * clampedScale));
+  const insetX = Math.floor((width - innerWidth) / 2);
+  const insetY = Math.floor((height - innerHeight) / 2);
+
+  const resized = icon.resize({
+    width: innerWidth,
+    height: innerHeight,
+    quality: "best",
+  });
+  const resizedBitmap = resized.toBitmap();
+  const outputBitmap = Buffer.alloc(width * height * 4, 0);
+
+  // Blend by row into a transparent canvas to reduce visual dock size.
+  for (let y = 0; y < innerHeight; y += 1) {
+    const srcStart = y * innerWidth * 4;
+    const srcEnd = srcStart + innerWidth * 4;
+    const destStart = ((y + insetY) * width + insetX) * 4;
+    resizedBitmap.copy(outputBitmap, destStart, srcStart, srcEnd);
+  }
+
+  return nativeImage.createFromBitmap(outputBitmap, {
+    width,
+    height,
+  });
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -53,7 +89,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (process.platform === "darwin" && app.dock && !appIcon.isEmpty()) {
-    app.dock.setIcon(appIcon);
+    app.dock.setIcon(createInsetIcon(appIcon));
   }
 
   // Auto-grant microphone and camera permissions for LiveKit
