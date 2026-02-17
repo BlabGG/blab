@@ -68,8 +68,8 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
         );
       })}
       <div style={mobileInSidebar ? styles.mobileSeparator : styles.separator} />
-      <button className="ui-icon-btn" onClick={onAddServer} style={styles.addBtn} title="Add a server" aria-label="Add server">
-        <PlusIcon style={{ width: 18, height: 18 }} />
+      <button onClick={onAddServer} style={styles.addBtn} title="Add a server" aria-label="Add server">
+        <PlusIcon style={{ width: 28, height: 28 }} strokeWidth={3} />
       </button>
       {contextMenu && (
         <>
@@ -145,9 +145,9 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 1,
   },
   addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 18,
+    width: 46,
+    height: 46,
+    borderRadius: 20,
     border: "1px solid var(--border)",
     background: "var(--surface-1)",
     color: "var(--accent)",
