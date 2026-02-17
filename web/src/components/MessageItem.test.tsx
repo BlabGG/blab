@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MessageItem from "./MessageItem";
-import type { Message, User } from "../types";
+import type { Message, User, Role } from "../types";
 
 vi.mock("./MessageContent", () => ({
   default: ({ content }: { content: string }) => <span data-testid="content">{content}</span>,
@@ -30,11 +30,19 @@ const baseMsg: Message = {
 };
 
 const users: User[] = [
-  { id: "u1", username: "alice", createdAt: "" },
+  { id: "u1", username: "alice", createdAt: "", roles: [{ id: "role_1", name: "Admin", color: "#ff0000", icon: "⭐", position: 0 }] },
   { id: "u2", username: "bob", createdAt: "" },
 ];
 
 const sender = users[0];
+
+const testRoles: Role[] = [
+  {
+    id: "role_1", name: "Admin", color: "#ff0000", icon: "⭐", position: 0,
+    displaySeparately: true, mentionable: false, isSystem: false, createdAt: "",
+    permissions: { manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true },
+  },
+];
 
 describe("MessageItem", () => {
   it("displays username, timestamp, and content", () => {
@@ -50,7 +58,7 @@ describe("MessageItem", () => {
       />,
     );
 
-    expect(screen.getAllByText("alice").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/alice/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByTestId("content")).toHaveTextContent("Hello world");
   });
 
@@ -113,5 +121,86 @@ describe("MessageItem", () => {
     );
 
     expect(screen.getByText("unread")).toBeInTheDocument();
+  });
+
+  it("applies role color to username", () => {
+    render(
+      <MessageItem
+        msg={baseMsg}
+        sender={sender}
+        currentUserId="u2"
+        showUnreadSeparator={false}
+        users={users}
+        roles={testRoles}
+        onToggleReaction={vi.fn()}
+        onUsernameClick={vi.fn()}
+      />,
+    );
+
+    const usernameEl = screen.getAllByText(/alice/).find(
+      (el) => el.style.color === "rgb(255, 0, 0)",
+    );
+    expect(usernameEl).toBeTruthy();
+  });
+
+  it("shows role icon after username", () => {
+    render(
+      <MessageItem
+        msg={baseMsg}
+        sender={sender}
+        currentUserId="u2"
+        showUnreadSeparator={false}
+        users={users}
+        roles={testRoles}
+        onToggleReaction={vi.fn()}
+        onUsernameClick={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/⭐/)).toBeInTheDocument();
+  });
+
+  it("shows delete button on hover when canManageMessages is true", async () => {
+    const onDelete = vi.fn();
+
+    render(
+      <MessageItem
+        msg={baseMsg}
+        sender={sender}
+        currentUserId="u2"
+        showUnreadSeparator={false}
+        users={users}
+        canManageMessages={true}
+        onToggleReaction={vi.fn()}
+        onUsernameClick={vi.fn()}
+        onDeleteMessage={onDelete}
+      />,
+    );
+
+    await userEvent.hover(screen.getByTestId("content").closest("[style]")!);
+    const deleteBtn = screen.queryByLabelText("Delete message");
+    expect(deleteBtn).toBeInTheDocument();
+  });
+
+  it("calls onDeleteMessage when delete button is clicked", async () => {
+    const onDelete = vi.fn();
+
+    render(
+      <MessageItem
+        msg={baseMsg}
+        sender={sender}
+        currentUserId="u1"
+        showUnreadSeparator={false}
+        users={users}
+        canManageMessages={true}
+        onToggleReaction={vi.fn()}
+        onUsernameClick={vi.fn()}
+        onDeleteMessage={onDelete}
+      />,
+    );
+
+    await userEvent.hover(screen.getByTestId("content").closest("[style]")!);
+    await userEvent.click(screen.getByLabelText("Delete message"));
+    expect(onDelete).toHaveBeenCalledWith("m1");
   });
 });

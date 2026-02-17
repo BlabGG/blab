@@ -86,4 +86,67 @@ describe("useNavigation", () => {
       expect.objectContaining({ name: "general" }),
     );
   });
+
+  it("settingsView starts as null", async () => {
+    const { result } = renderHook(() => useNavigation());
+    await act(async () => {});
+
+    expect(result.current.settingsView).toBeNull();
+  });
+
+  it("setSettingsView sets the view and clears settingsRoom", async () => {
+    const { result } = renderHook(() => useNavigation());
+    await act(async () => {});
+
+    act(() => {
+      result.current.setSettingsRoom({
+        id: "r1", name: "general", type: "text", position: 0, createdAt: "",
+      });
+    });
+    expect(result.current.settingsRoom).not.toBeNull();
+
+    act(() => {
+      result.current.setSettingsView("serverSettings");
+    });
+
+    expect(result.current.settingsView).toBe("serverSettings");
+    expect(result.current.settingsRoom).toBeNull();
+  });
+
+  it("setSettingsRoom clears settingsView", async () => {
+    const { result } = renderHook(() => useNavigation());
+    await act(async () => {});
+
+    act(() => {
+      result.current.setSettingsView("rolesSettings");
+    });
+    expect(result.current.settingsView).toBe("rolesSettings");
+
+    act(() => {
+      result.current.setSettingsRoom({
+        id: "r1", name: "general", type: "text", position: 0, createdAt: "",
+      });
+    });
+
+    expect(result.current.settingsRoom).not.toBeNull();
+    expect(result.current.settingsView).toBeNull();
+  });
+
+  it("navigateToRoom clears both settingsRoom and settingsView", async () => {
+    const { result } = renderHook(() => useNavigation());
+    await act(async () => {});
+
+    act(() => {
+      result.current.setSettingsView("serverSettings");
+    });
+
+    act(() => {
+      result.current.navigateToRoom({
+        id: "r1", name: "general", type: "text", position: 0, createdAt: "",
+      });
+    });
+
+    expect(result.current.settingsView).toBeNull();
+    expect(result.current.settingsRoom).toBeNull();
+  });
 });

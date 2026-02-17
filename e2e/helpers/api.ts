@@ -150,6 +150,133 @@ async function updateServerSettings(
   });
 }
 
+// Roles
+
+interface Role {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  position: number;
+  displaySeparately: boolean;
+  mentionable: boolean;
+  isSystem: boolean;
+  permissions: {
+    manageChannels: boolean;
+    manageServerSettings: boolean;
+    manageRoles: boolean;
+    manageMessages: boolean;
+  };
+  createdAt: string;
+}
+
+async function listRoles(
+  request: APIRequestContext,
+  token: string
+): Promise<Role[]> {
+  const res = await request.get(`${API_BASE}/api/roles`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return (await res.json()) as Role[];
+}
+
+async function createRole(
+  request: APIRequestContext,
+  token: string,
+  data: {
+    name: string;
+    color?: string;
+    icon?: string;
+    position?: number;
+    displaySeparately?: boolean;
+    mentionable?: boolean;
+    permissions?: Partial<Role['permissions']>;
+  }
+): Promise<Role> {
+  const res = await request.post(`${API_BASE}/api/roles`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data,
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Create role failed (${res.status()}): ${body}`);
+  }
+  return (await res.json()) as Role;
+}
+
+async function updateRole(
+  request: APIRequestContext,
+  token: string,
+  roleId: string,
+  data: Partial<Omit<Role, 'id' | 'createdAt' | 'isSystem'>>
+): Promise<Role> {
+  const res = await request.patch(`${API_BASE}/api/roles/${roleId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data,
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Update role failed (${res.status()}): ${body}`);
+  }
+  return (await res.json()) as Role;
+}
+
+async function deleteRole(
+  request: APIRequestContext,
+  token: string,
+  roleId: string
+): Promise<void> {
+  const res = await request.delete(`${API_BASE}/api/roles/${roleId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Delete role failed (${res.status()}): ${body}`);
+  }
+}
+
+async function addRoleMember(
+  request: APIRequestContext,
+  token: string,
+  roleId: string,
+  userId: string
+): Promise<void> {
+  const res = await request.post(`${API_BASE}/api/roles/${roleId}/members`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { userId },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Add role member failed (${res.status()}): ${body}`);
+  }
+}
+
+async function removeRoleMember(
+  request: APIRequestContext,
+  token: string,
+  roleId: string,
+  userId: string
+): Promise<void> {
+  const res = await request.delete(`${API_BASE}/api/roles/${roleId}/members/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Remove role member failed (${res.status()}): ${body}`);
+  }
+}
+
+async function listRoleMembers(
+  request: APIRequestContext,
+  token: string,
+  roleId: string
+): Promise<string[]> {
+  const res = await request.get(`${API_BASE}/api/roles/${roleId}/members`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return (await res.json()) as string[];
+}
+
 export {
   createRoom,
   listRooms,
@@ -160,7 +287,15 @@ export {
   createConversation,
   addConversationMembers,
   updateServerSettings,
+  listRoles,
+  createRole,
+  updateRole,
+  deleteRole,
+  addRoleMember,
+  removeRoleMember,
+  listRoleMembers,
   type Room,
   type Message,
   type Conversation,
+  type Role,
 };
