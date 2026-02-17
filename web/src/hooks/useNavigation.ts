@@ -4,9 +4,22 @@ import { listRooms, getRoom } from "../api/client";
 import { useVoice } from "../components/VoiceContext";
 import { logError } from "../utils/logger";
 
+type SettingsView = "serverSettings" | "rolesSettings" | null;
+
 export function useNavigation() {
   const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
-  const [settingsRoom, setSettingsRoom] = useState<Room | null>(null);
+  const [settingsRoom, _setSettingsRoom] = useState<Room | null>(null);
+  const [settingsView, _setSettingsView] = useState<SettingsView>(null);
+
+  const setSettingsRoom = useCallback((room: Room | null) => {
+    _setSettingsRoom(room);
+    if (room) _setSettingsView(null);
+  }, []);
+
+  const setSettingsView = useCallback((view: SettingsView) => {
+    _setSettingsView(view);
+    if (view) _setSettingsRoom(null);
+  }, []);
   const { voiceRoom, joinVoice, leaveVoice } = useVoice();
   const currentRoomRef = useRef(currentRoom);
   currentRoomRef.current = currentRoom;
@@ -120,6 +133,7 @@ export function useNavigation() {
   const navigateToRoom = useCallback(
     (room: Room) => {
       setSettingsRoom(null);
+      _setSettingsView(null);
       if (room.type === "voice") {
         if (voiceRoom?.id !== room.id) {
           joinVoice(room);
@@ -163,6 +177,8 @@ export function useNavigation() {
     setCurrentRoom,
     settingsRoom,
     setSettingsRoom,
+    settingsView,
+    setSettingsView,
     currentRoomRef,
     navigateToRoom,
     navigateToDM,
