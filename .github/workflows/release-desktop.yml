@@ -55,16 +55,25 @@ jobs:
 
       - name: Package and publish
         working-directory: desktop
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-        run: npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
+          _CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          _CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          _APPLE_ID: ${{ secrets.APPLE_ID }}
+          _APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          _WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          _WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          [ -n "$_CSC_LINK" ] && export CSC_LINK="$_CSC_LINK"
+          [ -n "$_CSC_KEY_PASSWORD" ] && export CSC_KEY_PASSWORD="$_CSC_KEY_PASSWORD"
+          [ -n "$_APPLE_ID" ] && export APPLE_ID="$_APPLE_ID"
+          [ -n "$_APPLE_APP_SPECIFIC_PASSWORD" ] && export APPLE_APP_SPECIFIC_PASSWORD="$_APPLE_APP_SPECIFIC_PASSWORD"
+          [ -n "$_APPLE_TEAM_ID" ] && export APPLE_TEAM_ID="$_APPLE_TEAM_ID"
+          [ -n "$_WIN_CSC_LINK" ] && export WIN_CSC_LINK="$_WIN_CSC_LINK"
+          [ -n "$_WIN_CSC_KEY_PASSWORD" ] && export WIN_CSC_KEY_PASSWORD="$_WIN_CSC_KEY_PASSWORD"
+          npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
