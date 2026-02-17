@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import { logout } from "../api/client";
+import { isElectron } from "../platform";
 import ServerList from "./ServerList";
 import RoomList from "./RoomList";
 import MemberList from "./MemberList";
