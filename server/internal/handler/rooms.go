@@ -60,8 +60,9 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Name string `json:"name"`
-		Type string `json:"type"`
+		Name       string `json:"name"`
+		Type       string `json:"type"`
+		CategoryID string `json:"categoryId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
@@ -83,7 +84,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	room, err := h.store.Create(req.Name, req.Type)
+	room, err := h.store.Create(req.Name, req.Type, req.CategoryID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create room")
 		return
@@ -120,12 +121,13 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name         string `json:"name"`
 		AudioQuality string `json:"audioQuality"`
+		CategoryID   string `json:"categoryId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	room, err := h.store.Update(id, req.Name, req.AudioQuality)
+	room, err := h.store.Update(id, req.Name, req.AudioQuality, req.CategoryID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return

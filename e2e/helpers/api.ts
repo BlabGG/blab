@@ -8,6 +8,15 @@ interface Room {
   name: string;
   type: string;
   position: number;
+  categoryId?: string;
+}
+
+interface Category {
+  id: string;
+  name: string;
+  position: number;
+  isSystem: boolean;
+  createdAt: string;
 }
 
 interface Message {
@@ -28,13 +37,14 @@ async function createRoom(
   request: APIRequestContext,
   token: string,
   name: string,
-  type: 'text' | 'voice' = 'text'
+  type: 'text' | 'voice' = 'text',
+  categoryId?: string
 ): Promise<Room> {
   // Room creation requires manage_channels – use admin token
   const admin = await getAdminToken(request);
   const res = await request.post(`${API_BASE}/api/rooms`, {
     headers: { Authorization: `Bearer ${admin.token}` },
-    data: { name, type },
+    data: { name, type, ...(categoryId ? { categoryId } : {}) },
   });
   if (!res.ok()) {
     const body = await res.text();
@@ -286,6 +296,80 @@ async function listRoleMembers(
   return (await res.json()) as string[];
 }
 
+// Categories
+
+async function listCategories(
+  request: APIRequestContext,
+  token: string
+): Promise<Category[]> {
+  const res = await request.get(`${API_BASE}/api/categories`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return (await res.json()) as Category[];
+}
+
+async function createCategory(
+  request: APIRequestContext,
+  name: string
+): Promise<Category> {
+  const admin = await getAdminToken(request);
+  const res = await request.post(`${API_BASE}/api/categories`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+    data: { name },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Create category failed (${res.status()}): ${body}`);
+  }
+  return (await res.json()) as Category;
+}
+
+async function updateCategory(
+  request: APIRequestContext,
+  categoryId: string,
+  data: { name: string }
+): Promise<Category> {
+  const admin = await getAdminToken(request);
+  const res = await request.patch(`${API_BASE}/api/categories/${categoryId}`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+    data,
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Update category failed (${res.status()}): ${body}`);
+  }
+  return (await res.json()) as Category;
+}
+
+async function deleteCategory(
+  request: APIRequestContext,
+  categoryId: string
+): Promise<void> {
+  const admin = await getAdminToken(request);
+  const res = await request.delete(`${API_BASE}/api/categories/${categoryId}`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Delete category failed (${res.status()}): ${body}`);
+  }
+}
+
+async function reorderCategories(
+  request: APIRequestContext,
+  ids: string[]
+): Promise<void> {
+  const admin = await getAdminToken(request);
+  const res = await request.put(`${API_BASE}/api/categories/order`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+    data: { categoryIDs: ids },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Reorder categories failed (${res.status()}): ${body}`);
+  }
+}
+
 // Admin helper – reads the admin credentials written by global-setup.ts.
 // Falls back to login if the file is missing (e.g. running a single test).
 const ADMIN_FILE = path.join(__dirname, '..', '.tmp', 'admin.json');
@@ -349,8 +433,14 @@ export {
   listRoleMembers,
   getAdminToken,
   grantSuperAdmin,
+  listCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  reorderCategories,
   type Room,
   type Message,
   type Conversation,
   type Role,
+  type Category,
 };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParticipants, useRoomContext } from "@livekit/components-react";
-import type { Room, Participant } from "../types";
+import type { Room, Participant, Category } from "../types";
 import { useVoice } from "./VoiceContext";
 import { useRooms } from "../hooks/useRooms";
 import { useUsers } from "../hooks/useUsers";
@@ -19,13 +19,14 @@ export default function RoomList() {
   const {
     currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice,
     hasUnread, getMentionCount, user, conversations, permissions,
+    categories, onOpenCategorySettings, onOpenCreateCategory,
   } = useApp();
 
   const { voiceRoom } = useVoice();
   const lkParticipants = useParticipants();
   const lkRoom = useRoomContext();
 
-  const { rooms, setRooms, textRooms, voiceRooms, voiceParticipants } = useRooms();
+  const { rooms, setRooms, voiceParticipants } = useRooms();
   const { users, usersByName } = useUsers();
   const { speakingSet } = useSpeakingTracker(lkRoom);
   useTrackStatusReporter(lkRoom, voiceRoom);
@@ -43,6 +44,11 @@ export default function RoomList() {
   };
 
   const localIdentity = lkRoom.localParticipant?.identity || undefined;
+
+  // Non-DM categories sorted by position
+  const nonDmCategories = [...categories]
+    .filter((c) => !c.isSystem || c.id !== "cat_dm")
+    .sort((a, b) => a.position - b.position);
 
   const sectionProps = {
     currentRoomId,
@@ -69,8 +75,16 @@ export default function RoomList() {
   return (
     <div style={styles.container}>
       <div style={styles.list}>
-        <RoomSection title="Text Channels" section="text" rooms={textRooms} {...sectionProps} />
-        <RoomSection title="Voice Channels" section="voice" rooms={voiceRooms} {...sectionProps} />
+        {nonDmCategories.map((cat: Category) => (
+          <RoomSection
+            key={cat.id}
+            title={cat.name}
+            section={cat.id}
+            rooms={rooms.filter((r) => r.categoryId === cat.id).sort((a, b) => a.position - b.position)}
+            onCategorySettings={permissions.manageChannels ? () => onOpenCategorySettings(cat) : undefined}
+            {...sectionProps}
+          />
+        ))}
         {conversations.length > 0 && (
           <>
             <h3 style={dmStyles.header}>Direct Messages</h3>
@@ -89,7 +103,12 @@ export default function RoomList() {
         )}
       </div>
       <VoiceStatusBar onLeave={onLeaveVoice} />
-      {permissions.manageChannels && <CreateRoomForm onRoomCreated={handleRoomCreated} />}
+      {permissions.manageChannels && (
+        <CreateRoomForm
+          onRoomCreated={handleRoomCreated}
+          categories={nonDmCategories}
+        />
+      )}
       {popover && (
         <ParticipantPopover
           participant={popover.participant}

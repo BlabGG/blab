@@ -58,6 +58,7 @@ func main() {
 	serverSettingsStore := store.NewSQLiteServerSettingsStore(db)
 	pushSubscriptionStore := store.NewSQLitePushSubscriptionStore(db)
 	roleStore := store.NewSQLiteRoleStore(db)
+	categoryStore := store.NewSQLiteCategoryStore(db)
 
 	go func() {
 		ticker := time.NewTicker(1 * time.Hour)
@@ -90,6 +91,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(userStore, userStore, serverSettingsStore, messageStore, roleStore, globalHub, chatHub)
 	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, roleStore, globalHub)
 	roleHandler := handler.NewRoleHandler(roleStore, globalHub)
+	categoryHandler := handler.NewCategoryHandler(categoryStore, roomStore, roleStore, globalHub)
 	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
@@ -192,6 +194,14 @@ func main() {
 			r.Get("/{roleID}/members", roleHandler.ListMembers)
 			r.Post("/{roleID}/members", roleHandler.AddMember)
 			r.Delete("/{roleID}/members/{userID}", roleHandler.RemoveMember)
+		})
+
+		r.Route("/api/categories", func(r chi.Router) {
+			r.Get("/", categoryHandler.List)
+			r.Post("/", categoryHandler.Create)
+			r.Put("/order", categoryHandler.Reorder)
+			r.Patch("/{categoryID}", categoryHandler.Update)
+			r.Delete("/{categoryID}", categoryHandler.Delete)
 		})
 
 		r.Get("/api/push/vapid-key", pushHandler.GetVAPIDKey)

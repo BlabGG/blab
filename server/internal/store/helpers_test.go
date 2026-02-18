@@ -113,6 +113,22 @@ CREATE TABLE role_members (
 );
 CREATE INDEX idx_role_members_user_id ON role_members(user_id);
 CREATE INDEX idx_roles_position ON roles(position);
+
+CREATE TABLE category_seq (
+   id    INTEGER PRIMARY KEY CHECK (id = 1),
+   value INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO category_seq (id, value) VALUES (1, 0);
+
+CREATE TABLE categories (
+   id         TEXT PRIMARY KEY,
+   name       TEXT NOT NULL,
+   position   INTEGER NOT NULL DEFAULT 0,
+   is_system  INTEGER NOT NULL DEFAULT 0,
+   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE rooms ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
 `
 
 func setupTestDB(t *testing.T) *sql.DB {
