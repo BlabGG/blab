@@ -243,9 +243,12 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
   return (
     <div ref={layoutRef} style={{ ...styles.layout, paddingTop: safeTop, paddingBottom: safeBottom }}>
       {!isMobile && (
-        <aside style={styles.sidebar}>
-          {sidebarContent}
-        </aside>
+        <>
+          <ServerList onAddServer={onAddServer} />
+          <aside style={styles.sidebar}>
+            {sidebarContent}
+          </aside>
+        </>
       )}
       {isMobile && (
         <>
@@ -342,6 +345,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
           api={api}
           categories={assignableCategories}
           onCreated={(room) => {
+            useServerStore.getState().addRoom(room);
             setShowCreateChannel(false);
             navigateToRoom(room);
           }}

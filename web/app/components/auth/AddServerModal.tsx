@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import type { SavedServer } from "../../types";
 import { ServerApiClient } from "../../services/api/client";
 import { useMultiServerStore } from "../../stores/multiServerStore";
+import { encodeServerUrl } from "../../utils/serverUrl";
 
 interface Props {
   onClose: () => void;
@@ -65,7 +66,7 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
       };
       addServer(server);
       onClose();
-      navigate(`/servers/${encodeURIComponent(serverUrl)}`);
+      navigate(`/servers/${encodeServerUrl(serverUrl)}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       if (msg.includes("409") || msg.includes("already taken")) {
