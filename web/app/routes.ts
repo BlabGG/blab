@@ -1,0 +1,14 @@
+import { type RouteConfig, index, route } from "@react-router/dev/routes";
+
+export default [
+  index("routes/_index.tsx"),
+  route("add-server", "routes/add-server.tsx"),
+  route("servers/:serverId", "routes/servers.$serverId.tsx", [
+    index("routes/servers.$serverId._index.tsx"),
+    route("channels/:roomId", "routes/servers.$serverId.channels.$roomId.tsx"),
+    route("channels/:roomId/settings", "routes/servers.$serverId.channels.$roomId.settings.tsx"),
+    route("dms/:conversationId", "routes/servers.$serverId.dms.$conversationId.tsx"),
+    route("settings", "routes/servers.$serverId.settings.tsx"),
+    route("settings/roles", "routes/servers.$serverId.settings.roles.tsx"),
+  ]),
+] satisfies RouteConfig;

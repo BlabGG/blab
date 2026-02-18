@@ -1,0 +1,113 @@
+[      83ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  146694ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  163902ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  168928ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  186486ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  364865ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  364877ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <RemixErrorBoundary location={{pathname:"...", ...}}>
+      <RouterProvider2 router={{basename:"/", ...}} unstable_useTransitions={undefined} onError={undefined}>
+        <RouterProvider flushSync={function} router={{basename:"/", ...}} unstable_useTransitions={undefined} ...>
+          <Router basename="/" location={{pathname:"...", ...}} navigationType="POP" navigator={{...}} ...>
+            <DataRoutes routes={[...]} future={{...}} state={{...}} onError={undefined}>
+              <RenderErrorBoundary location={{pathname:"...", ...}} revalidation="idle" component={<Layout>} ...>
+                <RenderedRoute match={{params:{}, ...}} routeContext={{outlet:null, ...}}>
+                  <Layout>
+                    <html
+                      lang="en"
+-                     style={{--app-height:"787px"}}
+                    >
+ @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=38004a5e:4072
+[  370421ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/:0
+[  370424ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <RemixErrorBoundary location={{pathname:"/", ...}}>
+      <RouterProvider2 router={{basename:"/", ...}} unstable_useTransitions={undefined} onError={undefined}>
+        <RouterProvider flushSync={function} router={{basename:"/", ...}} unstable_useTransitions={undefined} ...>
+          <Router basename="/" location={{pathname:"/", ...}} navigationType="POP" navigator={{...}} ...>
+            <DataRoutes routes={[...]} future={{...}} state={{...}} onError={undefined}>
+              <RenderErrorBoundary location={{pathname:"/", ...}} revalidation="idle" component={<Layout>} ...>
+                <RenderedRoute match={{params:{}, ...}} routeContext={{outlet:null, ...}}>
+                  <Layout>
+                    <html
+                      lang="en"
+-                     style={{--app-height:"787px"}}
+                    >
+ @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=38004a5e:4072
+[  524347ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  524363ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <RemixErrorBoundary location={{pathname:"...", ...}}>
+      <RouterProvider2 router={{basename:"/", ...}} unstable_useTransitions={undefined} onError={undefined}>
+        <RouterProvider flushSync={function} router={{basename:"/", ...}} unstable_useTransitions={undefined} ...>
+          <Router basename="/" location={{pathname:"...", ...}} navigationType="POP" navigator={{...}} ...>
+            <DataRoutes routes={[...]} future={{...}} state={{...}} onError={undefined}>
+              <RenderErrorBoundary location={{pathname:"...", ...}} revalidation="idle" component={<Layout>} ...>
+                <RenderedRoute match={{params:{}, ...}} routeContext={{outlet:null, ...}}>
+                  <Layout>
+                    <html
+                      lang="en"
+-                     style={{--app-height:"787px"}}
+                    >
+ @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=38004a5e:4072
+[  690631ms] [WARNING] <meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes"> @ http://localhost:5173/add-server:0
+[  690684ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <RemixErrorBoundary location={{pathname:"...", ...}}>
+      <RouterProvider2 router={{basename:"/", ...}} unstable_useTransitions={undefined} onError={undefined}>
+        <RouterProvider flushSync={function} router={{basename:"/", ...}} unstable_useTransitions={undefined} ...>
+          <Router basename="/" location={{pathname:"...", ...}} navigationType="POP" navigator={{...}} ...>
+            <DataRoutes routes={[...]} future={{...}} state={{...}} onError={undefined}>
+              <RenderErrorBoundary location={{pathname:"...", ...}} revalidation="idle" component={<Layout>} ...>
+                <RenderedRoute match={{params:{}, ...}} routeContext={{outlet:null, ...}}>
+                  <Layout>
+                    <html
+                      lang="en"
+-                     style={{--app-height:"787px"}}
+                    >
+ @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=9a0eb187:4072

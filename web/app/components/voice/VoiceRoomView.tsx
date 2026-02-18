@@ -1,0 +1,51 @@
+import type { Room } from "../../types";
+import { useVoiceStore } from "../../stores/voiceStore";
+import ParticipantList from "./ParticipantList";
+import ControlBar from "./ControlBar";
+import RoomHeader from "../shared/RoomHeader";
+
+interface Props {
+  room: Room;
+  onLeave: () => void;
+}
+
+export default function VoiceRoomView({ room, onLeave }: Props) {
+  const connecting = useVoiceStore((s) => s.connecting);
+  const error = useVoiceStore((s) => s.error);
+
+  if (error) {
+    return (
+      <div style={styles.center}>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
+        <button onClick={onLeave} style={styles.leaveBtn}>Back</button>
+      </div>
+    );
+  }
+
+  if (connecting) {
+    return (
+      <div style={styles.center}>
+        <p>Connecting to voice...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={styles.room}>
+      <RoomHeader showMembersToggle>
+        <span style={styles.icon}>{"\uD83D\uDD0A"}</span>
+        <h2 style={styles.title}>{room.name}</h2>
+      </RoomHeader>
+      <ParticipantList />
+      <ControlBar onLeave={onLeave} />
+    </div>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  room: { display: "flex", flexDirection: "column", height: "100%" },
+  icon: { color: "var(--text-muted)", fontSize: 16, display: "inline-flex", alignItems: "center" },
+  title: { fontSize: 17, fontWeight: 650, color: "var(--text-strong)" },
+  center: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 16 },
+  leaveBtn: { background: "var(--accent)", color: "white", padding: "9px 20px", borderRadius: "var(--radius-sm)" },
+};

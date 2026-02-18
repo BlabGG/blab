@@ -34,7 +34,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        "@web": resolve(__dirname, "../web/src"),
+        "@web": resolve(__dirname, "../web/app"),
       },
     },
     plugins: [react()],

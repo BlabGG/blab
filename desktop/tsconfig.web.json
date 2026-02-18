@@ -6,20 +6,28 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
+    "rootDirs": [".", "../web", "../web/.react-router/types"],
     "paths": {
-      "@web/*": ["../web/src/*"]
+      "@web/*": ["../web/app/*"]
     }
   },
   "include": [
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
-    "../web/src/**/*.ts",
-    "../web/src/**/*.tsx"
+    "../web/app/**/*.ts",
+    "../web/app/**/*.tsx",
+    "../web/.react-router/types/**/*.ts"
+  ],
+  "exclude": [
+    "../web/app/entry.client.tsx",
+    "../web/app/entry.server.tsx",
+    "../web/app/sw.ts"
   ]
 }
