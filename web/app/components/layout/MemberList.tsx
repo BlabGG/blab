@@ -41,6 +41,7 @@ export default function MemberList({ api, eventsService, currentUserId, onSendMe
   }, [eventsService]);
 
   useEffect(() => {
+    if (!api) return;
     let active = true;
     const fetch = () => {
       api.listUsers()

@@ -1,5 +1,5 @@
+import { useEffect } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
-import type { Route } from "./+types/servers.$serverId.channels.$roomId";
 import { useServerStore } from "../stores/serverStore";
 import { useVoiceStore } from "../stores/voiceStore";
 import type { ScopedApi } from "../services/api/client";
@@ -7,27 +7,24 @@ import type { GlobalEventsService } from "../services/websocket/GlobalEventsServ
 import TextRoomView from "../components/messages/TextRoomView";
 import VoiceRoomView from "../components/voice/VoiceRoomView";
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  const room = useServerStore.getState().rooms.find((r) => r.id === params.roomId);
-  if (!room) throw new Response("Not found", { status: 404 });
+export default function ChannelRoute() {
+  const navigate = useNavigate();
+  const params = useParams();
+  const { api, eventsService } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
+  const room = useServerStore((s) => s.rooms.find((r) => r.id === params.roomId));
+  const currentUserId = useServerStore((s) => s.user?.id) ?? "";
 
-  if (room.type === "voice") {
+  // Auto-join voice room
+  useEffect(() => {
+    if (!room || room.type !== "voice") return;
     const voiceStore = useVoiceStore.getState();
     const serverStore = useServerStore.getState();
     if (voiceStore.voiceRoom?.id !== room.id) {
       voiceStore.joinVoice(room, serverStore.serverUrl, serverStore.token);
     }
-  }
+  }, [room]);
 
-  return { room };
-}
-
-export default function ChannelRoute({ loaderData }: Route.ComponentProps) {
-  const { room } = loaderData;
-  const navigate = useNavigate();
-  const params = useParams();
-  const { api, eventsService } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
-  const currentUserId = useServerStore((s) => s.user?.id) ?? "";
+  if (!room) return null;
 
   if (room.type === "voice") {
     return (

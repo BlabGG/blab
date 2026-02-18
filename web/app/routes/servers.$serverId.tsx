@@ -15,6 +15,7 @@ import AppShell from "../components/layout/AppShell";
 import AddServerModal from "../components/auth/AddServerModal";
 import ErrorBoundary from "../components/shared/ErrorBoundary";
 import { logError } from "../utils/logger";
+import { decodeServerUrl } from "../utils/serverUrl";
 
 // Module-level refs for cleanup across navigations
 let activeEventsService: GlobalEventsService | null = null;
@@ -27,7 +28,7 @@ export function getActiveApi(): ScopedApi | null {
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const serverId = params.serverId;
-  const serverUrl = decodeURIComponent(serverId);
+  const serverUrl = decodeServerUrl(serverId!);
   const multiStore = useMultiServerStore.getState();
   const server = multiStore.servers.find((s) => s.url === serverUrl);
 
@@ -149,20 +150,15 @@ export default function ServerLayout({ loaderData }: Route.ComponentProps) {
     return () => clearInterval(id);
   }, [serverUrl]);
 
-  // Cleanup on full unmount
-  useEffect(() => {
-    return () => {
-      activeEventsService?.destroy();
-      activeEventsService = null;
-      activeApi = null;
-    };
-  }, []);
 
   const handleLogout = () => {
     const api = activeApi;
     if (api) {
       api.logout().catch((e) => logError("Server.logout", e));
     }
+    activeEventsService?.destroy();
+    activeEventsService = null;
+    activeApi = null;
     useMultiServerStore.getState().removeServer(serverUrl);
     useServerStore.getState().teardown();
     useVoiceStore.getState().leaveVoice();
