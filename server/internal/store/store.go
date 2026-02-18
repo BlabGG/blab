@@ -11,12 +11,22 @@ var ErrNotFound = errors.New("not found")
 var ErrConflict = errors.New("conflict")
 
 type RoomStore interface {
-	Create(name string, roomType string) (*model.Room, error)
+	Create(name string, roomType string, categoryID string) (*model.Room, error)
 	List() ([]*model.Room, error)
 	Get(id string) (*model.Room, error)
-	Update(id, name, audioQuality string) (*model.Room, error)
+	Update(id, name, audioQuality, categoryID string) (*model.Room, error)
 	Delete(id string) error
 	Reorder(ids []string) error
+}
+
+type CategoryStore interface {
+	Create(name string) (*model.Category, error)
+	List() ([]*model.Category, error)
+	Get(id string) (*model.Category, error)
+	Update(id, name string) (*model.Category, error)
+	Delete(id string) error
+	Reorder(ids []string) error
+	HasRooms(id string) (bool, error)
 }
 
 type MessageStore interface {

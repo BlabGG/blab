@@ -1,9 +1,18 @@
+export interface Category {
+  id: string;
+  name: string;
+  position: number;
+  isSystem: boolean;
+  createdAt: string;
+}
+
 export interface Room {
   id: string;
   name: string;
   type: "voice" | "text" | "dm";
   position: number;
   audioQuality?: string;
+  categoryId?: string;
   createdAt: string;
 }
 
@@ -185,6 +194,17 @@ export interface MessageDeletedEvent {
   messageId: string;
 }
 
+export type CategoryCreatedEvent = Category;
+export type CategoryUpdatedEvent = Category;
+
+export interface CategoryDeletedEvent {
+  categoryId: string;
+}
+
+export interface CategoriesReorderedEvent {
+  categoryIds: string[];
+}
+
 export interface ConversationCreatedEvent {
   room: Conversation["room"];
   members: Conversation["members"];
@@ -215,4 +235,8 @@ export interface ServerEventMap {
   role_member_added: RoleMemberAddedEvent;
   role_member_removed: RoleMemberRemovedEvent;
   message_deleted: MessageDeletedEvent;
+  category_created: CategoryCreatedEvent;
+  category_updated: CategoryUpdatedEvent;
+  category_deleted: CategoryDeletedEvent;
+  categories_reordered: CategoriesReorderedEvent;
 }

@@ -11,7 +11,7 @@ func TestMessageCreate(t *testing.T) {
 	rs := NewSQLiteRoomStore(db)
 
 	u, _ := us.Create("msguser", "hash")
-	room, _ := rs.Create("general", "text")
+	room, _ := rs.Create("general", "text", "")
 
 	msg, err := ms.Create(room.ID, u.ID, "hello world")
 	if err != nil {
@@ -35,7 +35,7 @@ func TestMessageListPagination(t *testing.T) {
 	rs := NewSQLiteRoomStore(db)
 
 	u, _ := us.Create("pageuser", "hash")
-	room, _ := rs.Create("chat", "text")
+	room, _ := rs.Create("chat", "text", "")
 
 	// Create 5 messages
 	for i := 0; i < 5; i++ {
@@ -72,8 +72,8 @@ func TestMessageLatestIDs(t *testing.T) {
 	rs := NewSQLiteRoomStore(db)
 
 	u, _ := us.Create("latestuser", "hash")
-	room1, _ := rs.Create("room1", "text")
-	room2, _ := rs.Create("room2", "text")
+	room1, _ := rs.Create("room1", "text", "")
+	room2, _ := rs.Create("room2", "text", "")
 
 	ms.Create(room1.ID, u.ID, "first")
 	ms.Create(room1.ID, u.ID, "second")
@@ -96,7 +96,7 @@ func TestMessageListEmpty(t *testing.T) {
 	ms := NewSQLiteMessageStore(db)
 	rs := NewSQLiteRoomStore(db)
 
-	room, _ := rs.Create("empty", "text")
+	room, _ := rs.Create("empty", "text", "")
 	msgs, err := ms.List(room.ID, "", 50)
 	if err != nil {
 		t.Fatalf("list empty: %v", err)

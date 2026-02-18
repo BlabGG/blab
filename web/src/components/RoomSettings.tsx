@@ -1,24 +1,27 @@
 import { useState } from "react";
-import type { Room } from "../types";
+import type { Room, Category } from "../types";
 import { updateRoom } from "../api/client";
 import { ArrowLeftIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "./RoomHeader";
 
 interface Props {
   room: Room;
+  categories: Category[];
   onRoomUpdated: (room: Room) => void;
   onClose: () => void;
 }
 
-export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
+export default function RoomSettings({ room, categories, onRoomUpdated, onClose }: Props) {
   const [name, setName] = useState(room.name);
   const [audioQuality, setAudioQuality] = useState(room.audioQuality || "medium");
+  const [categoryId, setCategoryId] = useState(room.categoryId || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const isDirty =
     (name.trim() !== "" && name.trim() !== room.name) ||
-    (room.type === "voice" && audioQuality !== (room.audioQuality || "medium"));
+    (room.type === "voice" && audioQuality !== (room.audioQuality || "medium")) ||
+    categoryId !== (room.categoryId || "");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,9 +29,12 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
     setSaving(true);
     setError("");
     try {
-      const data: { name: string; audioQuality?: string } = { name: name.trim() };
+      const data: { name: string; audioQuality?: string; categoryId?: string } = { name: name.trim() };
       if (room.type === "voice") {
         data.audioQuality = audioQuality;
+      }
+      if (categoryId && categoryId !== (room.categoryId || "")) {
+        data.categoryId = categoryId;
       }
       const updated = await updateRoom(room.id, data);
       onRoomUpdated(updated);
@@ -38,6 +44,9 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
       setSaving(false);
     }
   };
+
+  // Only show non-system categories for channel assignment
+  const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
 
   return (
     <div style={styles.container}>
@@ -74,6 +83,21 @@ export default function RoomSettings({ room, onRoomUpdated, onClose }: Props) {
                 <option value="low">Low (24 kbps)</option>
                 <option value="medium">Medium (48 kbps)</option>
                 <option value="high">High (96 kbps)</option>
+              </select>
+            </>
+          )}
+          {assignableCategories.length > 0 && (
+            <>
+              <label style={{ ...styles.label, marginTop: 16 }}>Category</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                style={styles.input}
+              >
+                <option value="">— None —</option>
+                {assignableCategories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
               </select>
             </>
           )}

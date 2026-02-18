@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Room, User, Conversation, Role } from "../types";
+import type { Room, User, Conversation, Role, Category } from "../types";
 import type { Permissions } from "../hooks/usePermissions";
 
 export interface AppContextValue {
@@ -20,6 +20,9 @@ export interface AppContextValue {
   roles: Role[];
   permissions: Permissions;
   onOpenRolesSettings: () => void;
+  categories: Category[];
+  onOpenCategorySettings: (category: Category) => void;
+  onOpenCreateCategory: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);

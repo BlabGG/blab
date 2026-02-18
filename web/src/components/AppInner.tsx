@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { AudioPresets } from "livekit-client";
-import type { Room, User, ServerSettings } from "../types";
+import type { Room, User, ServerSettings, Category } from "../types";
 import { findOrCreateConversation, getMe, getServerSettings } from "../api/client";
 import { useVoice } from "./VoiceContext";
 import { useGlobalEvents } from "../contexts/GlobalEventsContext";
@@ -10,6 +10,8 @@ import Layout from "./Layout";
 import VoiceRoom from "./VoiceRoom";
 import TextRoom from "./TextRoom";
 import RoomSettings from "./RoomSettings";
+import CategorySettings from "./CategorySettings";
+import CreateCategoryModal from "./CreateCategoryModal";
 import ServerSettingsPanel from "./ServerSettingsPanel";
 import RolesSettingsPanel from "./RolesSettingsPanel";
 import { useUnreadTracking } from "../hooks/useUnreadTracking";
@@ -19,6 +21,7 @@ import { useDesktopNotifications } from "../hooks/useDesktopNotifications";
 import { useTabTitle } from "../hooks/useTabTitle";
 import { useAppBadge } from "../hooks/useAppBadge";
 import { useRoles } from "../hooks/useRoles";
+import { useCategories } from "../hooks/useCategories";
 import { usePermissions } from "../hooks/usePermissions";
 import ErrorBoundary from "./ErrorBoundary";
 import { logError } from "../utils/logger";
@@ -33,6 +36,7 @@ interface InnerProps {
 export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: InnerProps) {
   const [serverSettings, setServerSettings] = useState<ServerSettings>({ serverName: "Banter", systemChannelId: "" });
   const { roles } = useRoles();
+  const { categories, setCategories } = useCategories();
   const permissions = usePermissions(user, roles);
   const { voiceRoom, token, wsUrl, handleDisconnected } = useVoice();
   const { conversations, setConversations } = useDMs(user.id);
@@ -42,6 +46,9 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     settingsView, setSettingsView,
     currentRoomRef, navigateToRoom, navigateToDM, handleLeaveVoice,
   } = useNavigation();
+
+  const [settingsCategory, setSettingsCategory] = useState<Category | null>(null);
+  const [showCreateCategory, setShowCreateCategory] = useState(false);
 
   const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
   const { addListener } = useGlobalEvents();
@@ -111,6 +118,12 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
 
   const openServerSettings = useCallback(() => setSettingsView("serverSettings"), [setSettingsView]);
   const openRolesSettings = useCallback(() => setSettingsView("rolesSettings"), [setSettingsView]);
+  const openCategorySettings = useCallback((category: Category) => {
+    setSettingsRoom(null);
+    setSettingsCategory(category);
+    setSettingsView(null);
+  }, [setSettingsRoom, setSettingsView]);
+  const openCreateCategory = useCallback(() => setShowCreateCategory(true), []);
 
   const appContextValue = useMemo(() => ({
     user,
@@ -130,11 +143,14 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     roles,
     permissions,
     onOpenRolesSettings: openRolesSettings,
+    categories,
+    onOpenCategorySettings: openCategorySettings,
+    onOpenCreateCategory: openCreateCategory,
   }), [
     user, currentRoom?.id, navigateToRoom, setSettingsRoom, handleLeaveVoice,
     hasUnread, getMentionCount, handleSendDM, conversations,
     serverSettings.serverName, openServerSettings, onLogout, onUserUpdate, onAddServer,
-    roles, permissions, openRolesSettings,
+    roles, permissions, openRolesSettings, categories, openCategorySettings, openCreateCategory,
   ]);
 
   const audioPreset =
@@ -143,6 +159,9 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
       : voiceRoom?.audioQuality === "high"
         ? AudioPresets.musicHighQuality
         : AudioPresets.music;
+
+  // Non-system non-DM categories for RoomSettings picker
+  const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
 
   return (
     <LiveKitRoom
@@ -170,15 +189,27 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
       )}
       <AppProvider value={appContextValue}>
       <Layout>
-        <ErrorBoundary key={settingsRoom?.id ?? settingsView ?? currentRoom?.id ?? "empty"}>
+        <ErrorBoundary key={settingsRoom?.id ?? settingsCategory?.id ?? settingsView ?? currentRoom?.id ?? "empty"}>
           {settingsRoom ? (
             <RoomSettings
               key={settingsRoom.id}
               room={settingsRoom}
+              categories={assignableCategories}
               onRoomUpdated={() => {
                 setSettingsRoom(null);
               }}
               onClose={() => setSettingsRoom(null)}
+            />
+          ) : settingsCategory ? (
+            <CategorySettings
+              key={settingsCategory.id}
+              category={settingsCategory}
+              onUpdated={(updated) => {
+                setCategories((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+                setSettingsCategory(null);
+              }}
+              onDeleted={() => setSettingsCategory(null)}
+              onClose={() => setSettingsCategory(null)}
             />
           ) : settingsView === "serverSettings" ? (
             <ServerSettingsPanel
@@ -217,6 +248,14 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
         </ErrorBoundary>
       </Layout>
       </AppProvider>
+      {showCreateCategory && (
+        <CreateCategoryModal
+          onCreated={() => {
+            setShowCreateCategory(false);
+          }}
+          onClose={() => setShowCreateCategory(false)}
+        />
+      )}
     </LiveKitRoom>
   );
 }
