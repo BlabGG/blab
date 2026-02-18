@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -79,14 +80,16 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	if req.Type == "voice" {
 		if _, err := h.lk.CreateRoom(r.Context(), req.Name); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to create livekit room")
+			log.Printf("livekit CreateRoom(%q): %v", req.Name, err)
+			writeError(w, http.StatusInternalServerError, "failed to create livekit room: "+err.Error())
 			return
 		}
 	}
 
 	room, err := h.store.Create(req.Name, req.Type, req.CategoryID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create room")
+		log.Printf("store CreateRoom(%q, %q, %q): %v", req.Name, req.Type, req.CategoryID, err)
+		writeError(w, http.StatusInternalServerError, "failed to create room: "+err.Error())
 		return
 	}
 	go h.globalHub.Broadcast(hub.Event{Type: "room_created", Payload: room})
