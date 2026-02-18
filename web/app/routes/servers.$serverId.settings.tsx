@@ -1,0 +1,31 @@
+import { useNavigate, useParams } from "react-router";
+import type { Route } from "./+types/servers.$serverId.settings";
+import ServerSettingsPanel from "../components/settings/ServerSettingsPanel";
+import { useServerStore } from "../stores/serverStore";
+import { getActiveApi } from "./servers.$serverId";
+
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  return { serverId: params.serverId };
+}
+
+export default function ServerSettingsRoute(_props: Route.ComponentProps) {
+  const navigate = useNavigate();
+  const params = useParams();
+  const api = getActiveApi()!;
+
+  const handleClose = () => {
+    navigate(`/servers/${params.serverId}`);
+  };
+
+  const handleUpdated = (settings: { serverName: string; systemChannelId: string }) => {
+    useServerStore.getState().setServerSettings(settings);
+  };
+
+  return (
+    <ServerSettingsPanel
+      api={api}
+      onClose={handleClose}
+      onUpdated={handleUpdated}
+    />
+  );
+}

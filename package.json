@@ -4,5 +4,8 @@
   "workspaces": [
     "web",
     "desktop"
-  ]
+  ],
+  "devDependencies": {
+    "@react-router/node": "^7.13.0"
+  }
 }
