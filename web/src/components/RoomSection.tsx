@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import type { Participant as LKParticipant } from "livekit-client";
 import type { Room, Participant, User } from "../types";
 import RoomItem from "./RoomItem";
@@ -5,7 +7,7 @@ import VoiceChannelParticipants from "./VoiceChannelParticipants";
 
 interface Props {
   title: string;
-  section: "text" | "voice";
+  section: string;
   rooms: Room[];
   currentRoomId: string | null;
   voiceRoom: Room | null;
@@ -14,14 +16,15 @@ interface Props {
   localIdentity: string | undefined;
   speakingSet: Set<string>;
   usersByName: Map<string, User>;
-  dropTarget: { section: "text" | "voice"; index: number } | null;
-  dragSection: React.RefObject<"text" | "voice" | null>;
+  dropTarget: { section: string; index: number } | null;
+  dragSection: React.RefObject<string | null>;
   dragIndex: React.RefObject<number>;
   onSelectRoom: (room: Room) => void;
   onOpenSettings?: (room: Room) => void;
-  onDragStart: (section: "text" | "voice", index: number) => void;
-  onDragOver: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
-  onDrop: (e: React.DragEvent, section: "text" | "voice", index: number) => void;
+  onCategorySettings?: () => void;
+  onDragStart: (section: string, index: number, roomId: string) => void;
+  onDragOver: (e: React.DragEvent, section: string, index: number) => void;
+  onDrop: (e: React.DragEvent, section: string, index: number) => void;
   onDragLeave: (e: React.DragEvent) => void;
   onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
   hasUnread: (roomId: string) => boolean;
@@ -44,6 +47,7 @@ export default function RoomSection({
   dragIndex,
   onSelectRoom,
   onOpenSettings,
+  onCategorySettings,
   onDragStart,
   onDragOver,
   onDrop,
@@ -52,11 +56,26 @@ export default function RoomSection({
   hasUnread,
   getMentionCount,
 }: Props) {
+  const [headerHovered, setHeaderHovered] = useState(false);
+
   return (
     <>
-      <h3 style={{ ...styles.header, ...(section === "voice" ? { marginTop: 8 } : {}) }}>
-        {title}
-      </h3>
+      <div
+        style={styles.headerRow}
+        onMouseEnter={() => setHeaderHovered(true)}
+        onMouseLeave={() => setHeaderHovered(false)}
+      >
+        <h3 style={styles.header}>{title}</h3>
+        {onCategorySettings && headerHovered && (
+          <button
+            onClick={onCategorySettings}
+            style={styles.gearBtn}
+            aria-label={`${title} settings`}
+          >
+            <Cog6ToothIcon style={{ width: 16, height: 16 }} />
+          </button>
+        )}
+      </div>
       <div onDragLeave={onDragLeave}>
         {rooms.map((room, index) => {
           const showBefore =
@@ -72,10 +91,12 @@ export default function RoomSection({
             dragSection.current === section &&
             dragIndex.current !== rooms.length - 1;
 
+          const isVoiceRoom = room.type === "voice";
+
           // Use real-time LiveKit data for the connected room, polled API data for others.
           // Filter the local user out of polled lists for non-connected rooms — the server
           // may still report them briefly after a room switch, causing a duplicate appearance.
-          const participants: Participant[] = section === "voice"
+          const participants: Participant[] = isVoiceRoom
             ? (voiceRoom?.id === room.id
               ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
               : (voiceParticipants.get(room.id) ?? []).filter(
@@ -89,15 +110,15 @@ export default function RoomSection({
               <RoomItem
                 room={room}
                 isActive={room.id === currentRoomId}
-                hasUnread={section === "text" && hasUnread(room.id)}
-                mentionCount={section === "text" ? getMentionCount(room.id) : undefined}
+                hasUnread={room.type === "text" && hasUnread(room.id)}
+                mentionCount={room.type === "text" ? getMentionCount(room.id) : undefined}
                 onClick={() => onSelectRoom(room)}
                 onSettings={onOpenSettings ? () => onOpenSettings(room) : undefined}
-                onDragStart={() => onDragStart(section, index)}
+                onDragStart={() => onDragStart(section, index, room.id)}
                 onDragOver={(e) => onDragOver(e, section, index)}
                 onDrop={(e) => onDrop(e, section, index)}
               />
-              {section === "voice" && (
+              {isVoiceRoom && (
                 <VoiceChannelParticipants
                   participants={participants}
                   room={room}
@@ -114,13 +135,19 @@ export default function RoomSection({
         })}
       </div>
       {rooms.length === 0 && (
-        <p style={styles.empty}>No {section} channels</p>
+        <p style={styles.empty}>No channels</p>
       )}
     </>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  headerRow: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingRight: 8,
+  },
   header: {
     padding: "14px 10px 8px",
     fontSize: 12,
@@ -128,6 +155,19 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.8,
     color: "var(--text-muted)",
     fontWeight: 700,
+    flex: 1,
+  },
+  gearBtn: {
+    background: "transparent",
+    border: "none",
+    color: "var(--text-muted)",
+    cursor: "pointer",
+    padding: 4,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "var(--radius-sm)",
+    flexShrink: 0,
   },
   empty: {
     padding: "12px 8px",

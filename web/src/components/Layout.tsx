@@ -51,7 +51,7 @@ function LayoutInner({ children }: Props) {
   const {
     user, onLogout, onUserUpdate, currentRoomId,
     onSendMessage, serverName, onOpenServerSettings, onAddServer,
-    permissions, onOpenRolesSettings,
+    permissions, onOpenRolesSettings, onOpenCreateCategory,
   } = useApp();
   const userDisplay = getUserDisplayRole(user);
 
@@ -150,6 +150,18 @@ function LayoutInner({ children }: Props) {
                 style={styles.serverMenuItem}
               >
                 Roles
+              </button>
+            )}
+            {permissions.manageChannels && (
+              <button
+                className="ui-list-item"
+                onClick={() => {
+                  setShowServerMenu(false);
+                  onOpenCreateCategory();
+                }}
+                style={styles.serverMenuItem}
+              >
+                Create Category
               </button>
             )}
           </div>

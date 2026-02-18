@@ -1,4 +1,4 @@
-import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings, LoginResponse, Role, RolePermissions } from "../types";
+import type { Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread, Conversation, ServerSettings, LoginResponse, Role, RolePermissions, Category } from "../types";
 import type { ServerApiClient } from "./serverClient";
 
 const API_BASE = "/api";
@@ -78,10 +78,10 @@ export function listRooms(): Promise<Room[]> {
   return request<Room[]>("/rooms");
 }
 
-export function createRoom(name: string, type: "voice" | "text" = "voice"): Promise<Room> {
+export function createRoom(name: string, type: "voice" | "text" = "voice", categoryId?: string): Promise<Room> {
   return request<Room>("/rooms", {
     method: "POST",
-    body: JSON.stringify({ name, type }),
+    body: JSON.stringify({ name, type, categoryId }),
   });
 }
 
@@ -89,7 +89,7 @@ export function getRoom(roomID: string): Promise<Room> {
   return request<Room>(`/rooms/${roomID}`);
 }
 
-export function updateRoom(roomID: string, data: { name: string; audioQuality?: string }): Promise<Room> {
+export function updateRoom(roomID: string, data: { name: string; audioQuality?: string; categoryId?: string }): Promise<Room> {
   return request<Room>(`/rooms/${roomID}`, {
     method: "PATCH",
     body: JSON.stringify(data),
@@ -367,5 +367,36 @@ export function reportTrackStatus(roomID: string, data: { identity: string; isMu
   return request<void>(`/rooms/${roomID}/voice-track-status`, {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+// Categories
+
+export function listCategories(): Promise<Category[]> {
+  return request<Category[]>("/categories");
+}
+
+export function createCategory(name: string): Promise<Category> {
+  return request<Category>("/categories", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function updateCategory(id: string, data: { name: string }): Promise<Category> {
+  return request<Category>(`/categories/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteCategory(id: string): Promise<void> {
+  return request<void>(`/categories/${id}`, { method: "DELETE" });
+}
+
+export function reorderCategories(ids: string[]): Promise<void> {
+  return request<void>("/categories/order", {
+    method: "PUT",
+    body: JSON.stringify({ categoryIDs: ids }),
   });
 }
