@@ -1,8 +1,8 @@
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useOutletContext, useParams } from "react-router";
 import type { Route } from "./+types/servers.$serverId.settings";
 import ServerSettingsPanel from "../components/settings/ServerSettingsPanel";
 import { useServerStore } from "../stores/serverStore";
-import { getActiveApi } from "./servers.$serverId";
+import type { ScopedApi } from "../services/api/client";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return { serverId: params.serverId };
@@ -11,7 +11,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
 export default function ServerSettingsRoute(_props: Route.ComponentProps) {
   const navigate = useNavigate();
   const params = useParams();
-  const api = getActiveApi()!;
+  const { api } = useOutletContext<{ api: ScopedApi }>();
 
   const handleClose = () => {
     navigate(`/servers/${params.serverId}`);
