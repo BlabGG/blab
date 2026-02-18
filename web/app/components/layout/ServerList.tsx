@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useMultiServerStore } from "../../stores/multiServerStore";
+import { encodeServerUrl } from "../../utils/serverUrl";
 import { isElectron } from "../../platform";
 
 interface Props {
@@ -10,9 +12,9 @@ interface Props {
 }
 
 export default function ServerList({ onAddServer, mobileInSidebar = false, onServerSelected }: Props) {
+  const navigate = useNavigate();
   const servers = useMultiServerStore((s) => s.servers);
   const activeServerUrl = useMultiServerStore((s) => s.activeServerUrl);
-  const switchServer = useMultiServerStore((s) => s.switchServer);
   const removeServer = useMultiServerStore((s) => s.removeServer);
   const serverUnreads = useMultiServerStore((s) => s.serverUnreads);
   const [contextMenu, setContextMenu] = useState<{ url: string; x: number; y: number } | null>(null);
@@ -53,7 +55,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
             {hasUnread && !isActive && <div style={mobileInSidebar ? styles.mobileUnreadDot : styles.unreadDot} />}
             <button
               onClick={() => {
-                switchServer(server.url);
+                navigate(`/servers/${encodeServerUrl(server.url)}`);
                 onServerSelected?.();
               }}
               onContextMenu={(e) => handleContextMenu(e, server.url)}

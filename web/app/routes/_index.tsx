@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { useMultiServerStore } from "../stores/multiServerStore";
+import { encodeServerUrl } from "../utils/serverUrl";
 
 export async function clientLoader() {
   const { servers, activeServerUrl } = useMultiServerStore.getState();
@@ -9,7 +10,7 @@ export async function clientLoader() {
   }
 
   const targetUrl = activeServerUrl ?? servers[0].url;
-  const serverId = encodeURIComponent(targetUrl);
+  const serverId = encodeServerUrl(targetUrl);
   return redirect(`/servers/${serverId}`);
 }
 
