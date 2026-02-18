@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParticipants, useRoomContext } from "@livekit/components-react";
-import type { Room, Participant, Category } from "../types";
+import type { Participant, Category } from "../types";
 import { useVoice } from "./VoiceContext";
 import { useRooms } from "../hooks/useRooms";
 import { useUsers } from "../hooks/useUsers";
@@ -10,7 +10,6 @@ import { useVolumeControl } from "../hooks/useVolumeControl";
 import { useRoomDragDrop } from "../hooks/useRoomDragDrop";
 import { useApp } from "../contexts/AppContext";
 import RoomSection from "./RoomSection";
-import CreateRoomForm from "./CreateRoomForm";
 import VoiceStatusBar from "./VoiceStatusBar";
 import ParticipantPopover from "./ParticipantPopover";
 import DMItem from "./DMItem";
@@ -19,7 +18,7 @@ export default function RoomList() {
   const {
     currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice,
     hasUnread, getMentionCount, user, conversations, permissions,
-    categories, onOpenCategorySettings, onOpenCreateCategory,
+    categories, onOpenCategorySettings,
   } = useApp();
 
   const { voiceRoom } = useVoice();
@@ -37,10 +36,6 @@ export default function RoomList() {
 
   const handleParticipantClick = (e: React.MouseEvent, participant: Participant, room: Room) => {
     setPopover({ participant, room, x: e.clientX, y: e.clientY });
-  };
-
-  const handleRoomCreated = (room: Room) => {
-    onSelectRoom(room);
   };
 
   const localIdentity = lkRoom.localParticipant?.identity || undefined;
@@ -103,12 +98,6 @@ export default function RoomList() {
         )}
       </div>
       <VoiceStatusBar onLeave={onLeaveVoice} />
-      {permissions.manageChannels && (
-        <CreateRoomForm
-          onRoomCreated={handleRoomCreated}
-          categories={nonDmCategories}
-        />
-      )}
       {popover && (
         <ParticipantPopover
           participant={popover.participant}

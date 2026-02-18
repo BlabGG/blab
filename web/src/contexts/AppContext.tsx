@@ -23,6 +23,7 @@ export interface AppContextValue {
   categories: Category[];
   onOpenCategorySettings: (category: Category) => void;
   onOpenCreateCategory: () => void;
+  onOpenCreateChannel: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);

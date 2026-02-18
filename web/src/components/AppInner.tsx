@@ -12,6 +12,7 @@ import TextRoom from "./TextRoom";
 import RoomSettings from "./RoomSettings";
 import CategorySettings from "./CategorySettings";
 import CreateCategoryModal from "./CreateCategoryModal";
+import CreateRoomForm from "./CreateRoomForm";
 import ServerSettingsPanel from "./ServerSettingsPanel";
 import RolesSettingsPanel from "./RolesSettingsPanel";
 import { useUnreadTracking } from "../hooks/useUnreadTracking";
@@ -49,6 +50,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
 
   const [settingsCategory, setSettingsCategory] = useState<Category | null>(null);
   const [showCreateCategory, setShowCreateCategory] = useState(false);
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
 
   const { hasUnread, getLastReadMsgId, markRead, getMentionCount } = useUnreadTracking(currentRoom?.id, user.id);
   const { addListener } = useGlobalEvents();
@@ -124,6 +126,7 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     setSettingsView(null);
   }, [setSettingsRoom, setSettingsView]);
   const openCreateCategory = useCallback(() => setShowCreateCategory(true), []);
+  const openCreateChannel = useCallback(() => setShowCreateChannel(true), []);
 
   const appContextValue = useMemo(() => ({
     user,
@@ -146,11 +149,13 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
     categories,
     onOpenCategorySettings: openCategorySettings,
     onOpenCreateCategory: openCreateCategory,
+    onOpenCreateChannel: openCreateChannel,
   }), [
     user, currentRoom?.id, navigateToRoom, setSettingsRoom, handleLeaveVoice,
     hasUnread, getMentionCount, handleSendDM, conversations,
     serverSettings.serverName, openServerSettings, onLogout, onUserUpdate, onAddServer,
     roles, permissions, openRolesSettings, categories, openCategorySettings, openCreateCategory,
+    openCreateChannel,
   ]);
 
   const audioPreset =
@@ -254,6 +259,16 @@ export default function AppInner({ user, onLogout, onUserUpdate, onAddServer }: 
             setShowCreateCategory(false);
           }}
           onClose={() => setShowCreateCategory(false)}
+        />
+      )}
+      {showCreateChannel && (
+        <CreateRoomForm
+          categories={assignableCategories}
+          onCreated={(room) => {
+            setShowCreateChannel(false);
+            navigateToRoom(room);
+          }}
+          onClose={() => setShowCreateChannel(false)}
         />
       )}
     </LiveKitRoom>
