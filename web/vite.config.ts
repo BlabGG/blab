@@ -1,22 +1,25 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { reactRouter } from '@react-router/dev/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+const isTest = !!process.env.VITEST;
 
 // https://vite.dev/config/
 export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
-    setupFiles: "./src/test/setup.ts",
+    setupFiles: "./app/test/setup.ts",
   },
   plugins: [
-    react(),
+    isTest ? react() : reactRouter(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
       strategies: 'injectManifest',
-      srcDir: 'src',
+      srcDir: 'app',
       filename: 'sw.ts',
       manifest: {
         name: 'Banter',
