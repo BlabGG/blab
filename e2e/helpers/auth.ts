@@ -55,6 +55,9 @@ async function loginUser(
 /**
  * Seeds auth state into the page's localStorage and navigates to the app.
  * The page will be ready with the sidebar visible after this returns.
+ *
+ * The app uses Zustand's `persist` middleware which stores state under
+ * `banter_servers` in the shape `{ state: { servers, activeServerUrl }, version: 0 }`.
  */
 async function seedAuth(page: Page, token: string, user: User): Promise<void> {
   const server = {
@@ -70,19 +73,21 @@ async function seedAuth(page: Page, token: string, user: User): Promise<void> {
   // Navigate to establish the correct origin
   await page.goto('/');
 
-  // Set localStorage in zustand persist format so the multiServerStore
-  // hydrates correctly on reload.
+  // Set localStorage in the Zustand persist format
   await page.evaluate(
-    ({ server, url }) => {
+    ({ server }) => {
       localStorage.setItem(
         'banter_servers',
         JSON.stringify({
-          state: { servers: [server], activeServerUrl: url },
+          state: {
+            servers: [server],
+            activeServerUrl: server.url,
+          },
           version: 0,
         })
       );
     },
-    { server, url: APP_URL }
+    { server }
   );
 
   // Reload so the app picks up the seeded auth

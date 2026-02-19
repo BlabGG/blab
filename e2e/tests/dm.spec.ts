@@ -31,7 +31,7 @@ test.describe('Create DM', () => {
     await editor.fill('Hey there!');
     await page.keyboard.press('Enter');
 
-    await expect(page.getByText('Hey there!')).toBeVisible();
+    await expect(page.getByText('Hey there!').first()).toBeVisible();
   });
 });
 
