@@ -9,6 +9,8 @@ interface UIState {
   showCreateChannel: boolean;
   showAddServer: boolean;
   showAvatarModal: boolean;
+  swNeedsRefresh: boolean;
+  swUpdateFn: (() => Promise<void>) | null;
 }
 
 interface UIActions {
@@ -22,6 +24,8 @@ interface UIActions {
   setShowCreateChannel: (show: boolean) => void;
   setShowAddServer: (show: boolean) => void;
   setShowAvatarModal: (show: boolean) => void;
+  setSWNeedsRefresh: (updateFn: () => Promise<void>) => void;
+  applySWUpdate: () => void;
   handleResize: () => void;
 }
 
@@ -38,7 +42,7 @@ function checkWide(): boolean {
   return typeof window !== "undefined" ? window.innerWidth >= MEMBERS_BREAKPOINT : false;
 }
 
-export const useUIStore = create<UIStore>()((set) => ({
+export const useUIStore = create<UIStore>()((set, get) => ({
   isMobile: checkMobile(),
   sidebarOpen: false,
   membersOpen: false,
@@ -47,6 +51,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   showCreateChannel: false,
   showAddServer: false,
   showAvatarModal: false,
+  swNeedsRefresh: false,
+  swUpdateFn: null,
 
   openSidebar: () => set({ sidebarOpen: true }),
   closeSidebar: () => set({ sidebarOpen: false }),
@@ -58,6 +64,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   setShowCreateChannel: (show) => set({ showCreateChannel: show }),
   setShowAddServer: (show) => set({ showAddServer: show }),
   setShowAvatarModal: (show) => set({ showAvatarModal: show }),
+  setSWNeedsRefresh: (updateFn) => set({ swNeedsRefresh: true, swUpdateFn: updateFn }),
+  applySWUpdate: () => { get().swUpdateFn?.(); },
   handleResize: () =>
     set({
       isMobile: checkMobile(),
