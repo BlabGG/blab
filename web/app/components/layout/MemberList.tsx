@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type { User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
-import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { useServerStore } from "../../stores/serverStore";
 import { useUIStore } from "../../stores/uiStore";
 import Avatar from "../shared/Avatar";
@@ -16,12 +15,11 @@ const ACTIVE_THRESHOLD = 5 * 60 * 1000;
 
 interface Props {
   api: ScopedApi;
-  eventsService: GlobalEventsService | null;
   currentUserId?: string;
   onSendMessage?: (user: User) => void;
 }
 
-export default function MemberList({ api, eventsService, currentUserId, onSendMessage }: Props) {
+export default function MemberList({ api, currentUserId, onSendMessage }: Props) {
   const membersOpen = useUIStore((s) => s.membersOpen);
   const membersWide = useUIStore((s) => s.membersWide);
   const toggleMembers = () => useUIStore.setState({ membersOpen: !membersOpen });

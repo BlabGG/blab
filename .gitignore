@@ -15,6 +15,7 @@ e2e/playwright-report/
 # Node
 node_modules/
 web/dist/
+web/build/
 desktop/out/
 desktop/dist/
 desktop/release/

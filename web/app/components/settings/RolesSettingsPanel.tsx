@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { Role, RolePermissions, User } from "../../types";
+import type { Role, RolePermissions } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useServerStore } from "../../stores/serverStore";

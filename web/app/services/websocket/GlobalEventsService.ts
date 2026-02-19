@@ -46,6 +46,7 @@ export class GlobalEventsService {
     // Register store-updating handlers
     this.registerStoreHandlers();
 
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
     instance = this;
   }
 
