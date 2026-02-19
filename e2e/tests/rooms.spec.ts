@@ -13,9 +13,12 @@ test.describe('Create room', () => {
     ).toBeVisible({ timeout: 10_000 });
 
     const roomName = `text-${Date.now()}`;
+    // Open server menu and click Create Channel
+    await page.locator('button.ui-list-item:has(h1)').click();
+    await page.getByRole('button', { name: 'Create Channel' }).click();
     // The text channel type button should be active by default
-    await page.getByPlaceholder('New channel name...').fill(roomName);
-    await page.getByLabel('Create channel').click();
+    await page.getByPlaceholder('new-channel').fill(roomName);
+    await page.getByRole('button', { name: 'Create Channel' }).click();
 
     // Room should appear in sidebar
     await expect(
@@ -34,10 +37,13 @@ test.describe('Create room', () => {
     ).toBeVisible({ timeout: 10_000 });
 
     const roomName = `voice-${Date.now()}`;
-    // Click voice channel type button first
-    await page.getByLabel('Create voice channel').click();
-    await page.getByPlaceholder('New channel name...').fill(roomName);
-    await page.getByLabel('Create channel').click();
+    // Open server menu and click Create Channel
+    await page.locator('button.ui-list-item:has(h1)').click();
+    await page.getByRole('button', { name: 'Create Channel' }).click();
+    // Click voice channel type button
+    await page.getByText('Voice').click();
+    await page.getByPlaceholder('new-channel').fill(roomName);
+    await page.getByRole('button', { name: 'Create Channel' }).click();
 
     // Room should appear under Voice Channels
     await expect(

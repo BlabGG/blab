@@ -57,6 +57,10 @@ test.describe('Two-user messaging', () => {
     await pageA.locator('.ui-list-item').filter({ hasText: room.name }).click();
     await pageB.locator('.ui-list-item').filter({ hasText: room.name }).click();
 
+    // Wait for both room views to be fully loaded before sending via API
+    await pageA.locator('[contenteditable="true"][role="textbox"]').waitFor();
+    await pageB.locator('[contenteditable="true"][role="textbox"]').waitFor();
+
     // Send a message via API and wait for both to see it
     const msg = await sendMessage(request, tokenA, room.id, 'React to me!');
     await expect(pageA.getByText('React to me!')).toBeVisible();
@@ -109,8 +113,10 @@ test.describe('Room events', () => {
 
     // User A creates a room via the UI
     const roomName = `realtime-${Date.now()}`;
-    await pageA.getByPlaceholder('New channel name...').fill(roomName);
-    await pageA.getByLabel('Create channel').click();
+    await pageA.locator('button.ui-list-item:has(h1)').click();
+    await pageA.getByRole('button', { name: 'Create Channel' }).click();
+    await pageA.getByPlaceholder('new-channel').fill(roomName);
+    await pageA.getByRole('button', { name: 'Create Channel' }).click();
 
     // User B should see it appear
     await expect(pageB.getByText(roomName)).toBeVisible({ timeout: 10_000 });

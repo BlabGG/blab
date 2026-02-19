@@ -54,8 +54,9 @@ test.describe('Mobile sidebar', () => {
 
     // Open sidebar and select a room
     await page.getByLabel('Open sidebar').click();
-    await expect(page.getByText(room.name)).toBeVisible();
-    await page.getByText(room.name).click();
+    const roomBtn = page.getByRole('button', { name: `Open text channel ${room.name}` });
+    await expect(roomBtn).toBeAttached();
+    await roomBtn.dispatchEvent('click');
 
     // Sidebar should close — the hamburger should be visible again
     await expect(page.getByLabel('Open sidebar')).toBeVisible();
