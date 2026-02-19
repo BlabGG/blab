@@ -42,9 +42,11 @@ async function createRoom(
 ): Promise<Room> {
   // Room creation requires manage_channels – use admin token
   const admin = await getAdminToken(request);
+  // Default to the built-in text/voice category so rooms appear in the sidebar
+  const defaultCategory = categoryId ?? (type === 'voice' ? 'cat_voice' : 'cat_text');
   const res = await request.post(`${API_BASE}/api/rooms`, {
     headers: { Authorization: `Bearer ${admin.token}` },
-    data: { name, type, ...(categoryId ? { categoryId } : {}) },
+    data: { name, type, categoryId: defaultCategory },
   });
   if (!res.ok()) {
     const body = await res.text();
