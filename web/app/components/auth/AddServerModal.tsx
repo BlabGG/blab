@@ -89,8 +89,8 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
     password.length >= 6;
 
   return (
-    <div style={styles.overlay}>
-      <div style={styles.modal}>
+    <div style={styles.overlay} onClick={onClose}>
+      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
         {step === "url" ? (
           <form onSubmit={handleProbe} style={styles.form}>
             <h2 style={styles.title}>Add a Server</h2>
