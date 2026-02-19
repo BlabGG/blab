@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
-import { precacheAndRoute, createHandlerBoundToURL } from "workbox-precaching";
+import { precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { NetworkFirst } from "workbox-strategies";
 
 declare let self: ServiceWorkerGlobalScope;
 
@@ -18,11 +19,18 @@ self.addEventListener("activate", (event) =>
 // Precache all assets built by Vite
 precacheAndRoute(self.__WB_MANIFEST);
 
-// Navigation fallback — serve index.html for all navigations except API/RTC
-const handler = createHandlerBoundToURL("/index.html");
-const navigationRoute = new NavigationRoute(handler, {
+// React Router generates index.html late in the build, so it may not always
+// be available in the precache manifest. Use network-first for navigations
+// (server rewrites to /index.html) with cache fallback when offline.
+const navigationRoute = new NavigationRoute(
+  new NetworkFirst({
+    cacheName: "app-navigation",
+    networkTimeoutSeconds: 3,
+  }),
+  {
   denylist: [/^\/api\//, /^\/rtc\//],
-});
+  },
+);
 registerRoute(navigationRoute);
 
 // Cache API bridge for notification navigation.
