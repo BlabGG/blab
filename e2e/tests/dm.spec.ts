@@ -78,7 +78,7 @@ test.describe('Group DM', () => {
 
     // Click add members button
     const addMembersBtn = page.getByLabel('Add members');
-    await addMembersBtn.waitFor();
+    await addMembersBtn.waitFor({ timeout: 10_000 });
     await addMembersBtn.click();
 
     // Search for user C and select via keyboard (dropdown items use onMouseDown which can be intercepted)

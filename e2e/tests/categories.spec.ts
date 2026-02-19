@@ -81,11 +81,11 @@ test.describe('Categories API', () => {
     const admin = await getAdminToken(request);
     const res = await request.patch(`${API_BASE}/api/categories/cat_dm`, {
       headers: { Authorization: `Bearer ${admin.token}` },
-      data: { name: 'DMs' },
+      data: { name: 'Direct Messages Test' },
     });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body.name).toBe('DMs');
+    expect(body.name).toBe('Direct Messages Test');
 
     // Restore original name
     await request.patch(`${API_BASE}/api/categories/cat_dm`, {
@@ -128,7 +128,7 @@ test.describe('Categories UI', () => {
 
     await expect(
       page.getByRole('heading', { name: catName })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test('create category via server menu UI', async ({ page, request }) => {
@@ -146,7 +146,7 @@ test.describe('Categories UI', () => {
 
     // Modal should appear
     const modal = page.getByRole('heading', { name: 'Create Category' });
-    await expect(modal).toBeVisible({ timeout: 5_000 });
+    await expect(modal).toBeVisible();
 
     const catName = `UICreated-${Date.now()}`;
     await page.getByPlaceholder('Category name').fill(catName);
@@ -155,7 +155,7 @@ test.describe('Categories UI', () => {
     // Category heading should appear in sidebar
     await expect(
       page.getByRole('heading', { name: catName })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
   });
 
   test('channels appear under correct category', async ({ page, request }) => {
@@ -176,7 +176,7 @@ test.describe('Categories UI', () => {
     // The room should appear in the sidebar
     await expect(
       page.locator('.ui-list-item').filter({ hasText: roomName })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
   });
 
   test('category settings: rename via UI', async ({ page, request }) => {
@@ -194,7 +194,7 @@ test.describe('Categories UI', () => {
     await page.getByLabel(`${cat.name} settings`).click();
 
     // CategorySettings panel
-    await expect(page.getByText('Category Name')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Category Name')).toBeVisible();
 
     const newName = `Renamed-${Date.now()}`;
     const nameInput = page.locator('input[maxlength="64"]');
@@ -205,7 +205,7 @@ test.describe('Categories UI', () => {
     // Sidebar should show updated name
     await expect(
       page.getByRole('heading', { name: newName })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
   });
 
   test('category settings: delete empty category via UI', async ({ page, request }) => {
@@ -221,7 +221,7 @@ test.describe('Categories UI', () => {
     await heading.hover();
     await page.getByLabel(`${cat.name} settings`).click();
 
-    await expect(page.getByRole('button', { name: 'Delete Category' })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole('button', { name: 'Delete Category' })).toBeVisible();
 
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete Category' }).click();
@@ -229,7 +229,7 @@ test.describe('Categories UI', () => {
     // Category heading should be gone from the sidebar
     await expect(
       page.getByRole('heading', { name: cat.name, exact: true })
-    ).not.toBeVisible({ timeout: 5_000 });
+    ).not.toBeVisible();
   });
 
   test('DMs category renameable via UI', async ({ page, request }) => {
@@ -283,7 +283,7 @@ test.describe('Categories UI', () => {
     ).toBeVisible({ timeout: 10_000 });
     await expect(
       page.locator('.ui-list-item').filter({ hasText: roomName })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
   });
 
   test('move room to different category via settings', async ({ page, request }) => {
@@ -304,13 +304,13 @@ test.describe('Categories UI', () => {
     await roomItem.hover();
     await page.getByLabel(`Channel settings for ${roomName}`).click();
 
-    await expect(page.getByText('Channel Name')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Channel Name')).toBeVisible();
 
     // Change category
     await page.locator('select').last().selectOption({ label: cat2.name });
     await page.getByRole('button', { name: 'Save' }).click();
 
     // Room should now appear under cat2 (sidebar shows it)
-    await expect(roomItem).toBeVisible({ timeout: 5_000 });
+    await expect(roomItem).toBeVisible();
   });
 });

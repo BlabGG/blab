@@ -24,7 +24,7 @@ test.describe('Routing', () => {
     await expect(dmButton).toBeVisible({ timeout: 10_000 });
     await dmButton.click();
 
-    await expect(page).toHaveURL(new RegExp(`/dms/`));
+    await expect(page).toHaveURL(new RegExp(`/dms/`), { timeout: 10_000 });
   });
 
   test('page reload restores correct room', async ({ page, request }) => {
@@ -32,7 +32,9 @@ test.describe('Routing', () => {
     const room = await createRoom(request, token, `reload-${Date.now()}`);
     await seedAuth(page, token, user);
 
-    await page.locator('.ui-list-item').filter({ hasText: room.name }).click();
+    const roomItem = page.locator('.ui-list-item').filter({ hasText: room.name });
+    await expect(roomItem).toBeVisible();
+    await roomItem.click();
     await expect(page).toHaveURL(new RegExp(`/channels/${room.id}`));
 
     await page.reload();

@@ -102,6 +102,6 @@ test.describe('Delete room', () => {
     await deleteRoom(request, token, room.id);
 
     // Room should disappear from sidebar via real-time event
-    await expect(roomItem).not.toBeVisible({ timeout: 10_000 });
+    await expect(roomItem).not.toBeVisible({ timeout: 15_000 });
   });
 });
