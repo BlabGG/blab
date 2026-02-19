@@ -20,6 +20,7 @@ import AvatarUploadModal from "../shared/AvatarUploadModal";
 import CreateCategoryModal from "../shared/CreateCategoryModal";
 import CreateRoomForm from "../shared/CreateRoomForm";
 import CategorySettings from "../settings/CategorySettings";
+import UpdateBanner from "../shared/UpdateBanner";
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
@@ -363,6 +364,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
           onClose={() => setShowCreateChannel(false)}
         />
       )}
+      <UpdateBanner />
       {editingCategory && (
         <CategorySettings
           api={api}
