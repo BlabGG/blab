@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import type { Conversation, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
+import { useServerStore } from "../../stores/serverStore";
 import Avatar from "./Avatar";
-import { logError } from "../../utils/logger";
 
 interface Props {
   conversationRoomId: string;
@@ -16,17 +16,13 @@ interface Props {
 export default function AddMembersModal({
   conversationRoomId, existingMemberIds, currentUserId, api, onMembersAdded, onClose,
 }: Props) {
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+  const allUsers = useServerStore((s) => s.users);
   const [selected, setSelected] = useState<User[]>([]);
   const [filter, setFilter] = useState("");
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    api.listUsers().then(setAllUsers).catch((e) => logError("AddMembers.listUsers", e));
-  }, [api]);
 
   const excludedIds = new Set([currentUserId, ...existingMemberIds, ...selected.map((u) => u.id)]);
   const filtered = allUsers.filter((u) => !excludedIds.has(u.id) && u.username.toLowerCase().startsWith(filter.toLowerCase()));

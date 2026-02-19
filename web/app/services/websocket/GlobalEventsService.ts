@@ -132,10 +132,10 @@ export class GlobalEventsService {
       store().setUnread(payload.roomId, payload.msgId, payload.mentions);
     });
 
-    // Refresh user when roles change
-    this.addListener("role_updated", () => this.refreshUser());
-    this.addListener("role_member_added", () => this.refreshUser());
-    this.addListener("role_member_removed", () => this.refreshUser());
+    // Refresh user and users list when roles change
+    this.addListener("role_updated", () => { this.refreshUser(); this.refreshUsers(); });
+    this.addListener("role_member_added", () => { this.refreshUser(); this.refreshUsers(); });
+    this.addListener("role_member_removed", () => { this.refreshUser(); this.refreshUsers(); });
   }
 
   private async refreshUser() {
@@ -144,6 +144,15 @@ export class GlobalEventsService {
       useServerStore.getState().setUser(user);
     } catch (e) {
       logError("GlobalEvents.refreshUser", e);
+    }
+  }
+
+  private async refreshUsers() {
+    try {
+      const users = await this.api.listUsers();
+      useServerStore.getState().setUsers(users ?? []);
+    } catch (e) {
+      logError("GlobalEvents.refreshUsers", e);
     }
   }
 

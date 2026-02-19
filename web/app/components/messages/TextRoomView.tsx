@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Room, User, Conversation } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
-import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
 import { useServerStore } from "../../stores/serverStore";
 import { useRoomMessages } from "../../hooks/useRoomMessages";
@@ -16,7 +15,6 @@ import { logError } from "../../utils/logger";
 interface Props {
   room: Room;
   api: ScopedApi;
-  eventsService: GlobalEventsService | null;
   currentUserId: string;
   dmRecipient?: User;
   onSendMessage?: (user: User) => void;
@@ -24,18 +22,16 @@ interface Props {
   onMembersUpdated?: (conv: Conversation) => void;
 }
 
-export default function TextRoomView({ room, api, eventsService, currentUserId, dmRecipient, onSendMessage, conversation, onMembersUpdated }: Props) {
+export default function TextRoomView({ room, api, currentUserId, dmRecipient, onSendMessage, conversation, onMembersUpdated }: Props) {
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [input, setInput] = useState("");
-  const [users, setUsers] = useState<User[]>([]);
+  const users = useServerStore((s) => s.users);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const roles = useServerStore((s) => s.roles);
   const permissions = useServerStore((s) => s.permissions);
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
   const markRead = useServerStore((s) => s.markRead);
-  const [roleVersion, setRoleVersion] = useState(0);
-
   const {
     messages, setMessages, hasMore, sending, shouldScroll, lastReadRef,
     loadOlder, send, handleToggleReaction,
@@ -49,21 +45,6 @@ export default function TextRoomView({ room, api, eventsService, currentUserId, 
       logError("TextRoom.deleteMessage", e);
     }
   }, [room.id, setMessages, api]);
-
-  useEffect(() => {
-    if (!eventsService) return;
-    const bump = () => setRoleVersion((n) => n + 1);
-    const unsubs = [
-      eventsService.addListener("role_updated", bump),
-      eventsService.addListener("role_member_added", bump),
-      eventsService.addListener("role_member_removed", bump),
-    ];
-    return () => unsubs.forEach((u) => u());
-  }, [eventsService]);
-
-  useEffect(() => {
-    api.listUsers().then(setUsers).catch((e) => logError("TextRoom.listUsers", e));
-  }, [api, roleVersion]);
 
   const scrollToBottom = useCallback(() => {
     const el = messagesRef.current;
@@ -170,6 +151,7 @@ export default function TextRoomView({ room, api, eventsService, currentUserId, 
               onToggleReaction={handleToggleReaction}
               onUsernameClick={handleUsernameClick}
               onDeleteMessage={handleDeleteMessage}
+              onSendMessage={onSendMessage}
             />
           );
         })}
