@@ -3,7 +3,6 @@ import { useNavigate, useParams, useLocation } from "react-router";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
 import type { Category, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
-import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { useServerStore } from "../../stores/serverStore";
 import { useUIStore } from "../../stores/uiStore";
 import { useVoiceStore } from "../../stores/voiceStore";
@@ -42,12 +41,11 @@ function useIsStandalone(): boolean {
 interface Props {
   children: React.ReactNode;
   api: ScopedApi;
-  eventsService: GlobalEventsService | null;
   onLogout: () => void;
   onAddServer: () => void;
 }
 
-export default function AppShell({ children, api, eventsService, onLogout, onAddServer }: Props) {
+export default function AppShell({ children, api, onLogout, onAddServer }: Props) {
   const navigate = useNavigate();
   const params = useParams();
   const location = useLocation();
@@ -310,7 +308,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
       </main>
       {membersWide && (
         <aside style={styles.rightSidebar}>
-          <MemberList api={api} eventsService={eventsService} currentUserId={user.id} onSendMessage={handleSendMessage} />
+          <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
         </aside>
       )}
       {!membersWide && (
@@ -332,7 +330,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
               transition: rightDrawerTransition,
             }}
           >
-            <MemberList api={api} eventsService={eventsService} currentUserId={user.id} onSendMessage={handleSendMessage} />
+            <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
           </aside>
         </>
       )}

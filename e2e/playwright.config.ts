@@ -31,11 +31,11 @@ export default defineConfig({
 
   webServer: [
     {
-      command: `mkdir -p ${path.dirname(dbPath)} && DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} go run ./cmd/server`,
+      command: `mkdir -p ${path.dirname(dbPath)} && DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} CGO_ENABLED=1 go run ./cmd/server`,
       cwd: '../server',
       port: SERVER_PORT,
       reuseExistingServer: !CI,
-      timeout: 30_000,
+      timeout: 120_000,
     },
     {
       command: `VITE_API_PROXY_TARGET=http://localhost:${SERVER_PORT} npx vite --port ${WEB_PORT} --strictPort`,
