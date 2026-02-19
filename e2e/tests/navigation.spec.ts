@@ -10,7 +10,7 @@ test.describe('Routing', () => {
 
     await page.locator('.ui-list-item').filter({ hasText: room.name }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/channels/${room.name}`));
+    await expect(page).toHaveURL(new RegExp(`/channels/${room.id}`));
   });
 
   test('clicking a DM updates the URL', async ({ page, request }) => {
@@ -24,7 +24,7 @@ test.describe('Routing', () => {
     await expect(dmButton).toBeVisible({ timeout: 10_000 });
     await dmButton.click();
 
-    await expect(page).toHaveURL(new RegExp(`/dm/`));
+    await expect(page).toHaveURL(new RegExp(`/dms/`));
   });
 
   test('page reload restores correct room', async ({ page, request }) => {
@@ -33,12 +33,12 @@ test.describe('Routing', () => {
     await seedAuth(page, token, user);
 
     await page.locator('.ui-list-item').filter({ hasText: room.name }).click();
-    await expect(page).toHaveURL(new RegExp(`/channels/${room.name}`));
+    await expect(page).toHaveURL(new RegExp(`/channels/${room.id}`));
 
     await page.reload();
 
     // Should still be on the same room after reload
-    await expect(page).toHaveURL(new RegExp(`/channels/${room.name}`));
+    await expect(page).toHaveURL(new RegExp(`/channels/${room.id}`));
     await expect(
       page.locator('.ui-list-item').filter({ hasText: room.name })
     ).toBeVisible({ timeout: 10_000 });

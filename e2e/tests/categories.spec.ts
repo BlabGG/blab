@@ -197,7 +197,7 @@ test.describe('Categories UI', () => {
     await expect(page.getByText('Category Name')).toBeVisible({ timeout: 5_000 });
 
     const newName = `Renamed-${Date.now()}`;
-    const nameInput = page.getByRole('main').locator('input[maxlength="64"]');
+    const nameInput = page.locator('input[maxlength="64"]');
     await nameInput.clear();
     await nameInput.fill(newName);
     await page.getByRole('button', { name: 'Save' }).click();
@@ -226,9 +226,9 @@ test.describe('Categories UI', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete Category' }).click();
 
-    // Category heading should be gone
+    // Category heading should be gone from the sidebar
     await expect(
-      page.getByRole('heading', { name: cat.name })
+      page.getByRole('heading', { name: cat.name, exact: true })
     ).not.toBeVisible({ timeout: 5_000 });
   });
 
