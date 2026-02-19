@@ -22,6 +22,52 @@ let activeEventsService: GlobalEventsService | null = null;
 let activeApi: ScopedApi | null = null;
 let eventsManager: ServerEventsManager | null = null;
 
+function isUnauthorizedError(err: unknown): boolean {
+  return err instanceof Error && err.message.startsWith("API error 401:");
+}
+
+async function exchangeTokenFromCookie(serverUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${serverUrl}/api/auth/token-exchange`, {
+      method: "POST",
+      // Allow cross-origin server URLs to include existing session cookie.
+      credentials: "include",
+    });
+    if (!res.ok) return null;
+    const data = await res.json() as { token?: string };
+    return data.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadServerBootstrap(api: ScopedApi) {
+  const [user, rooms, roles, categories, conversations, readPositions, mentionCounts, serverSettings, users] =
+    await Promise.all([
+      api.getMe(),
+      api.listRooms(),
+      api.listRoles(),
+      api.listCategories(),
+      api.listConversations(),
+      api.listReadPositions(),
+      api.listMentionCounts(),
+      api.getServerSettings(),
+      api.listUsers(),
+    ]);
+
+  return {
+    user,
+    rooms,
+    roles,
+    categories,
+    conversations,
+    readPositions,
+    mentionCounts,
+    serverSettings,
+    users,
+  };
+}
+
 export function getActiveApi(): ScopedApi | null {
   return activeApi;
 }
@@ -41,22 +87,51 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     multiStore.switchServer(serverUrl);
   }
 
-  const client = new ServerApiClient(serverUrl, server.token);
-  const api = createScopedApi(client);
+  let token = server.token;
+  let client = new ServerApiClient(serverUrl, token);
+  let api = createScopedApi(client);
 
-  // Parallel fetch all server data
-  const [user, rooms, roles, categories, conversations, readPositions, mentionCounts, serverSettings, users] =
-    await Promise.all([
-      api.getMe(),
-      api.listRooms(),
-      api.listRoles(),
-      api.listCategories(),
-      api.listConversations(),
-      api.listReadPositions(),
-      api.listMentionCounts(),
-      api.getServerSettings(),
-      api.listUsers(),
-    ]);
+  let bootstrap;
+  try {
+    bootstrap = await loadServerBootstrap(api);
+  } catch (err) {
+    if (!isUnauthorizedError(err)) {
+      throw err;
+    }
+
+    const exchangedToken = await exchangeTokenFromCookie(serverUrl);
+    if (!exchangedToken) {
+      multiStore.updateServer(serverUrl, { token: "" });
+      return redirect("/add-server");
+    }
+
+    token = exchangedToken;
+    multiStore.updateServer(serverUrl, { token });
+    client = new ServerApiClient(serverUrl, token);
+    api = createScopedApi(client);
+
+    try {
+      bootstrap = await loadServerBootstrap(api);
+    } catch (retryErr) {
+      if (isUnauthorizedError(retryErr)) {
+        multiStore.updateServer(serverUrl, { token: "" });
+        return redirect("/add-server");
+      }
+      throw retryErr;
+    }
+  }
+
+  const {
+    user,
+    rooms,
+    roles,
+    categories,
+    conversations,
+    readPositions,
+    mentionCounts,
+    serverSettings,
+    users,
+  } = bootstrap;
 
   // Update server info
   multiStore.updateServer(serverUrl, {
@@ -68,7 +143,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   // Seed serverStore
   useServerStore.getState().initialize({
     serverUrl,
-    token: server.token,
+    token,
     user,
     rooms: rooms ?? [],
     roles: roles ?? [],
