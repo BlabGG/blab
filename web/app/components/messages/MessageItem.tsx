@@ -17,12 +17,13 @@ interface Props {
   onToggleReaction: (messageId: string, emoji: string) => void;
   onUsernameClick: (e: React.MouseEvent, user: User) => void;
   onDeleteMessage?: (messageId: string) => void;
+  onSendMessage?: (user: User) => void;
 }
 
 export default function MessageItem({
   msg, sender, currentUserId, showUnreadSeparator, users,
   roles, canManageMessages,
-  onToggleReaction, onUsernameClick, onDeleteMessage,
+  onToggleReaction, onUsernameClick, onDeleteMessage, onSendMessage,
 }: Props) {
   const senderDisplay = sender ? getUserDisplayRole(sender) : {};
   const canDelete = msg.userId === currentUserId || canManageMessages;
@@ -76,7 +77,7 @@ export default function MessageItem({
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <MessageContent content={msg.content} users={users} roles={roles} />
+          <MessageContent content={msg.content} users={users} roles={roles} currentUserId={currentUserId} onSendMessage={onSendMessage} />
           {msg.reactions && msg.reactions.length > 0 && (
             <div style={styles.reactionsRow}>
               {msg.reactions.map((r) => (

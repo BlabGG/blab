@@ -28,6 +28,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
       if (data.length > 0) {
         setOldestId(data[data.length - 1].id);
         onMarkRead(roomId, data[0].id);
+        api.markRoomRead(roomId, data[0].id).catch(() => {});
       }
       setHasMore(data.length === 50);
     } catch (e) {
@@ -52,6 +53,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
           shouldScroll.current = true;
           lastReadRef.current = msg.id;
           onMarkRead(roomId, msg.id);
+          api.markRoomRead(roomId, msg.id).catch(() => {});
         },
         onReactionUpdate: (messageId, reactions) => {
           setMessages((prev) =>

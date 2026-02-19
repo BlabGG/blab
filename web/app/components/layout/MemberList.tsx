@@ -25,36 +25,23 @@ export default function MemberList({ api, eventsService, currentUserId, onSendMe
   const membersWide = useUIStore((s) => s.membersWide);
   const toggleMembers = () => useUIStore.setState({ membersOpen: !membersOpen });
   const roles = useServerStore((s) => s.roles);
-  const [users, setUsers] = useState<User[]>([]);
+  const users = useServerStore((s) => s.users);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
-  const [roleVersion, setRoleVersion] = useState(0);
 
-  useEffect(() => {
-    if (!eventsService) return;
-    const bump = () => setRoleVersion((n) => n + 1);
-    const unsubs = [
-      eventsService.addListener("role_updated", bump),
-      eventsService.addListener("role_member_added", bump),
-      eventsService.addListener("role_member_removed", bump),
-    ];
-    return () => unsubs.forEach((u) => u());
-  }, [eventsService]);
-
+  // Poll for fresh user data (presence updates) and update the store
   useEffect(() => {
     if (!api) return;
     let active = true;
-    const fetch = () => {
+    const id = setInterval(() => {
       api.listUsers()
-        .then((u) => active && setUsers(u))
+        .then((u) => active && useServerStore.getState().setUsers(u))
         .catch((e) => logError("MemberList.listUsers", e));
-    };
-    fetch();
-    const id = setInterval(fetch, POLL_INTERVAL);
+    }, POLL_INTERVAL);
     return () => {
       active = false;
       clearInterval(id);
     };
-  }, [api, roleVersion]);
+  }, [api]);
 
   const isActive = (u: User) => {
     if (!u.lastSeenAt) return false;
