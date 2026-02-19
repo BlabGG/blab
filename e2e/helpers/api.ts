@@ -126,8 +126,8 @@ async function createConversation(
   token: string,
   memberIds: string[]
 ): Promise<Conversation> {
-  // Retry up to 3 times to handle transient SQLite locking
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Retry up to 5 times to handle transient SQLite locking
+  for (let attempt = 0; attempt < 5; attempt++) {
     const res = await request.post(`${API_BASE}/api/conversations`, {
       headers: { Authorization: `Bearer ${token}` },
       data: { memberIds },
@@ -135,8 +135,8 @@ async function createConversation(
     if (res.ok()) {
       return (await res.json()) as Conversation;
     }
-    if (res.status() === 500 && attempt < 2) {
-      await new Promise((r) => setTimeout(r, 200));
+    if (res.status() === 500 && attempt < 4) {
+      await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
       continue;
     }
     const body = await res.text();

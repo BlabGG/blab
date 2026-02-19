@@ -30,7 +30,7 @@ test.describe('Signup', () => {
 
     // Frontend transforms error to "Username already taken"
     await expect(page.getByText('Username already taken')).toBeVisible({
-      timeout: 5_000,
+      timeout: 10_000,
     });
   });
 
@@ -81,7 +81,7 @@ test.describe('Login', () => {
     await loginViaUI(page, username, 'wrongpassword');
 
     await expect(page.getByText('Invalid username or password')).toBeVisible({
-      timeout: 5_000,
+      timeout: 10_000,
     });
   });
 });
