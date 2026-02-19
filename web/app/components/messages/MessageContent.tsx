@@ -73,9 +73,11 @@ interface Props {
   content: string;
   users?: User[];
   roles?: Role[];
+  currentUserId?: string;
+  onSendMessage?: (user: User) => void;
 }
 
-export default function MessageContent({ content, users = [], roles = [] }: Props) {
+export default function MessageContent({ content, users = [], roles = [], currentUserId, onSendMessage }: Props) {
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const validUsernames = new Set(users.map((u) => u.username));
   const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
@@ -155,6 +157,8 @@ export default function MessageContent({ content, users = [], roles = [] }: Prop
           x={popover.x}
           y={popover.y}
           onClose={() => setPopover(null)}
+          currentUserId={currentUserId}
+          onSendMessage={onSendMessage}
         />
       )}
       {imageUrls.map((url, i) => {

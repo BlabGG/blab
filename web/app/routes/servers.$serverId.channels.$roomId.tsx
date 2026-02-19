@@ -1,18 +1,32 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useServerStore } from "../stores/serverStore";
 import { useVoiceStore } from "../stores/voiceStore";
 import type { ScopedApi } from "../services/api/client";
 import type { GlobalEventsService } from "../services/websocket/GlobalEventsService";
+import type { User } from "../types";
+import { logError } from "../utils/logger";
 import TextRoomView from "../components/messages/TextRoomView";
 import VoiceRoomView from "../components/voice/VoiceRoomView";
 
 export default function ChannelRoute() {
   const navigate = useNavigate();
   const params = useParams();
-  const { api, eventsService } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
+  const { api } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
   const room = useServerStore((s) => s.rooms.find((r) => r.id === params.roomId));
   const currentUserId = useServerStore((s) => s.user?.id) ?? "";
+
+  const handleSendMessage = useCallback(async (target: User) => {
+    try {
+      const conv = await api.findOrCreateConversation([currentUserId, target.id]);
+      if (conv.created) {
+        useServerStore.getState().addConversation(conv);
+      }
+      navigate(`/servers/${params.serverId}/dms/${conv.room.id}`);
+    } catch (e) {
+      logError("ChannelRoute.sendMessage", e);
+    }
+  }, [api, navigate, params.serverId, currentUserId]);
 
   // Auto-join voice room
   useEffect(() => {
@@ -38,5 +52,5 @@ export default function ChannelRoute() {
     );
   }
 
-  return <TextRoomView room={room} api={api} eventsService={eventsService} currentUserId={currentUserId} />;
+  return <TextRoomView room={room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} />;
 }

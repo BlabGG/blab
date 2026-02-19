@@ -1,16 +1,32 @@
-import { useOutletContext, useParams } from "react-router";
+import { useCallback } from "react";
+import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useServerStore } from "../stores/serverStore";
 import type { ScopedApi } from "../services/api/client";
 import type { GlobalEventsService } from "../services/websocket/GlobalEventsService";
+import type { User } from "../types";
+import { logError } from "../utils/logger";
 import TextRoomView from "../components/messages/TextRoomView";
 
 export default function DMRoute() {
+  const navigate = useNavigate();
   const params = useParams();
-  const { api, eventsService } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
+  const { api } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
   const conversation = useServerStore((s) => s.conversations.find((c) => c.room.id === params.conversationId));
   const currentUserId = useServerStore((s) => s.user?.id) ?? "";
 
+  const handleSendMessage = useCallback(async (target: User) => {
+    try {
+      const conv = await api.findOrCreateConversation([currentUserId, target.id]);
+      if (conv.created) {
+        useServerStore.getState().addConversation(conv);
+      }
+      navigate(`/servers/${params.serverId}/dms/${conv.room.id}`);
+    } catch (e) {
+      logError("DMRoute.sendMessage", e);
+    }
+  }, [api, navigate, params.serverId, currentUserId]);
+
   if (!conversation) return null;
 
-  return <TextRoomView room={conversation.room} api={api} eventsService={eventsService} currentUserId={currentUserId} conversation={conversation} />;
+  return <TextRoomView room={conversation.room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} conversation={conversation} />;
 }

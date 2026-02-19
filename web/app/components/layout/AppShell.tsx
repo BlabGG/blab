@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useParams, useLocation } from "react-router";
 import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
-import type { Category } from "../../types";
+import type { Category, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { useServerStore } from "../../stores/serverStore";
@@ -10,6 +10,7 @@ import { useVoiceStore } from "../../stores/voiceStore";
 import { isElectron } from "../../platform";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { haptic } from "../../utils/haptic";
+import { logError } from "../../utils/logger";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../../styles/shared";
 import useSwipeDrawer from "../../hooks/useSwipeDrawer";
 import ServerList from "./ServerList";
@@ -157,6 +158,18 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
     navigate(`/servers/${params.serverId}/settings/roles`);
   }, [navigate, params.serverId]);
 
+  const handleSendMessage = useCallback(async (target: User) => {
+    try {
+      const conv = await api.findOrCreateConversation([user!.id, target.id]);
+      if (conv.created) {
+        useServerStore.getState().addConversation(conv);
+      }
+      navigate(`/servers/${params.serverId}/dms/${conv.room.id}`);
+    } catch (e) {
+      logError("AppShell.sendMessage", e);
+    }
+  }, [api, navigate, params.serverId]);
+
   const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
 
   if (!user) return null;
@@ -297,7 +310,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
       </main>
       {membersWide && (
         <aside style={styles.rightSidebar}>
-          <MemberList api={api} eventsService={eventsService} currentUserId={user.id} />
+          <MemberList api={api} eventsService={eventsService} currentUserId={user.id} onSendMessage={handleSendMessage} />
         </aside>
       )}
       {!membersWide && (
@@ -319,7 +332,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
               transition: rightDrawerTransition,
             }}
           >
-            <MemberList api={api} eventsService={eventsService} currentUserId={user.id} />
+            <MemberList api={api} eventsService={eventsService} currentUserId={user.id} onSendMessage={handleSendMessage} />
           </aside>
         </>
       )}
