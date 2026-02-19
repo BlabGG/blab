@@ -70,11 +70,17 @@ async function seedAuth(page: Page, token: string, user: User): Promise<void> {
   // Navigate to establish the correct origin
   await page.goto('/');
 
-  // Set localStorage on the correct origin
+  // Set localStorage in zustand persist format so the multiServerStore
+  // hydrates correctly on reload.
   await page.evaluate(
     ({ server, url }) => {
-      localStorage.setItem('banter_servers', JSON.stringify([server]));
-      localStorage.setItem('banter_active_server', url);
+      localStorage.setItem(
+        'banter_servers',
+        JSON.stringify({
+          state: { servers: [server], activeServerUrl: url },
+          version: 0,
+        })
+      );
     },
     { server, url: APP_URL }
   );
