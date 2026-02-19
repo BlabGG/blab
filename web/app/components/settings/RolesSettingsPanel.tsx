@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { Role, RolePermissions, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
+import { useServerStore } from "../../stores/serverStore";
 import RoomHeader from "../shared/RoomHeader";
 import { logError } from "../../utils/logger";
 
@@ -20,7 +21,7 @@ const defaultPerms: RolePermissions = {
 export default function RolesSettingsPanel({ onClose, api }: Props) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const users = useServerStore((s) => s.users);
   const [members, setMembers] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,8 +48,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
 
   useEffect(() => {
     fetchRoles();
-    api.listUsers().then(setUsers).catch((e) => logError("RolesSettings.listUsers", e));
-  }, [fetchRoles, api]);
+  }, [fetchRoles]);
 
   const selected = roles.find((r) => r.id === selectedId) ?? null;
 

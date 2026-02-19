@@ -14,6 +14,19 @@ export default defineConfig({
     setupFiles: "./app/test/setup.ts",
   },
   plugins: [
+    {
+      name: 'well-known-404',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.startsWith('/.well-known/')) {
+            res.statusCode = 404
+            res.end()
+            return
+          }
+          next()
+        })
+      },
+    },
     isTest ? react() : reactRouter(),
     VitePWA({
       registerType: 'autoUpdate',
