@@ -12,11 +12,7 @@ import { createElement } from "react";
 // Route loaders (clientLoader in framework mode → loader in library mode)
 import { clientLoader as indexLoader } from "./routes/_index";
 import { clientLoader as serverLayoutLoader } from "./routes/servers.$serverId";
-import { clientLoader as serverIndexLoader } from "./routes/servers.$serverId._index";
-import { clientLoader as channelLoader } from "./routes/servers.$serverId.channels.$roomId";
-import { clientLoader as dmLoader } from "./routes/servers.$serverId.dms.$conversationId";
 import { clientLoader as serverSettingsLoader } from "./routes/servers.$serverId.settings";
-import { clientLoader as channelSettingsLoader } from "./routes/servers.$serverId.channels.$roomId.settings";
 
 // Route components
 import IndexRoute from "./routes/_index";
@@ -58,23 +54,19 @@ export const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        loader: serverIndexLoader as any,
-        Component: withLoaderData(ServerIndex),
+        Component: ServerIndex,
       },
       {
         path: "channels/:roomId",
-        loader: channelLoader as any,
-        Component: withLoaderData(ChannelRoute),
+        Component: ChannelRoute,
       },
       {
         path: "channels/:roomId/settings",
-        loader: channelSettingsLoader as any,
-        Component: withLoaderData(ChannelSettingsRoute),
+        Component: ChannelSettingsRoute,
       },
       {
         path: "dms/:conversationId",
-        loader: dmLoader as any,
-        Component: withLoaderData(DMRoute),
+        Component: DMRoute,
       },
       {
         path: "settings",
