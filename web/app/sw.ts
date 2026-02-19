@@ -4,9 +4,13 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare let self: ServiceWorkerGlobalScope;
 
-// Activate new service worker immediately so updated precache is served
-// without requiring the user to close all tabs.
-self.addEventListener("install", () => self.skipWaiting());
+// When the app decides it's time to update, it sends SKIP_WAITING to
+// activate this new service worker. This avoids the disruptive mid-session
+// reload that happens with unconditional skipWaiting().
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("activate", (event) =>
   event.waitUntil(self.clients.claim()),
 );
