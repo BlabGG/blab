@@ -22,7 +22,7 @@ RUN useradd -r -s /usr/sbin/nologin banter
 
 WORKDIR /app
 COPY --from=go-build /banter-server ./banter-server
-COPY --from=web-build /src/dist ./web/dist
+COPY --from=web-build /src/build/client ./web/dist
 COPY docker-entrypoint.sh ./
 
 RUN mkdir -p /data /srv/web uploads/avatars \
