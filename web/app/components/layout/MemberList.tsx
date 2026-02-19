@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import type { User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
@@ -125,7 +126,7 @@ export default function MemberList({ api, eventsService, currentUserId, onSendMe
           users.map(renderUser)
         )}
       </div>
-      {popover && (
+      {popover && createPortal(
         <UserPopover
           user={popover.user}
           x={popover.x}
@@ -133,7 +134,8 @@ export default function MemberList({ api, eventsService, currentUserId, onSendMe
           onClose={() => setPopover(null)}
           currentUserId={currentUserId}
           onSendMessage={onSendMessage}
-        />
+        />,
+        document.body,
       )}
     </div>
   );
