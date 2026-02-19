@@ -188,7 +188,7 @@ export default function ServerLayout({ loaderData }: Route.ComponentProps) {
     >
       <RoomAudioRenderer />
       <ErrorBoundary>
-        <AppShell onLogout={handleLogout} onAddServer={handleAddServer} api={activeApi!} eventsService={activeEventsService}>
+        <AppShell onLogout={handleLogout} onAddServer={handleAddServer} api={activeApi!}>
           <Outlet context={{ api: activeApi!, serverUrl, eventsService: activeEventsService }} />
         </AppShell>
       </ErrorBoundary>
