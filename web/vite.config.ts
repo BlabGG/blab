@@ -29,7 +29,7 @@ export default defineConfig({
     },
     isTest ? react() : reactRouter(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: null,
       strategies: 'injectManifest',
       srcDir: 'app',
