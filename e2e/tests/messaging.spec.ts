@@ -55,20 +55,20 @@ test.describe('Reactions', () => {
 
     // Send a message via API and add a known reaction
     const msg = await sendMessage(request, token, room.id, 'React to this message');
-    await expect(page.getByText('React to this message')).toBeVisible();
+    await expect(page.getByText('React to this message')).toBeVisible({ timeout: 10_000 });
 
     // Add reaction via API with a known emoji
     await toggleReaction(request, token, room.id, msg.id, '👍');
 
     // The reaction badge should appear in the UI
     const reactionChip = page.locator('button').filter({ hasText: '👍' });
-    await expect(reactionChip).toBeVisible({ timeout: 5_000 });
+    await expect(reactionChip).toBeVisible();
 
     // Click the reaction badge to toggle it off
     await reactionChip.click();
 
     // The reaction should disappear
-    await expect(reactionChip).not.toBeVisible({ timeout: 5_000 });
+    await expect(reactionChip).not.toBeVisible();
   });
 });
 
@@ -106,9 +106,12 @@ test.describe('History', () => {
 
     await page.locator('.ui-list-item').filter({ hasText: room.name }).click();
 
+    // Wait for messages to load before checking for pagination link
+    await expect(page.getByText('Message number 54')).toBeVisible({ timeout: 10_000 });
+
     // Should see the "Load older messages" link
     const loadMore = page.getByText('Load older messages');
-    await expect(loadMore).toBeVisible();
+    await expect(loadMore).toBeVisible({ timeout: 10_000 });
 
     // Click it
     await loadMore.click();

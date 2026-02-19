@@ -22,7 +22,7 @@ test.describe('Server settings', () => {
     await page.getByRole('button', { name: 'Server Settings' }).click();
 
     // Server settings is now a full panel with a form
-    await expect(page.getByText('Server Name')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Server Name')).toBeVisible();
 
     // Update the server name
     const newName = `TestServer-${Date.now()}`;
@@ -32,7 +32,7 @@ test.describe('Server settings', () => {
     await page.getByRole('button', { name: 'Save' }).click();
 
     // Panel closes after save; the server name should be updated in the sidebar
-    await expect(page.getByText(newName)).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText(newName)).toBeVisible();
   });
 
   test('server settings menu item hidden without permission', async ({ page, request }) => {

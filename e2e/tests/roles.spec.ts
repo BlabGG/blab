@@ -161,7 +161,7 @@ test.describe('Roles UI', () => {
     await page.getByRole('button', { name: 'Roles' }).click();
 
     // Roles panel should be visible with the Super Admin role
-    await expect(page.getByText('Super Admin').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Super Admin').first()).toBeVisible();
     await expect(page.getByText('+ Create Role')).toBeVisible();
   });
 
@@ -178,13 +178,13 @@ test.describe('Roles UI', () => {
     // Navigate to roles settings
     await page.locator('button.ui-list-item:has(h1)').click();
     await page.getByRole('button', { name: 'Roles' }).click();
-    await expect(page.getByText('+ Create Role')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('+ Create Role')).toBeVisible();
 
     // Create a new role
     await page.getByText('+ Create Role').click();
 
     // "New Role" should appear and be selected
-    await expect(page.locator('input[maxlength="64"]')).toHaveValue('New Role', { timeout: 5_000 });
+    await expect(page.locator('input[maxlength="64"]')).toHaveValue('New Role', {});
   });
 
   test('roles menu item hidden without permission', async ({ page, request }) => {

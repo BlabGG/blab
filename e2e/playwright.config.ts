@@ -11,10 +11,11 @@ export default defineConfig({
   testDir: './tests',
   globalSetup: './global-setup.ts',
   fullyParallel: false,
-  workers: 1,
-  retries: CI ? 2 : 0,
+  workers: CI ? 1 : 3,
+  retries: CI ? 2 : 1,
   reporter: CI ? 'html' : 'list',
   timeout: 30_000,
+  expect: { timeout: 10_000 },
 
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,

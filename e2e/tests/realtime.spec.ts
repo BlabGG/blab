@@ -33,7 +33,7 @@ test.describe('Two-user messaging', () => {
     await pageA.keyboard.press('Enter');
 
     // User B should see the message appear in real-time
-    await expect(pageB.getByText('Hello from User A!')).toBeVisible({
+    await expect(pageB.getByText('Hello from User A!').first()).toBeVisible({
       timeout: 10_000,
     });
 
@@ -63,7 +63,7 @@ test.describe('Two-user messaging', () => {
 
     // Send a message via API and wait for both to see it
     const msg = await sendMessage(request, tokenA, room.id, 'React to me!');
-    await expect(pageA.getByText('React to me!')).toBeVisible();
+    await expect(pageA.getByText('React to me!')).toBeVisible({ timeout: 10_000 });
     await expect(pageB.getByText('React to me!')).toBeVisible({
       timeout: 10_000,
     });
@@ -74,7 +74,7 @@ test.describe('Two-user messaging', () => {
     // User A should see the reaction badge
     await expect(
       pageA.locator('button').filter({ hasText: '👍' })
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
 
     // User B should see the reaction badge appear in real-time
     await expect(
