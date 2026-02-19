@@ -92,7 +92,6 @@ export class ServerApiClient {
     const res = await fetch(`${base}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ username, password, rememberMe }),
     });
     if (!res.ok) {
@@ -109,7 +108,6 @@ export class ServerApiClient {
     const res = await fetch(`${base}/api/auth/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ username, password, rememberMe }),
     });
     if (!res.ok) {
