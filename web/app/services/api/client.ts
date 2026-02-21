@@ -146,9 +146,9 @@ export function createScopedApi(client: ServerApiClient) {
       request<void>("/rooms/order", { method: "PUT", body: JSON.stringify({ roomIDs }) }),
 
     // Messages
-    listMessages: (roomID: string, before?: string) => {
+    listMessages: (roomID: string, before?: string, opts?: { signal?: AbortSignal }) => {
       const params = before ? `?before=${before}` : "";
-      return request<Message[]>(`/rooms/${roomID}/messages${params}`);
+      return request<Message[]>(`/rooms/${roomID}/messages${params}`, opts);
     },
     sendMessage: (roomID: string, content: string) =>
       request<Message>(`/rooms/${roomID}/messages`, { method: "POST", body: JSON.stringify({ content }) }),
@@ -175,7 +175,7 @@ export function createScopedApi(client: ServerApiClient) {
     deleteAvatar: () => request<User>("/avatar", { method: "DELETE" }),
 
     // Volume prefs
-    listVolumePrefs: () => request<{ targetUsername: string; volume: number }[]>("/volume-prefs"),
+    listVolumePrefs: (opts?: { signal?: AbortSignal }) => request<{ targetUsername: string; volume: number }[]>("/volume-prefs", opts),
     setVolumePref: (targetUsername: string, volume: number) =>
       request<void>("/volume-prefs", { method: "PUT", body: JSON.stringify({ targetUsername, volume }) }),
 
