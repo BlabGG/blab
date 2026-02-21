@@ -78,6 +78,7 @@ func (h *VoiceStatusHandler) TrackStatus(w http.ResponseWriter, r *http.Request)
 		IsMuted         bool   `json:"isMuted"`
 		IsCameraOn      bool   `json:"isCameraOn"`
 		IsScreenSharing bool   `json:"isScreenSharing"`
+		IsDeafened      bool   `json:"isDeafened"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Identity == "" {
 		writeError(w, http.StatusBadRequest, "identity is required")
@@ -92,6 +93,7 @@ func (h *VoiceStatusHandler) TrackStatus(w http.ResponseWriter, r *http.Request)
 			"isMuted":         req.IsMuted,
 			"isCameraOn":      req.IsCameraOn,
 			"isScreenSharing": req.IsScreenSharing,
+			"isDeafened":      req.IsDeafened,
 		},
 	})
 

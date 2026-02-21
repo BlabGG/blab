@@ -100,7 +100,7 @@ interface ServerActions {
   setVoiceParticipants: (roomId: string, participants: Participant[]) => void;
   addVoiceParticipant: (roomId: string, identity: string) => void;
   removeVoiceParticipant: (roomId: string, identity: string) => void;
-  updateVoiceTrackStatus: (roomId: string, identity: string, status: { isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean }) => void;
+  updateVoiceTrackStatus: (roomId: string, identity: string, status: { isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean; isDeafened: boolean }) => void;
 
   // Server settings
   setServerSettings: (settings: ServerSettings) => void;
