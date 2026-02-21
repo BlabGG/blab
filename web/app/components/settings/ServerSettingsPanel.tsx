@@ -3,6 +3,14 @@ import type { Room, ServerSettings } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "../shared/RoomHeader";
+import {
+  fieldLabel,
+  panelBackButton,
+  panelTitle,
+  primaryButton,
+  settingsContent,
+  settingsForm,
+} from "../../styles/shared";
 
 interface Props {
   api: ScopedApi;
@@ -55,7 +63,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
 
   return (
     <div style={styles.container}>
-      <RoomHeader style={{ gap: 12 }}>
+      <RoomHeader style={{ gap: "var(--space-3)" }}>
         <button onClick={onClose} style={styles.backBtn} aria-label="Back">
           <ArrowLeftIcon style={{ width: 18, height: 18 }} />
         </button>
@@ -76,7 +84,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               maxLength={64}
               style={styles.input}
             />
-            <label style={{ ...styles.label, marginTop: 16 }}>
+            <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
               System Channel
             </label>
             <select
@@ -98,7 +106,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
             <button
               type="submit"
               disabled={!isDirty || saving || !serverName.trim()}
-              style={{ ...styles.saveBtn, marginTop: 16 }}
+              style={{ ...styles.saveBtn, marginTop: "var(--space-4)" }}
             >
               {saving ? "Saving..." : "Save"}
             </button>
@@ -116,71 +124,28 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     overflow: "auto",
   },
-  backBtn: {
-    background: "var(--surface-2)",
-    color: "var(--text-normal)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-sm)",
-    width: 32,
-    height: 32,
-    padding: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    cursor: "pointer",
-  },
-  title: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    fontSize: 17,
-    fontWeight: 650,
-    color: "var(--text-strong)",
-    lineHeight: 1,
-  },
-  content: {
-    padding: 24,
-    maxWidth: 600,
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: "var(--text-muted)",
-  },
+  backBtn: panelBackButton,
+  title: panelTitle,
+  content: settingsContent,
+  form: settingsForm,
+  label: fieldLabel,
   input: {
     padding: "9px 12px",
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
   },
   hint: {
-    fontSize: 12,
+    fontSize: "var(--font-size-xs)",
     color: "var(--text-subtle)",
     margin: 0,
   },
-  saveBtn: {
-    background: "var(--accent)",
-    color: "white",
-    padding: "10px 20px",
-    fontSize: 14,
-    fontWeight: 650,
-    borderRadius: "var(--radius-sm)",
-    cursor: "pointer",
-    alignSelf: "flex-start",
-  },
+  saveBtn: { ...primaryButton, alignSelf: "flex-start" },
   error: {
     color: "var(--danger)",
-    fontSize: 13,
+    fontSize: "var(--font-size-sm)",
   },
   loading: {
-    padding: 20,
+    padding: "var(--space-5)",
     color: "var(--text-muted)",
     textAlign: "center",
   },

@@ -1,0 +1,103 @@
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { createUser, loginUser, seedAuth } from '../helpers/auth';
+import { createRoom, grantSuperAdmin } from '../helpers/api';
+
+const VISUAL_USERNAME = 'e2e_visual_user';
+const VISUAL_PASSWORD = 'testpass123';
+
+async function ensureVisualUser(request: APIRequestContext) {
+  try {
+    return await createUser(request, VISUAL_USERNAME, VISUAL_PASSWORD);
+  } catch {
+    const auth = await loginUser(request, VISUAL_USERNAME, VISUAL_PASSWORD);
+    return {
+      ...auth,
+      username: VISUAL_USERNAME,
+      password: VISUAL_PASSWORD,
+    };
+  }
+}
+
+async function serverBasePath(page: Page) {
+  await page.waitForURL(/\/servers\/[^/]+/, { timeout: 10_000 });
+  const match = new URL(page.url()).pathname.match(/^\/servers\/[^/]+/);
+  if (!match) throw new Error('Could not determine server base path');
+  return match[0];
+}
+
+async function disableAnimations(page: Page) {
+  await page.addStyleTag({
+    content: `
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        caret-color: transparent !important;
+      }
+    `,
+  });
+}
+
+test.describe('UI visual snapshots', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('server root route snapshot', async ({ page, request }) => {
+    const { user, token } = await ensureVisualUser(request);
+    await grantSuperAdmin(request, user.id);
+    await seedAuth(page, token, user);
+    await disableAnimations(page);
+
+    const base = await serverBasePath(page);
+    await page.goto(base);
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('main')).toHaveScreenshot('route-servers-root-main.png', {
+      animations: 'disabled',
+    });
+  });
+
+  test('channel route snapshot', async ({ page, request }) => {
+    const { user, token } = await ensureVisualUser(request);
+    await grantSuperAdmin(request, user.id);
+    const room = await createRoom(request, token, 'visual-main', 'text');
+    await seedAuth(page, token, user);
+    await disableAnimations(page);
+
+    const base = await serverBasePath(page);
+    await page.goto(`${base}/channels/${room.id}`);
+    await page.getByText(room.name, { exact: false }).first().waitFor();
+
+    await expect(page.locator('main')).toHaveScreenshot('route-channel-main.png', {
+      animations: 'disabled',
+    });
+  });
+
+  test('server settings route snapshot', async ({ page, request }) => {
+    const { user, token } = await ensureVisualUser(request);
+    await grantSuperAdmin(request, user.id);
+    await seedAuth(page, token, user);
+    await disableAnimations(page);
+
+    const base = await serverBasePath(page);
+    await page.goto(`${base}/settings`);
+    await page.getByText('Server Name').waitFor();
+
+    await expect(page.locator('main')).toHaveScreenshot('route-settings-main.png', {
+      animations: 'disabled',
+    });
+  });
+
+  test('roles settings route snapshot', async ({ page, request }) => {
+    const { user, token } = await ensureVisualUser(request);
+    await grantSuperAdmin(request, user.id);
+    await seedAuth(page, token, user);
+    await disableAnimations(page);
+
+    const base = await serverBasePath(page);
+    await page.goto(`${base}/settings/roles`);
+    await page.getByText('+ Create Role').waitFor();
+
+    await expect(page.locator('main')).toHaveScreenshot('route-settings-roles-main.png', {
+      animations: 'disabled',
+    });
+  });
+});

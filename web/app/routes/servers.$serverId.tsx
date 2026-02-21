@@ -14,6 +14,7 @@ import { ServerEventsManager } from "../services/websocket/ServerEventsManager";
 import AppShell from "../components/layout/AppShell";
 import AddServerModal from "../components/auth/AddServerModal";
 import ErrorBoundary from "../components/shared/ErrorBoundary";
+import VoiceOutputMuteSync from "../components/voice/VoiceOutputMuteSync";
 import { logError } from "../utils/logger";
 import { decodeServerUrl } from "../utils/serverUrl";
 
@@ -262,6 +263,7 @@ export default function ServerLayout({ loaderData }: Route.ComponentProps) {
       onError={(err) => console.error("[LiveKit] error:", err)}
     >
       <RoomAudioRenderer />
+      <VoiceOutputMuteSync />
       <ErrorBoundary>
         <AppShell onLogout={handleLogout} onAddServer={handleAddServer} api={activeApi!}>
           <Outlet context={{ api: activeApi!, serverUrl, eventsService: activeEventsService }} />

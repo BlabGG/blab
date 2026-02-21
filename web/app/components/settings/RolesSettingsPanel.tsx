@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useServerStore } from "../../stores/serverStore";
 import RoomHeader from "../shared/RoomHeader";
 import { logError } from "../../utils/logger";
+import { fieldLabel, panelBackButton, panelTitle, primaryButton, secondaryButton } from "../../styles/shared";
 
 interface Props {
   onClose: () => void;
@@ -146,7 +147,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
 
   return (
     <div style={styles.container}>
-      <RoomHeader style={{ gap: 12 }}>
+      <RoomHeader style={{ gap: "var(--space-3)" }}>
         <button onClick={onClose} style={styles.backBtn} aria-label="Back">
           <ArrowLeftIcon style={{ width: 18, height: 18 }} />
         </button>
@@ -203,7 +204,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
 
                 <div style={styles.fieldGroup}>
                   <label style={styles.label}>Color</label>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
                     <input
                       type="color"
                       value={color || "#888888"}
@@ -308,7 +309,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
                             e.target.value = "";
                           }
                         }}
-                        style={{ ...styles.input, width: "100%", marginTop: 8 }}
+                        style={{ ...styles.input, width: "100%", marginTop: "var(--space-2)" }}
                       >
                         <option value="">Add member...</option>
                         {nonMembers.map((u) => (
@@ -357,29 +358,8 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     overflow: "hidden",
   },
-  backBtn: {
-    background: "var(--surface-2)",
-    color: "var(--text-normal)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-sm)",
-    width: 32,
-    height: 32,
-    padding: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    cursor: "pointer",
-  },
-  headerTitle: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    fontSize: 17,
-    fontWeight: 650,
-    color: "var(--text-strong)",
-    lineHeight: 1,
-  },
+  backBtn: panelBackButton,
+  headerTitle: panelTitle,
   body: {
     display: "flex",
     flex: 1,
@@ -388,40 +368,29 @@ const styles: Record<string, React.CSSProperties> = {
   leftPanel: {
     width: 200,
     borderRight: "1px solid var(--border)",
-    padding: 8,
+    padding: "var(--space-2)",
     overflowY: "auto",
     display: "flex",
     flexDirection: "column",
-    gap: 2,
+    gap: "var(--space-1)",
     flexShrink: 0,
   },
   rightPanel: {
     flex: 1,
-    padding: 20,
+    padding: "var(--space-5)",
     overflowY: "auto",
   },
-  createBtn: {
-    width: "100%",
-    padding: "8px 12px",
-    background: "var(--accent)",
-    color: "white",
-    border: "none",
-    borderRadius: "var(--radius-sm)",
-    fontSize: 13,
-    fontWeight: 650,
-    cursor: "pointer",
-    marginBottom: 4,
-  },
+  createBtn: { ...primaryButton, width: "100%", marginBottom: "var(--space-1)", padding: "8px 12px", fontSize: "var(--font-size-sm)" },
   roleItem: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: "var(--space-2)",
     width: "100%",
     padding: "8px 10px",
     border: "none",
     borderRadius: "var(--radius-sm)",
     cursor: "pointer",
-    fontSize: 13,
+    fontSize: "var(--font-size-sm)",
     fontWeight: 550,
     color: "var(--text-normal)",
     textAlign: "left" as const,
@@ -433,36 +402,28 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   systemBadge: {
-    fontSize: 10,
+    fontSize: "var(--font-size-2xs)",
     fontWeight: 700,
     padding: "2px 5px",
-    borderRadius: 3,
+    borderRadius: "var(--radius-sm)",
     background: "var(--surface-3)",
     color: "var(--text-muted)",
     textTransform: "uppercase" as const,
   },
   fieldGroup: {
-    marginBottom: 16,
+    marginBottom: "var(--space-4)",
   },
   section: {
-    marginBottom: 16,
-    paddingTop: 8,
+    marginBottom: "var(--space-4)",
+    paddingTop: "var(--space-2)",
     borderTop: "1px solid var(--border)",
   },
-  label: {
-    display: "block",
-    fontSize: 12,
-    fontWeight: 700,
-    textTransform: "uppercase" as const,
-    letterSpacing: "0.06em",
-    color: "var(--text-muted)",
-    marginBottom: 6,
-  },
+  label: { ...fieldLabel, marginBottom: 6 },
   input: {
     display: "block",
     width: "100%",
     padding: "8px 12px",
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
     border: "1px solid var(--border)",
     borderRadius: "var(--radius-sm)",
@@ -474,21 +435,11 @@ const styles: Record<string, React.CSSProperties> = {
     height: 36,
     padding: 0,
     border: "1px solid var(--border)",
-    borderRadius: 4,
-    cursor: "pointer",
-    flexShrink: 0,
-  },
-  clearBtn: {
-    background: "var(--surface-3)",
-    color: "var(--text-muted)",
-    border: "1px solid var(--border)",
-    padding: "6px 10px",
-    fontSize: 12,
-    fontWeight: 600,
     borderRadius: "var(--radius-sm)",
     cursor: "pointer",
     flexShrink: 0,
   },
+  clearBtn: { ...secondaryButton, padding: "6px 10px", fontSize: "var(--font-size-xs)", flexShrink: 0 },
   toggleRow: {
     display: "flex",
     alignItems: "center",
@@ -496,31 +447,22 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "6px 0",
   },
   toggleLabel: {
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     color: "var(--text-normal)",
   },
   actions: {
     display: "flex",
-    gap: 8,
-    marginTop: 8,
-    paddingTop: 16,
+    gap: "var(--space-2)",
+    marginTop: "var(--space-2)",
+    paddingTop: "var(--space-4)",
     borderTop: "1px solid var(--border)",
   },
-  saveBtn: {
-    background: "var(--accent)",
-    color: "white",
-    padding: "9px 24px",
-    fontSize: 14,
-    fontWeight: 650,
-    borderRadius: "var(--radius-sm)",
-    border: "none",
-    cursor: "pointer",
-  },
+  saveBtn: { ...primaryButton, padding: "9px 24px" },
   deleteBtn: {
     background: "transparent",
     color: "var(--danger)",
     padding: "9px 18px",
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     fontWeight: 650,
     borderRadius: "var(--radius-sm)",
     border: "1px solid var(--danger)",
@@ -529,11 +471,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   error: {
     color: "var(--danger)",
-    fontSize: 13,
-    marginTop: 8,
+    fontSize: "var(--font-size-sm)",
+    marginTop: "var(--space-2)",
   },
   loading: {
-    padding: 40,
+    padding: "var(--space-7)",
     color: "var(--text-muted)",
     textAlign: "center",
   },
@@ -547,19 +489,19 @@ const styles: Record<string, React.CSSProperties> = {
   membersList: {
     display: "flex",
     flexDirection: "column",
-    gap: 4,
-    marginTop: 8,
+    gap: "var(--space-1)",
+    marginTop: "var(--space-2)",
     maxHeight: 200,
     overflowY: "auto",
   },
   memberItem: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: "var(--space-2)",
     padding: "6px 8px",
     borderRadius: "var(--radius-sm)",
     background: "var(--surface-0)",
-    fontSize: 13,
+    fontSize: "var(--font-size-sm)",
     color: "var(--text-normal)",
   },
   removeMemberBtn: {
@@ -567,12 +509,12 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     color: "var(--text-muted)",
     cursor: "pointer",
-    fontSize: 18,
+    fontSize: "var(--font-size-xl)",
     padding: "0 4px",
     lineHeight: 1,
   },
   everyoneBanner: {
-    fontSize: 13,
+    fontSize: "var(--font-size-sm)",
     color: "var(--text-muted)",
     background: "var(--surface-0)",
     border: "1px solid var(--border)",

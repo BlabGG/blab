@@ -128,9 +128,9 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
 
 const styles: Record<string, React.CSSProperties> = {
   container: { display: "flex", flexDirection: "column", height: "100%" },
-  list: { flex: 1, overflow: "auto", padding: "6px 8px" },
+  list: { flex: 1, overflow: "auto", padding: "6px var(--space-2)" },
 };
 
 const dmStyles: Record<string, React.CSSProperties> = {
-  header: { padding: "14px 10px 8px", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--text-muted)", fontWeight: 700, marginTop: 8 },
+  header: { padding: "14px 10px var(--space-2)", fontSize: "var(--font-size-xs)", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)", fontWeight: 700, marginTop: "var(--space-2)" },
 };

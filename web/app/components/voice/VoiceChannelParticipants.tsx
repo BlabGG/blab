@@ -61,9 +61,9 @@ export default function VoiceChannelParticipants({
           >
             <span style={{
               ...styles.avatarWrap,
-              boxShadow: isSpeaking ? "0 0 0 2px rgba(109, 94, 252, 0.55), 0 0 10px rgba(109, 94, 252, 0.35)" : "none",
+              boxShadow: isSpeaking ? "var(--state-speaking-ring)" : "none",
             }}>
-              <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={18} />
+              <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={20} />
             </span>
             <span style={{
               ...styles.participantName,
@@ -91,29 +91,28 @@ const styles: Record<string, React.CSSProperties> = {
   participantList: {
     display: "flex",
     flexDirection: "column",
-    paddingLeft: 36,
-    gap: 2,
-    padding: "4px 0 4px 36px",
+    gap: "2px",
+    padding: "var(--space-1) 0 var(--space-1) 36px",
   },
   participantBtn: {
     background: "none",
     border: "none",
     color: "var(--text-secondary)",
-    fontSize: 12,
-    padding: "4px 8px",
+    fontSize: "var(--font-size-sm)",
+    padding: "6px var(--space-2)",
     textAlign: "left",
     cursor: "pointer",
-    borderRadius: 4,
+    borderRadius: "var(--radius-sm)",
     display: "flex",
     alignItems: "center",
-    gap: 6,
+    gap: "var(--space-2)",
     overflow: "hidden",
   },
   avatarWrap: {
     borderRadius: "50%",
     flexShrink: 0,
     display: "flex",
-    transition: "box-shadow 0.2s",
+    transition: "box-shadow var(--motion-normal) var(--ease-standard)",
   },
   participantName: {
     flex: 1,
@@ -124,7 +123,7 @@ const styles: Record<string, React.CSSProperties> = {
   icons: {
     display: "flex",
     alignItems: "center",
-    gap: 4,
+    gap: "var(--space-1)",
     flexShrink: 0,
   },
 };

@@ -8,6 +8,7 @@
     "build": "react-router build",
     "typegen": "react-router typegen",
     "lint": "eslint .",
+    "lint:ui-tokens": "node scripts/check-style-literals.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
