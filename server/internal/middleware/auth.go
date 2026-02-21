@@ -62,3 +62,9 @@ func UserFromContext(ctx context.Context) *model.User {
 	user, _ := ctx.Value(userKey).(*model.User)
 	return user
 }
+
+// WithUser returns a new context carrying the given user. This is useful in
+// tests to bypass the RequireAuth middleware.
+func WithUser(ctx context.Context, user *model.User) context.Context {
+	return context.WithValue(ctx, userKey, user)
+}
