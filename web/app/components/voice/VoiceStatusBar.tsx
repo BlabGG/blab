@@ -21,6 +21,13 @@ export default function VoiceStatusBar({ onLeave }: Props) {
     await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
   };
 
+  const handleToggleOutput = async () => {
+    if (!isOutputMuted) {
+      await localParticipant.setMicrophoneEnabled(false);
+    }
+    toggleOutputMuted();
+  };
+
   const toggleCamera = async () => {
     await localParticipant.setCameraEnabled(!isCameraEnabled);
   };
@@ -44,7 +51,7 @@ export default function VoiceStatusBar({ onLeave }: Props) {
             <MicrophoneIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
           )}
         </button>
-        <button className="ui-icon-btn" onClick={toggleOutputMuted} style={styles.iconBtn} title={isOutputMuted ? "Unmute output" : "Mute output"} aria-label={isOutputMuted ? "Unmute incoming audio" : "Mute incoming audio"}>
+        <button className="ui-icon-btn" onClick={handleToggleOutput} style={styles.iconBtn} title={isOutputMuted ? "Unmute output" : "Mute output"} aria-label={isOutputMuted ? "Unmute incoming audio" : "Mute incoming audio"}>
           {isOutputMuted ? (
             <SpeakerXMarkIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
           ) : (
