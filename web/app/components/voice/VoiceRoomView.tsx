@@ -3,6 +3,7 @@ import { useVoiceStore } from "../../stores/voiceStore";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
 import RoomHeader from "../shared/RoomHeader";
+import { primaryButton } from "../../styles/shared";
 
 interface Props {
   room: Room;
@@ -44,8 +45,8 @@ export default function VoiceRoomView({ room, onLeave }: Props) {
 
 const styles: Record<string, React.CSSProperties> = {
   room: { display: "flex", flexDirection: "column", height: "100%" },
-  icon: { color: "var(--text-muted)", fontSize: 16, display: "inline-flex", alignItems: "center" },
-  title: { fontSize: 17, fontWeight: 650, color: "var(--text-strong)" },
-  center: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 16 },
-  leaveBtn: { background: "var(--accent)", color: "white", padding: "9px 20px", borderRadius: "var(--radius-sm)" },
+  icon: { color: "var(--text-muted)", fontSize: "var(--font-size-md)", display: "inline-flex", alignItems: "center" },
+  title: { fontSize: "var(--font-size-lg)", fontWeight: 650, color: "var(--text-strong)" },
+  center: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: "var(--space-4)" },
+  leaveBtn: { ...primaryButton, padding: "var(--space-2) var(--space-5)" },
 };

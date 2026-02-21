@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import type { User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import Avatar from "./Avatar";
+import { dangerButton, modalCard, modalOverlay, primaryButton, secondaryButton } from "../../styles/shared";
 
 interface Props {
   user: User;
@@ -82,15 +83,15 @@ export default function AvatarUploadModal({ user, api, onUpdate, onClose }: Prop
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  overlay: { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.7)", zIndex: 200 },
-  modal: { background: "var(--bg-secondary)", padding: 32, borderRadius: 12, display: "flex", flexDirection: "column", gap: 16, width: 360, alignItems: "center" },
-  title: { fontSize: 20, fontWeight: 700, textAlign: "center" },
+  overlay: { ...modalOverlay, background: "var(--overlay-strong)" },
+  modal: { ...modalCard, background: "var(--surface-1)", border: "1px solid var(--border)", padding: "var(--space-7)", display: "flex", flexDirection: "column", gap: "var(--space-4)", width: 360, alignItems: "center" },
+  title: { fontSize: "var(--font-size-xl)", fontWeight: 700, textAlign: "center", color: "var(--text-strong)" },
   previewWrap: { display: "flex", justifyContent: "center" },
   previewImg: { width: 96, height: 96, borderRadius: "50%", objectFit: "cover" },
-  error: { color: "var(--danger)", fontSize: 13, textAlign: "center" },
-  actions: { display: "flex", gap: 12, width: "100%", justifyContent: "center" },
-  primaryBtn: { background: "var(--accent)", color: "white", padding: "8px 20px", fontSize: 14 },
-  secondaryBtn: { background: "var(--bg-tertiary)", color: "var(--text-primary)", padding: "8px 20px", fontSize: 14 },
-  dangerBtn: { background: "transparent", color: "var(--danger)", padding: "8px 20px", fontSize: 13, border: "1px solid var(--danger)", width: "100%" },
-  cancelBtn: { background: "none", color: "var(--text-secondary)", padding: "4px 12px", fontSize: 13, border: "none" },
+  error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", textAlign: "center" },
+  actions: { display: "flex", gap: "var(--space-3)", width: "100%", justifyContent: "center" },
+  primaryBtn: { ...primaryButton, padding: "8px 20px" },
+  secondaryBtn: { ...secondaryButton, padding: "8px 20px", background: "var(--surface-2)", color: "var(--text-primary)" },
+  dangerBtn: { ...dangerButton, background: "transparent", color: "var(--danger)", border: "1px solid var(--danger)", width: "100%" },
+  cancelBtn: { ...secondaryButton, background: "none", border: "none", color: "var(--text-secondary)", padding: "4px 12px", fontSize: "var(--font-size-sm)" },
 };

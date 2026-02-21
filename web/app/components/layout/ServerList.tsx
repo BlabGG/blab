@@ -75,7 +75,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
       })}
       <div style={mobileInSidebar ? styles.mobileSeparator : styles.separator} />
       <button onClick={onAddServer} style={styles.addBtn} title="Add a server" aria-label="Add server">
-        <PlusIcon style={{ width: 28, height: 28 }} strokeWidth={3} />
+        <PlusIcon style={{ width: 24, height: 24 }} strokeWidth={3} />
       </button>
       {contextMenu && (
         <>
@@ -92,17 +92,17 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  container: { width: 60, background: "var(--bg-tertiary)", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: "env(safe-area-inset-top)", paddingBottom: 12, gap: 8, flexShrink: 0, overflowY: "auto", paddingLeft: 0, paddingRight: 0 },
+  container: { width: "var(--server-rail-width)", background: "var(--bg-tertiary)", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: "env(safe-area-inset-top)", paddingBottom: "var(--space-3)", gap: "var(--space-2)", flexShrink: 0, overflowY: "auto", paddingLeft: 0, paddingRight: 0 },
   iconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 48, paddingTop: 4 },
   activePill: { position: "absolute", left: -8, width: 4, height: 32, borderRadius: "0 4px 4px 0", background: "var(--accent)" },
   unreadDot: { position: "absolute", left: -8, width: 4, height: 8, borderRadius: "0 4px 4px 0", background: "var(--text-normal)" },
-  serverIcon: { width: 40, height: 40, border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 700, color: "white", cursor: "pointer", transition: "border-radius 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.15s ease", flexShrink: 0 },
+  serverIcon: { width: 40, height: 40, border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "white", cursor: "pointer", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
   separator: { width: 32, height: 2, background: "var(--border)", borderRadius: 1 },
-  addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid var(--border)", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", transition: "border-radius 0.15s ease, background 0.15s ease, border-color 0.15s ease" },
+  addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid var(--border)", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard)" },
   contextBackdrop: { position: "fixed", inset: 0, zIndex: 999 },
-  contextMenu: { position: "fixed", zIndex: 1000, background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden", minWidth: 160 },
-  contextMenuItem: { width: "100%", padding: "10px 14px", fontSize: 14, color: "var(--danger)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
-  mobileContainer: { width: "100%", background: "var(--bg-tertiary)", display: "flex", flexDirection: "row", alignItems: "center", padding: "8px 10px", gap: 8, flexShrink: 0, overflowX: "auto", overflowY: "hidden", borderBottom: "1px solid var(--border)" },
+  contextMenu: { position: "fixed", zIndex: 1000, background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", overflow: "hidden", minWidth: 160 },
+  contextMenuItem: { width: "100%", padding: "10px 14px", fontSize: "var(--font-size-md)", color: "var(--danger)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
+  mobileContainer: { width: "100%", background: "var(--bg-tertiary)", display: "flex", flexDirection: "row", alignItems: "center", padding: "var(--space-2) 10px", gap: "var(--space-2)", flexShrink: 0, overflowX: "auto", overflowY: "hidden", borderBottom: "1px solid var(--border)" },
   mobileIconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center" },
   mobileActivePill: { position: "absolute", top: -8, left: "50%", transform: "translateX(-50%)", width: 20, height: 3, borderRadius: 2, background: "var(--accent)" },
   mobileUnreadDot: { position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: "50%", background: "var(--text-primary)" },

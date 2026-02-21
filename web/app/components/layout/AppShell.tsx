@@ -184,7 +184,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
           <h1 style={styles.logo}>{serverName}</h1>
           <ChevronDownIcon style={{
             width: 16, height: 16, color: "var(--text-secondary)",
-            transition: "transform 0.15s",
+            transition: "transform var(--motion-fast) var(--ease-standard)",
             transform: showServerMenu ? "rotate(180deg)" : "rotate(0deg)",
           }} />
         </button>
@@ -236,7 +236,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const leftDrawerTransform = leftSwipe.isDragging
     ? `translateX(${leftSwipe.dragOffset - mobileSidebarWidth}px)`
     : sidebarOpen ? "translateX(0)" : "translateX(-100%)";
-  const leftDrawerTransition = leftSwipe.isDragging ? "none" : "transform 0.25s ease";
+  const leftDrawerTransition = leftSwipe.isDragging ? "none" : "transform var(--motion-slow) var(--ease-standard)";
   const leftBackdropOpacity = leftSwipe.isDragging
     ? leftSwipe.backdropOpacity * 0.5
     : sidebarOpen ? 1 : 0;
@@ -244,7 +244,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const rightDrawerTransform = rightSwipe.isDragging
     ? `translateX(${260 - rightSwipe.dragOffset}px)`
     : membersOpen ? "translateX(0)" : "translateX(100%)";
-  const rightDrawerTransition = rightSwipe.isDragging ? "none" : "transform 0.25s ease";
+  const rightDrawerTransition = rightSwipe.isDragging ? "none" : "transform var(--motion-slow) var(--ease-standard)";
   const rightBackdropOpacity = rightSwipe.isDragging
     ? rightSwipe.backdropOpacity * 0.5
     : membersOpen ? 1 : 0;
@@ -269,7 +269,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
               ...styles.sidebarBackdrop,
               opacity: leftBackdropOpacity,
               pointerEvents: sidebarOpen || leftSwipe.isDragging ? "auto" : "none",
-              transition: leftSwipe.isDragging ? "none" : "opacity 0.25s ease",
+              transition: leftSwipe.isDragging ? "none" : "opacity var(--motion-slow) var(--ease-standard)",
             }}
             onClick={closeSidebar}
           />
@@ -319,7 +319,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
               ...styles.backdrop,
               opacity: rightBackdropOpacity,
               pointerEvents: membersOpen || rightSwipe.isDragging ? "auto" : "none",
-              transition: rightSwipe.isDragging ? "none" : "opacity 0.25s ease",
+              transition: rightSwipe.isDragging ? "none" : "opacity var(--motion-slow) var(--ease-standard)",
             }}
             onClick={toggleMembers}
           />
@@ -386,24 +386,24 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 
 const styles: Record<string, React.CSSProperties> = {
   layout: { display: "flex", flex: 1, width: "100%", minWidth: 0, height: "100%", position: "relative", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" },
-  sidebar: { width: 260, background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
+  sidebar: { width: "var(--left-sidebar-width)", background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
   brand: { height: "var(--panel-header-height)", padding: 0, borderBottom: "1px solid var(--border)", position: "relative", display: "flex", alignItems: "center" },
-  brandBtn: { display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", minHeight: "var(--panel-header-height)", padding: "0 16px", borderRadius: 0, cursor: "pointer", width: "100%" },
-  logo: { fontSize: 17, fontWeight: 650, color: "var(--text-strong)", margin: 0, lineHeight: 1 },
-  serverMenu: { position: "absolute", top: "calc(100% + 4px)", left: 8, right: 8, background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", overflow: "hidden", zIndex: 10, boxShadow: "var(--shadow-2)" },
-  serverMenuItem: { width: "100%", padding: "10px 12px", fontSize: 14, color: "var(--text-normal)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
+  brandBtn: { display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", minHeight: "var(--panel-header-height)", padding: "0 var(--space-4)", borderRadius: 0, cursor: "pointer", width: "100%" },
+  logo: { fontSize: "var(--font-size-lg)", fontWeight: 650, color: "var(--text-strong)", margin: 0, lineHeight: "var(--line-height-tight)" },
+  serverMenu: { position: "absolute", top: "calc(100% + var(--space-1))", left: "var(--space-2)", right: "var(--space-2)", background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", overflow: "hidden", zIndex: 10, boxShadow: "var(--shadow-2)" },
+  serverMenuItem: { width: "100%", padding: "10px var(--space-3)", fontSize: "var(--font-size-md)", color: "var(--text-normal)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
   main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
-  userPanel: { display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--surface-1)" },
+  userPanel: { display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--surface-1)" },
   avatarBtn: { background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: "50%", flexShrink: 0 },
-  username: { flex: 1, fontSize: 14, fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  logoutBtn: { background: "var(--surface-3)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "5px 10px", fontSize: 12, fontWeight: 600, flexShrink: 0 },
-  rightSidebar: { width: 220, background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
+  username: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  logoutBtn: { background: "var(--surface-3)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "5px 10px", fontSize: "var(--font-size-xs)", fontWeight: 600, flexShrink: 0 },
+  rightSidebar: { width: "var(--right-sidebar-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
   backdrop: sharedBackdrop,
-  drawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: 260, background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform 0.25s ease", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
+  drawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: "var(--drawer-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform var(--motion-slow) var(--ease-standard)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
   sidebarBackdrop: sharedBackdrop,
-  sidebarDrawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: 260, background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform 0.25s ease", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
+  sidebarDrawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: "var(--drawer-width)", background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform var(--motion-slow) var(--ease-standard)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
   mobileSidebarLayout: { display: "flex", width: "100%", height: "100%", minWidth: 0 },
   mobileSidebarMain: { display: "flex", flexDirection: "column", minWidth: 0, background: "var(--surface-1)" },
-  mobileHeader: { display: "flex", alignItems: "center", padding: "12px 16px", minHeight: "var(--panel-header-height)", borderBottom: "1px solid var(--border)", background: "var(--surface-0)" },
+  mobileHeader: { display: "flex", alignItems: "center", padding: "var(--space-3) var(--space-4)", minHeight: "var(--panel-header-height)", borderBottom: "1px solid var(--border)", background: "var(--surface-0)" },
   hamburgerBtn,
 };

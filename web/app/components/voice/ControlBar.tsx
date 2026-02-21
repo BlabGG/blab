@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
 import { VideoPresets, ScreenSharePresets, Track, type VideoPreset, type LocalVideoTrack } from "livekit-client";
-import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
-import { useUIStore } from "../../stores/uiStore";
+import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon, MicrophoneIcon, PhoneXMarkIcon } from "@heroicons/react/24/outline";
+import { useVoiceUiStore } from "../../stores/voiceUiStore";
 
 const qualityOptions: { label: string; preset: VideoPreset }[] = [
   { label: "360p", preset: VideoPresets.h360 },
@@ -25,8 +25,9 @@ interface Props {
 }
 
 export default function ControlBar({ onLeave }: Props) {
-  const isMobile = useUIStore((s) => s.isMobile);
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
+  const toggleOutputMuted = useVoiceUiStore((s) => s.toggleOutputMuted);
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -65,25 +66,43 @@ export default function ControlBar({ onLeave }: Props) {
     }
   };
 
-  const btnStyle = isMobile ? { ...styles.button, ...styles.buttonMobile } : styles.button;
-
   return (
-    <div style={{ ...styles.bar, ...(isMobile ? styles.barMobile : {}) }}>
-      <button onClick={toggleMute} style={{ ...btnStyle, ...styles.muteButton, background: isMicrophoneEnabled ? "var(--surface-2)" : "var(--danger)" }} aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}>
+    <div style={styles.bar}>
+      <button
+        onClick={toggleMute}
+        style={{ ...styles.iconButton, background: isMicrophoneEnabled ? "var(--surface-2)" : "var(--danger)" }}
+        title={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
+        aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
+      >
         {isMicrophoneEnabled
-          ? <><SpeakerWaveIcon style={{ width: 16, height: 16 }} />{!isMobile && " Mute"}</>
-          : <><SpeakerXMarkIcon style={{ width: 16, height: 16 }} />{!isMobile && " Unmute"}</>}
+          ? <MicrophoneIcon style={{ width: 20, height: 20 }} />
+          : <MicrophoneIcon style={{ width: 20, height: 20 }} />}
+      </button>
+      <button
+        onClick={toggleOutputMuted}
+        style={{ ...styles.iconButton, background: isOutputMuted ? "var(--danger)" : "var(--surface-2)" }}
+        title={isOutputMuted ? "Unmute output" : "Mute output"}
+        aria-label={isOutputMuted ? "Unmute incoming audio" : "Mute incoming audio"}
+      >
+        {isOutputMuted
+          ? <SpeakerXMarkIcon style={{ width: 20, height: 20 }} />
+          : <SpeakerWaveIcon style={{ width: 20, height: 20 }} />}
       </button>
       <div style={styles.cameraGroup}>
-        <button onClick={toggleCamera} style={{ ...btnStyle, ...styles.cameraButton, background: isCameraEnabled ? "var(--success)" : "var(--surface-2)" }} aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
+        <button
+          onClick={toggleCamera}
+          style={{ ...styles.iconButton, ...styles.splitLeftButton, background: isCameraEnabled ? "var(--success)" : "var(--surface-2)" }}
+          title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
+          aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
+        >
           {isCameraEnabled
-            ? <><VideoCameraIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera Off"}</>
-            : <><VideoCameraSlashIcon style={{ width: 16, height: 16 }} />{!isMobile && " Camera On"}</>}
+            ? <VideoCameraIcon style={{ width: 20, height: 20 }} />
+            : <VideoCameraSlashIcon style={{ width: 20, height: 20 }} />}
         </button>
         <div style={styles.qualityWrapper} ref={menuRef}>
-          <button onClick={() => setShowQualityMenu((v) => !v)} style={{ ...styles.button, ...styles.qualityToggle }} title="Video quality">
+          <button onClick={() => setShowQualityMenu((v) => !v)} style={styles.qualityToggle} title="Video quality" aria-label="Video quality">
             <span style={styles.qualityLabel}>{quality}</span>
-            <ChevronUpIcon style={{ width: 14, height: 14, transition: "transform 0.15s", transform: showQualityMenu ? "rotate(0deg)" : "rotate(180deg)" }} />
+            <ChevronUpIcon style={{ width: 16, height: 16, transition: "transform var(--motion-fast) var(--ease-standard)", transform: showQualityMenu ? "rotate(0deg)" : "rotate(180deg)" }} />
           </button>
           {showQualityMenu && (
             <div style={styles.qualityMenu}>
@@ -95,14 +114,18 @@ export default function ControlBar({ onLeave }: Props) {
         </div>
       </div>
       <div style={styles.cameraGroup}>
-        <button onClick={toggleScreenShare} style={{ ...btnStyle, ...styles.cameraButton, background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)" }} aria-label={isScreenShareEnabled ? "Stop screen sharing" : "Share screen"}>
-          <ComputerDesktopIcon style={{ width: 16, height: 16 }} />
-          {!isMobile && (isScreenShareEnabled ? " Stop Share" : " Share Screen")}
+        <button
+          onClick={toggleScreenShare}
+          style={{ ...styles.iconButton, ...styles.splitLeftButton, background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)" }}
+          title={isScreenShareEnabled ? "Stop sharing" : "Share screen"}
+          aria-label={isScreenShareEnabled ? "Stop screen sharing" : "Share screen"}
+        >
+          <ComputerDesktopIcon style={{ width: 20, height: 20 }} />
         </button>
         <div style={styles.qualityWrapper} ref={screenShareMenuRef}>
-          <button onClick={() => setShowScreenShareQualityMenu((v) => !v)} style={{ ...styles.button, ...styles.qualityToggle, background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)" }} title="Screen share quality">
+          <button onClick={() => setShowScreenShareQualityMenu((v) => !v)} style={{ ...styles.qualityToggle, background: isScreenShareEnabled ? "var(--success)" : "var(--surface-2)" }} title="Screen share quality" aria-label="Screen share quality">
             <span style={styles.qualityLabel}>{screenShareQuality}</span>
-            <ChevronUpIcon style={{ width: 14, height: 14, transition: "transform 0.15s", transform: showScreenShareQualityMenu ? "rotate(0deg)" : "rotate(180deg)" }} />
+            <ChevronUpIcon style={{ width: 16, height: 16, transition: "transform var(--motion-fast) var(--ease-standard)", transform: showScreenShareQualityMenu ? "rotate(0deg)" : "rotate(180deg)" }} />
           </button>
           {showScreenShareQualityMenu && (
             <div style={styles.qualityMenu}>
@@ -113,22 +136,49 @@ export default function ControlBar({ onLeave }: Props) {
           )}
         </div>
       </div>
-      <button onClick={onLeave} style={{ ...btnStyle, background: "var(--danger)" }} aria-label="Leave voice channel">Leave</button>
+      <button onClick={onLeave} style={{ ...styles.iconButton, background: "var(--danger)" }} title="Leave voice" aria-label="Leave voice channel">
+        <PhoneXMarkIcon style={{ width: 20, height: 20 }} />
+      </button>
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  bar: { display: "flex", gap: 12, padding: 16, borderTop: "1px solid var(--border)", background: "var(--surface-0)", justifyContent: "center", alignItems: "center" },
-  barMobile: { flexWrap: "wrap", gap: 8, padding: 12 },
-  button: { color: "white", padding: "10px 24px", fontSize: 14, fontWeight: 500, border: "1px solid rgba(255,255,255,0.08)", borderRadius: "var(--radius-sm)" },
-  buttonMobile: { padding: "10px 12px" },
-  cameraGroup: { display: "flex", gap: 0, alignItems: "stretch" },
-  cameraButton: { borderTopRightRadius: 0, borderBottomRightRadius: 0, display: "flex", alignItems: "center", gap: 6 },
-  muteButton: { display: "flex", alignItems: "center", gap: 6 },
+  bar: { display: "flex", gap: "var(--space-2)", flexWrap: "nowrap", width: "100%", boxSizing: "border-box", padding: "var(--space-3)", borderTop: "1px solid var(--border)", background: "var(--surface-0)", justifyContent: "center", alignItems: "center", position: "relative", zIndex: 20 },
+  iconButton: {
+    color: "var(--text-strong)",
+    width: 52,
+    height: 52,
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-sm)",
+    transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  cameraGroup: { display: "flex", gap: 0, alignItems: "stretch", flexShrink: 0 },
+  splitLeftButton: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
   qualityWrapper: { position: "relative", display: "flex" },
-  qualityToggle: { padding: "0 8px", height: "100%", background: "var(--surface-2)", borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: "1px solid rgba(255,255,255,0.1)", display: "flex", alignItems: "center", gap: 4 },
-  qualityLabel: { fontSize: 12, minWidth: 36, textAlign: "center" },
-  qualityMenu: { position: "absolute", bottom: "calc(100% + 4px)", right: 0, background: "var(--surface-overlay)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden", minWidth: 80, zIndex: 10 },
-  menuItem: { width: "100%", padding: "8px 16px", fontSize: 13, color: "var(--text-normal)", border: "none", cursor: "pointer", textAlign: "left" },
+  qualityToggle: {
+    color: "var(--text-strong)",
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingLeft: "var(--space-2)",
+    paddingRight: "var(--space-2)",
+    height: "100%",
+    background: "var(--surface-2)",
+    border: "1px solid var(--border-strong)",
+    borderTopLeftRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderLeft: "1px solid var(--border-strong)",
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-1)",
+    minWidth: 78,
+    justifyContent: "center",
+  },
+  qualityLabel: { fontSize: "var(--font-size-xs)", minWidth: 28, textAlign: "center" },
+  qualityMenu: { position: "absolute", bottom: "calc(100% + var(--space-1))", right: 0, background: "var(--surface-overlay)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", overflow: "hidden", minWidth: 80, zIndex: 80, boxShadow: "var(--shadow-1)" },
+  menuItem: { width: "100%", padding: "var(--space-2) var(--space-4)", fontSize: "var(--font-size-sm)", color: "var(--text-normal)", border: "none", cursor: "pointer", textAlign: "left" },
 };

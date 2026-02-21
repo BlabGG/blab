@@ -3,6 +3,14 @@ import type { Room, Category } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "../shared/RoomHeader";
+import {
+  fieldLabel,
+  panelBackButton,
+  panelTitle,
+  primaryButton,
+  settingsContent,
+  settingsForm,
+} from "../../styles/shared";
 
 interface Props {
   api: ScopedApi;
@@ -51,7 +59,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
 
   return (
     <div style={styles.container}>
-      <RoomHeader style={{ gap: 12 }}>
+      <RoomHeader style={{ gap: "var(--space-3)" }}>
         <button onClick={onClose} style={styles.backBtn} aria-label="Back">
           <ArrowLeftIcon style={{ width: 18, height: 18 }} />
         </button>
@@ -75,7 +83,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
           />
           {room.type === "voice" && (
             <>
-              <label style={{ ...styles.label, marginTop: 16 }}>Audio Quality</label>
+              <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>Audio Quality</label>
               <select
                 value={audioQuality}
                 onChange={(e) => setAudioQuality(e.target.value)}
@@ -89,7 +97,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
           )}
           {assignableCategories.length > 0 && (
             <>
-              <label style={{ ...styles.label, marginTop: 16 }}>Category</label>
+              <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>Category</label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
@@ -103,7 +111,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
             </>
           )}
           {error && <p style={styles.error}>{error}</p>}
-          <button type="submit" disabled={!isDirty || saving} style={{ ...styles.saveBtn, marginTop: 16 }}>
+          <button type="submit" disabled={!isDirty || saving} style={{ ...styles.saveBtn, marginTop: "var(--space-4)" }}>
             {saving ? "Saving..." : "Save"}
           </button>
         </form>
@@ -119,62 +127,19 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     overflow: "auto",
   },
-  backBtn: {
-    background: "var(--surface-2)",
-    color: "var(--text-normal)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-sm)",
-    width: 32,
-    height: 32,
-    padding: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    cursor: "pointer",
-  },
-  title: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    fontSize: 17,
-    fontWeight: 650,
-    color: "var(--text-strong)",
-    lineHeight: 1,
-  },
-  content: {
-    padding: 24,
-    maxWidth: 600,
-  },
-  section: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: "var(--text-muted)",
-  },
+  backBtn: panelBackButton,
+  title: panelTitle,
+  content: settingsContent,
+  section: settingsForm,
+  label: fieldLabel,
   input: {
     padding: "9px 12px",
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
   },
-  saveBtn: {
-    background: "var(--accent)",
-    color: "white",
-    padding: "10px 20px",
-    fontSize: 14,
-    fontWeight: 650,
-    cursor: "pointer",
-    borderRadius: "var(--radius-sm)",
-    alignSelf: "flex-start",
-  },
+  saveBtn: { ...primaryButton, alignSelf: "flex-start" },
   error: {
     color: "var(--danger)",
-    fontSize: 13,
+    fontSize: "var(--font-size-sm)",
   },
 };

@@ -33,8 +33,15 @@
   --border-strong: #38446f;
   --shadow-1: 0 4px 14px rgba(0, 0, 0, 0.24);
   --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.3);
   --status-online: #37c98f;
   --panel-header-height: 52px;
+  --server-rail-width: 60px;
+  --left-sidebar-width: 260px;
+  --right-sidebar-width: 220px;
+  --drawer-width: 260px;
+  --modal-width-sm: 340px;
+  --modal-width-md: 380px;
 
   /* Sizing scale */
   --space-1: 4px;
@@ -47,6 +54,43 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+
+  /* Typography scale */
+  --font-size-2xs: 11px;
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 17px;
+  --font-size-xl: 20px;
+  --line-height-tight: 1.2;
+  --line-height-base: 1.4;
+  --line-height-relaxed: 1.55;
+
+  /* Icon scale */
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
+  --icon-xl: 24px;
+
+  /* Overlay and state tokens */
+  --overlay-backdrop: rgba(0, 0, 0, 0.5);
+  --overlay-strong: rgba(0, 0, 0, 0.7);
+  --overlay-auth: rgba(4, 6, 14, 0.74);
+  --state-hover: rgba(156, 166, 199, 0.09);
+  --state-active: rgba(156, 166, 199, 0.15);
+  --state-surface-hover: rgba(255, 255, 255, 0.02);
+  --state-selected: rgba(109, 94, 252, 0.18);
+  --state-accent-soft: rgba(124, 58, 237, 0.12);
+  --state-mention-bg: rgba(109, 94, 252, 0.16);
+  --state-speaking-ring: 0 0 0 2px rgba(109, 94, 252, 0.55), 0 0 10px rgba(109, 94, 252, 0.35);
+  --overlay-video-label: rgba(0, 0, 0, 0.6);
+
+  /* Motion tokens */
+  --motion-fast: 0.15s;
+  --motion-normal: 0.18s;
+  --motion-slow: 0.25s;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 html {
@@ -59,7 +103,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--surface-0);
   color: var(--text-normal);
-  line-height: 1.4;
+  line-height: var(--line-height-base);
   height: var(--app-height, 100dvh);
   overflow: hidden;
   overscroll-behavior: none;
@@ -84,12 +128,16 @@ button {
   cursor: pointer;
   border: none;
   border-radius: var(--radius);
-  padding: 8px 16px;
-  font-size: 14px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-md);
   font-weight: 500;
   background: none;
   outline: none;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  transition:
+    background var(--motion-normal) var(--ease-standard),
+    color var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-normal) var(--ease-standard),
+    opacity var(--motion-normal) var(--ease-standard);
   touch-action: manipulation;
 }
 
@@ -105,13 +153,16 @@ select {
   -webkit-app-region: no-drag;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 8px 12px;
-  font-size: 16px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-md);
   font-family: inherit;
   background: var(--surface-1);
   color: var(--text-normal);
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition:
+    border-color var(--motion-normal) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    background var(--motion-normal) var(--ease-standard);
 }
 
 a,
@@ -169,7 +220,7 @@ a:focus-visible,
 }
 
 .ui-header {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -177,15 +228,17 @@ a:focus-visible,
 }
 
 .ui-list-item {
-  transition: background 0.18s ease, color 0.18s ease;
+  transition:
+    background var(--motion-normal) var(--ease-standard),
+    color var(--motion-normal) var(--ease-standard);
 }
 
 .ui-list-item:hover {
-  background: rgba(156, 166, 199, 0.09);
+  background: var(--state-hover);
 }
 
 .ui-list-item:active {
-  background: rgba(156, 166, 199, 0.15);
+  background: var(--state-active);
 }
 
 .ui-icon-btn {
@@ -212,7 +265,7 @@ a:focus-visible,
   height: 18px;
   border-radius: 999px;
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
@@ -223,6 +276,34 @@ a:focus-visible,
 .ui-badge-danger {
   background: var(--danger);
   color: #fff;
+}
+
+.ui-modal {
+  background: var(--surface-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+}
+
+.ui-modal-title {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.ui-form-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.ui-action-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* Dark scrollbar */

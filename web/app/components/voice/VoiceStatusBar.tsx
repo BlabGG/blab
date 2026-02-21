@@ -1,7 +1,8 @@
 import { useConnectionState, useLocalParticipant } from "@livekit/components-react";
 import { ConnectionState } from "livekit-client";
-import { SpeakerXMarkIcon, SpeakerWaveIcon, PhoneXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { MicrophoneIcon, SpeakerWaveIcon, SpeakerXMarkIcon, PhoneXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 import { useVoiceStore } from "../../stores/voiceStore";
+import { useVoiceUiStore } from "../../stores/voiceUiStore";
 
 interface Props {
   onLeave: () => void;
@@ -11,6 +12,8 @@ export default function VoiceStatusBar({ onLeave }: Props) {
   const connectionState = useConnectionState();
   const voiceRoom = useVoiceStore((s) => s.voiceRoom);
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
+  const toggleOutputMuted = useVoiceUiStore((s) => s.toggleOutputMuted);
 
   if (connectionState !== ConnectionState.Connected || !voiceRoom) return null;
 
@@ -36,9 +39,16 @@ export default function VoiceStatusBar({ onLeave }: Props) {
         <span style={styles.channelName}>{voiceRoom.name}</span>
         <button className="ui-icon-btn" onClick={toggleMute} style={styles.iconBtn} title={isMicrophoneEnabled ? "Mute" : "Unmute"} aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}>
           {isMicrophoneEnabled ? (
-            <SpeakerWaveIcon style={{ width: 16, height: 16, color: "var(--text-secondary)" }} />
+            <MicrophoneIcon style={{ width: 16, height: 16, color: "var(--text-secondary)" }} />
           ) : (
+            <MicrophoneIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
+          )}
+        </button>
+        <button className="ui-icon-btn" onClick={toggleOutputMuted} style={styles.iconBtn} title={isOutputMuted ? "Unmute output" : "Mute output"} aria-label={isOutputMuted ? "Unmute incoming audio" : "Mute incoming audio"}>
+          {isOutputMuted ? (
             <SpeakerXMarkIcon style={{ width: 16, height: 16, color: "var(--danger)" }} />
+          ) : (
+            <SpeakerWaveIcon style={{ width: 16, height: 16, color: "var(--text-secondary)" }} />
           )}
         </button>
         <button className="ui-icon-btn" onClick={toggleCamera} style={styles.iconBtn} title={isCameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
@@ -57,12 +67,12 @@ export default function VoiceStatusBar({ onLeave }: Props) {
 
 const styles: Record<string, React.CSSProperties> = {
   bar: {
-    padding: "9px 12px",
+    padding: "var(--space-2) var(--space-3)",
     borderTop: "1px solid var(--border)",
     background: "var(--surface-1)",
     display: "flex",
     flexDirection: "column",
-    gap: 4,
+    gap: "var(--space-1)",
   },
   info: {
     display: "flex",
@@ -77,7 +87,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   label: {
-    fontSize: 12,
+    fontSize: "var(--font-size-xs)",
     fontWeight: 700,
     color: "var(--success)",
   },
@@ -88,7 +98,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   channelName: {
     flex: 1,
-    fontSize: 12,
+    fontSize: "var(--font-size-xs)",
     color: "var(--text-muted)",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -97,11 +107,11 @@ const styles: Record<string, React.CSSProperties> = {
   iconBtn: {
     background: "transparent",
     border: "1px solid transparent",
-    padding: 4,
+    padding: "var(--space-1)",
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
-    borderRadius: 4,
+    borderRadius: "var(--radius-sm)",
     flexShrink: 0,
   },
 };
