@@ -48,6 +48,12 @@ export default function ControlBar({ onLeave }: Props) {
   }, []);
 
   const toggleMute = async () => { await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled); };
+  const handleToggleOutput = async () => {
+    if (!isOutputMuted) {
+      await localParticipant.setMicrophoneEnabled(false);
+    }
+    toggleOutputMuted();
+  };
   const toggleCamera = async () => {
     await localParticipant.setCameraEnabled(!isCameraEnabled, { resolution: selectedPreset.resolution }, { videoEncoding: selectedPreset.encoding });
   };
@@ -79,7 +85,7 @@ export default function ControlBar({ onLeave }: Props) {
           : <MicrophoneIcon style={{ width: 20, height: 20 }} />}
       </button>
       <button
-        onClick={toggleOutputMuted}
+        onClick={handleToggleOutput}
         style={{ ...styles.iconButton, background: isOutputMuted ? "var(--danger)" : "var(--surface-2)" }}
         title={isOutputMuted ? "Unmute output" : "Mute output"}
         aria-label={isOutputMuted ? "Unmute incoming audio" : "Mute incoming audio"}
