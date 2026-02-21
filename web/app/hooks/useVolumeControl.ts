@@ -18,13 +18,15 @@ export function useVolumeControl(
 
   useEffect(() => {
     if (!api) return;
-    api.listVolumePrefs()
+    const controller = new AbortController();
+    api.listVolumePrefs({ signal: controller.signal })
       .then((prefs) => {
         if (prefs && prefs.length > 0) {
           setVolumeMap(new Map(prefs.map((p) => [p.targetUsername, p.volume])));
         }
       })
-      .catch((e) => logError("Volume.loadPrefs", e));
+      .catch((e) => { if (!controller.signal.aborted) logError("Volume.loadPrefs", e); });
+    return () => controller.abort();
   }, [api]);
 
   const handleVolumeChange = useCallback((identity: string, volume: number) => {

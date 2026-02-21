@@ -20,25 +20,25 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
 
-  const loadMessages = useCallback(async () => {
-    try {
-      const data = await api.listMessages(roomId);
-      const reversed = data.slice().reverse();
-      setMessages(reversed);
-      if (data.length > 0) {
-        setOldestId(data[data.length - 1].id);
-        onMarkRead(roomId, data[0].id);
-        api.markRoomRead(roomId, data[0].id).catch(() => {});
-      }
-      setHasMore(data.length === 50);
-    } catch (e) {
-      logError("Messages.load", e);
-    }
-  }, [roomId, api, onMarkRead]);
-
   useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const data = await api.listMessages(roomId, undefined, { signal: controller.signal });
+        const reversed = data.slice().reverse();
+        setMessages(reversed);
+        if (data.length > 0) {
+          setOldestId(data[data.length - 1].id);
+          onMarkRead(roomId, data[0].id);
+          api.markRoomRead(roomId, data[0].id).catch(() => {});
+        }
+        setHasMore(data.length === 50);
+      } catch (e) {
+        if (!controller.signal.aborted) logError("Messages.load", e);
+      }
+    })();
+    return () => controller.abort();
+  }, [roomId, api, onMarkRead]);
 
   // Room WebSocket
   useEffect(() => {

@@ -20,6 +20,7 @@ export class GlobalEventsService {
   private client: ServerApiClient;
   private api: ScopedApi;
   private listeners = new Map<string, Set<AnyHandler>>();
+  private isFirstConnect = true;
 
   constructor(client: ServerApiClient, api: ScopedApi) {
     this.client = client;
@@ -38,6 +39,11 @@ export class GlobalEventsService {
         }
       },
       onOpen: () => {
+        if (this.isFirstConnect) {
+          // Skip refetch on initial connect — loader already fetched everything
+          this.isFirstConnect = false;
+          return;
+        }
         // Re-fetch mutable data on reconnect to catch missed events
         this.refetchOnReconnect();
       },
