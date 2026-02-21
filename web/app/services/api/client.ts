@@ -167,7 +167,7 @@ export function createScopedApi(client: ServerApiClient) {
       request<TokenResponse>("/token", { method: "POST", body: JSON.stringify({ roomName }) }),
     voiceJoin: (roomID: string) => request<void>(`/rooms/${roomID}/voice-join`, { method: "POST" }),
     voiceLeave: (roomID: string) => request<void>(`/rooms/${roomID}/voice-leave`, { method: "POST" }),
-    reportTrackStatus: (roomID: string, data: { identity: string; isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean }) =>
+    reportTrackStatus: (roomID: string, data: { identity: string; isMuted: boolean; isCameraOn: boolean; isScreenSharing: boolean; isDeafened: boolean }) =>
       request<void>(`/rooms/${roomID}/voice-track-status`, { method: "POST", body: JSON.stringify(data) }),
 
     // Avatar
