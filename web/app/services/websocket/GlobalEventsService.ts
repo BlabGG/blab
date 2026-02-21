@@ -108,8 +108,8 @@ export class GlobalEventsService {
       store().addVoiceParticipant(roomId, identity));
     this.addListener("voice_participant_left", ({ roomId, identity }) =>
       store().removeVoiceParticipant(roomId, identity));
-    this.addListener("voice_track_status_changed", ({ roomId, identity, isMuted, isCameraOn, isScreenSharing }) =>
-      store().updateVoiceTrackStatus(roomId, identity, { isMuted, isCameraOn, isScreenSharing }));
+    this.addListener("voice_track_status_changed", ({ roomId, identity, isMuted, isCameraOn, isScreenSharing, isDeafened }) =>
+      store().updateVoiceTrackStatus(roomId, identity, { isMuted, isCameraOn, isScreenSharing, isDeafened }));
 
     // Server settings events
     this.addListener("server_settings_updated", (settings) =>

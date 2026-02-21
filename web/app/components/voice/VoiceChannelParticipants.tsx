@@ -3,12 +3,15 @@ import { Track } from "livekit-client";
 import type { Room, Participant, User } from "../../types";
 import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
-import { SpeakerXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { MicrophoneIcon, SpeakerXMarkIcon, VideoCameraIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
+import { useVoiceUiStore } from "../../stores/voiceUiStore";
+import { useServerStore } from "../../stores/serverStore";
 
 interface Props {
   participants: Participant[];
   room: Room;
   isConnectedRoom: boolean;
+  localIdentity: string | undefined;
   speakingSet: Set<string>;
   usersByName: Map<string, User>;
   lkParticipants: LKParticipant[];
@@ -19,11 +22,15 @@ export default function VoiceChannelParticipants({
   participants,
   room,
   isConnectedRoom,
+  localIdentity,
   speakingSet,
   usersByName,
   lkParticipants,
   onParticipantClick,
 }: Props) {
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
+  const storeParticipants = useServerStore((s) => s.voiceParticipants.get(room.id));
+
   if (participants.length === 0) return null;
 
   return (
@@ -39,6 +46,7 @@ export default function VoiceChannelParticipants({
         let isMuted: boolean;
         let isCameraOn: boolean;
         let isScreenSharing: boolean;
+        let isDeafened: boolean;
 
         if (lkParticipant) {
           const micTrack = lkParticipant.getTrackPublication(Track.Source.Microphone);
@@ -47,10 +55,19 @@ export default function VoiceChannelParticipants({
           isMuted = !micTrack || micTrack.isMuted;
           isCameraOn = !!cameraTrack && !cameraTrack.isMuted;
           isScreenSharing = !!screenShareTrack && !screenShareTrack.isMuted;
+          // Local participant: use local store for instant feedback
+          // Remote participant: use server store (broadcast via track status)
+          if (p.identity === localIdentity) {
+            isDeafened = isOutputMuted;
+          } else {
+            const storePart = storeParticipants?.find((sp) => sp.identity === p.identity);
+            isDeafened = storePart?.isDeafened ?? false;
+          }
         } else {
           isMuted = p.isMuted ?? true;
           isCameraOn = p.isCameraOn ?? false;
           isScreenSharing = p.isScreenSharing ?? false;
+          isDeafened = p.isDeafened ?? false;
         }
 
         return (
@@ -71,6 +88,9 @@ export default function VoiceChannelParticipants({
             }}>{p.identity}</span>
             <div style={styles.icons}>
               {isMuted && (
+                <MicrophoneIcon style={{ width: 14, height: 14, color: "var(--danger)" }} />
+              )}
+              {isDeafened && (
                 <SpeakerXMarkIcon style={{ width: 14, height: 14, color: "var(--danger)" }} />
               )}
               {isCameraOn && (
