@@ -27,6 +27,7 @@ export interface Participant {
   isMuted?: boolean;
   isCameraOn?: boolean;
   isScreenSharing?: boolean;
+  isDeafened?: boolean;
 }
 
 export interface RolePermissions {
@@ -164,6 +165,7 @@ export interface VoiceTrackStatusChangedEvent {
   isMuted: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  isDeafened: boolean;
 }
 
 export type ServerSettingsUpdatedEvent = ServerSettings;

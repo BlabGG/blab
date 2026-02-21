@@ -3,9 +3,10 @@ import { RoomEvent, Track } from "livekit-client";
 import type { Room as LKRoom, TrackPublication, Participant, RemoteTrackPublication, LocalTrackPublication, RemoteParticipant, LocalParticipant } from "livekit-client";
 import type { Room } from "../types";
 import type { ScopedApi } from "../services/api/client";
+import { useVoiceUiStore } from "../stores/voiceUiStore";
 import { logError } from "../utils/logger";
 
-function getParticipantTrackStatus(participant: RemoteParticipant | LocalParticipant) {
+function getParticipantTrackStatus(participant: RemoteParticipant | LocalParticipant, isDeafened: boolean) {
   const micPub = participant.getTrackPublication(Track.Source.Microphone);
   const cameraPub = participant.getTrackPublication(Track.Source.Camera);
   const screenPub = participant.getTrackPublication(Track.Source.ScreenShare);
@@ -15,6 +16,7 @@ function getParticipantTrackStatus(participant: RemoteParticipant | LocalPartici
     isMuted: !micPub || micPub.isMuted,
     isCameraOn: !!cameraPub && !cameraPub.isMuted,
     isScreenSharing: !!screenPub && !screenPub.isMuted,
+    isDeafened,
   };
 }
 
@@ -24,6 +26,9 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null, a
   roomIdRef.current = voiceRoom?.id ?? null;
   const apiRef = useRef(api);
   apiRef.current = api;
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
+  const isOutputMutedRef = useRef(isOutputMuted);
+  isOutputMutedRef.current = isOutputMuted;
 
   const reportForParticipant = useCallback((participant: RemoteParticipant | LocalParticipant) => {
     const identity = participant.identity;
@@ -36,10 +41,17 @@ export function useTrackStatusReporter(lkRoom: LKRoom, voiceRoom: Room | null, a
       timers.current.delete(identity);
       const roomId = roomIdRef.current;
       if (!roomId || !apiRef.current) return;
-      const status = getParticipantTrackStatus(participant);
+      const isLocal = participant.identity === lkRoom.localParticipant.identity;
+      const status = getParticipantTrackStatus(participant, isLocal ? isOutputMutedRef.current : false);
       apiRef.current.reportTrackStatus(roomId, status).catch((e) => logError("TrackStatus.report", e));
     }, 500));
-  }, []);
+  }, [lkRoom]);
+
+  // Report local participant when deafened state changes
+  useEffect(() => {
+    if (!voiceRoom) return;
+    reportForParticipant(lkRoom.localParticipant);
+  }, [isOutputMuted, lkRoom, voiceRoom, reportForParticipant]);
 
   useEffect(() => {
     if (!voiceRoom) return;

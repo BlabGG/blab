@@ -120,6 +120,7 @@ export default function RoomSection({
                   participants={participants}
                   room={room}
                   isConnectedRoom={voiceRoom?.id === room.id}
+                  localIdentity={localIdentity}
                   speakingSet={speakingSet}
                   usersByName={usersByName}
                   lkParticipants={lkParticipants}
