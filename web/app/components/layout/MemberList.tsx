@@ -141,12 +141,12 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
 
 const styles: Record<string, React.CSSProperties> = {
   container: { display: "flex", flexDirection: "column", height: "100%" },
-  header: { display: "flex", alignItems: "center", height: "var(--panel-header-height)", padding: "0 14px", fontSize: 13, fontWeight: 700, lineHeight: 1, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", borderBottom: "1px solid var(--border)" },
-  closeBtn: { marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)" },
-  list: { flex: 1, overflowY: "auto", padding: "8px" },
-  groupHeader: { padding: "10px 10px 4px", fontSize: 11, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },
+  header: { display: "flex", alignItems: "center", height: "var(--panel-header-height)", padding: "0 14px", fontSize: "var(--font-size-sm)", fontWeight: 700, lineHeight: "var(--line-height-tight)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", borderBottom: "1px solid var(--border)" },
+  closeBtn: { marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "var(--space-1)", display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)" },
+  list: { flex: 1, overflowY: "auto", padding: "var(--space-2)" },
+  groupHeader: { padding: "10px 10px var(--space-1)", fontSize: "var(--font-size-2xs)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },
   member: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "7px 10px", borderRadius: "var(--radius-sm)", border: "none", textAlign: "left", background: "transparent", cursor: "pointer" },
   avatarWrap: { position: "relative", flexShrink: 0 },
   dot: { position: "absolute", bottom: 0, right: 0, width: 10, height: 10, borderRadius: "50%", background: "var(--status-online)", border: "2px solid var(--surface-1)" },
-  username: { fontSize: 14, fontWeight: 550, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  username: { fontSize: "var(--font-size-md)", fontWeight: 550, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 };

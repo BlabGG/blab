@@ -109,12 +109,12 @@ export default function ParticipantList() {
 
 const styles: Record<string, React.CSSProperties> = {
   container: { flex: 1, display: "flex", flexDirection: "column", overflow: "auto" },
-  header: { padding: "14px 16px 10px", fontSize: 14, color: "var(--text-muted)", fontWeight: 650 },
-  videoGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 12, padding: "0 16px" },
-  videoTile: { position: "relative", borderRadius: "var(--radius-md)", border: "2px solid var(--border)", overflow: "hidden", background: "var(--bg-secondary)", aspectRatio: "16 / 9", transition: "border-color 0.2s" },
+  header: { padding: "var(--space-3) var(--space-4) var(--space-2)", fontSize: "var(--font-size-md)", color: "var(--text-muted)", fontWeight: 650 },
+  videoGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: "var(--space-3)", paddingLeft: "var(--space-4)", paddingRight: "var(--space-4)" },
+  videoTile: { position: "relative", borderRadius: "var(--radius-md)", border: "2px solid var(--border)", overflow: "hidden", background: "var(--surface-1)", aspectRatio: "16 / 9", transition: "border-color var(--motion-normal) var(--ease-standard)" },
   video: { width: "100%", height: "100%", objectFit: "cover" },
   screenShareVideo: { width: "100%", height: "100%", objectFit: "contain" },
   videoPlaceholder: { width: "100%", height: "100%", background: "var(--surface-2)" },
-  nameOverlay: { position: "absolute", bottom: 0, left: 0, right: 0, padding: "4px 8px", background: "rgba(0, 0, 0, 0.6)", color: "white", fontSize: 13, fontWeight: 500 },
-  list: { flex: 1, padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 },
+  nameOverlay: { position: "absolute", bottom: 0, left: 0, right: 0, padding: "var(--space-1) var(--space-2)", background: "var(--overlay-video-label)", color: "white", fontSize: "var(--font-size-sm)", fontWeight: 500 },
+  list: { flex: 1, paddingLeft: "var(--space-4)", paddingRight: "var(--space-4)", display: "flex", flexDirection: "column", gap: "var(--space-2)" },
 };

@@ -3,6 +3,7 @@ import { useParticipants } from "@livekit/components-react";
 import { RemoteParticipant } from "livekit-client";
 import type { Room, Participant, User } from "../../types";
 import { useVoiceStore } from "../../stores/voiceStore";
+import { useVoiceUiStore } from "../../stores/voiceUiStore";
 import Avatar from "../shared/Avatar";
 
 interface Props {
@@ -28,6 +29,7 @@ export default function ParticipantPopover({
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const voiceRoom = useVoiceStore((s) => s.voiceRoom);
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
   const lkParticipants = useParticipants();
 
   const isConnectedRoom = voiceRoom?.id === room.id;
@@ -62,7 +64,7 @@ export default function ParticipantPopover({
   const handleVolume = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = Number(e.target.value);
     onVolumeChange(participant.identity, val);
-    remotePart?.setVolume(val / 100);
+    if (!isOutputMuted) remotePart?.setVolume(val / 100);
   };
 
   return (
@@ -104,14 +106,14 @@ const styles: Record<string, React.CSSProperties> = {
     position: "fixed",
     zIndex: 200,
     width: 220,
-    background: "var(--bg-secondary)",
-    border: "1px solid var(--border)",
-    borderRadius: 8,
-    padding: 12,
+    background: "var(--surface-overlay)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: "var(--radius-md)",
+    padding: "var(--space-3)",
     display: "flex",
     flexDirection: "column",
-    gap: 10,
-    boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+    gap: "10px",
+    boxShadow: "var(--shadow-popover)",
   },
   header: {
     display: "flex",
@@ -119,7 +121,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 10,
   },
   name: {
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     fontWeight: 600,
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -128,16 +130,16 @@ const styles: Record<string, React.CSSProperties> = {
   volumeRow: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: "var(--space-2)",
   },
   volumeLabel: {
-    fontSize: 12,
+    fontSize: "var(--font-size-xs)",
     color: "var(--text-secondary)",
     minWidth: 36,
     textAlign: "right" as const,
   },
   hint: {
-    fontSize: 12,
+    fontSize: "var(--font-size-xs)",
     color: "var(--text-secondary)",
     margin: 0,
   },

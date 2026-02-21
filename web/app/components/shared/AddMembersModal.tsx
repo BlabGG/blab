@@ -3,6 +3,8 @@ import type { Conversation, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
 import Avatar from "./Avatar";
+import { modalCard, modalOverlay, primaryButton, secondaryButton } from "../../styles/shared";
+import { logError } from "../../utils/logger";
 
 interface Props {
   conversationRoomId: string;
@@ -106,18 +108,18 @@ export default function AddMembersModal({
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  overlay: { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.7)", zIndex: 200 },
-  modal: { background: "var(--bg-secondary)", padding: 32, borderRadius: 12, display: "flex", flexDirection: "column", gap: 16, width: 400, maxWidth: "calc(100vw - 32px)" },
-  title: { fontSize: 20, fontWeight: 700 },
+  overlay: { ...modalOverlay, background: "var(--overlay-strong)", zIndex: 300 },
+  modal: { ...modalCard, background: "var(--surface-1)", border: "1px solid var(--border)", padding: "var(--space-7)", display: "flex", flexDirection: "column", gap: "var(--space-4)", width: 400 },
+  title: { fontSize: "var(--font-size-xl)", fontWeight: 700, color: "var(--text-strong)" },
   inputArea: { position: "relative" },
-  pillContainer: { display: "flex", flexWrap: "wrap", gap: 4, padding: "8px 10px", background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: 8, alignItems: "center", minHeight: 40 },
-  pill: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 12, background: "var(--accent)", color: "white", fontSize: 13, fontWeight: 500, whiteSpace: "nowrap" },
+  pillContainer: { display: "flex", flexWrap: "wrap", gap: "var(--space-1)", padding: "8px 10px", background: "var(--surface-0)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", alignItems: "center", minHeight: 40 },
+  pill: { display: "inline-flex", alignItems: "center", gap: "var(--space-1)", padding: "2px 8px", borderRadius: 12, background: "var(--accent)", color: "white", fontSize: "var(--font-size-sm)", fontWeight: 500, whiteSpace: "nowrap" },
   pillRemove: { background: "none", border: "none", color: "white", cursor: "pointer", padding: "0 2px", fontSize: 14, lineHeight: 1 },
-  input: { flex: 1, minWidth: 80, background: "transparent", border: "none", color: "inherit", outline: "none", fontSize: 14, fontFamily: "inherit", padding: "2px 0" },
-  dropdown: { position: "absolute", top: "100%", left: 0, right: 0, background: "var(--bg-secondary)", border: "1px solid var(--border)", borderRadius: 8, marginTop: 4, padding: "4px 0", maxHeight: 200, overflowY: "auto", zIndex: 50, boxShadow: "0 4px 16px rgba(0,0,0,0.2)" },
-  dropdownItem: { display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", cursor: "pointer" },
-  dropdownUsername: { fontSize: 14, fontWeight: 500 },
-  actions: { display: "flex", justifyContent: "flex-end", gap: 12 },
-  cancelBtn: { background: "none", color: "var(--text-secondary)", padding: "8px 16px", fontSize: 14, border: "none", cursor: "pointer" },
-  addBtn: { background: "var(--accent)", color: "white", padding: "8px 20px", fontSize: 14, border: "none", borderRadius: 6, cursor: "pointer", fontWeight: 600 },
+  input: { flex: 1, minWidth: 80, background: "transparent", border: "none", color: "inherit", outline: "none", fontSize: "var(--font-size-md)", fontFamily: "inherit", padding: "2px 0" },
+  dropdown: { position: "absolute", top: "100%", left: 0, right: 0, background: "var(--surface-1)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", marginTop: "var(--space-1)", padding: "4px 0", maxHeight: 200, overflowY: "auto", zIndex: 50, boxShadow: "var(--shadow-1)" },
+  dropdownItem: { display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "8px 12px", cursor: "pointer" },
+  dropdownUsername: { fontSize: "var(--font-size-md)", fontWeight: 500 },
+  actions: { display: "flex", justifyContent: "flex-end", gap: "var(--space-3)" },
+  cancelBtn: { ...secondaryButton, border: "none", background: "transparent", color: "var(--text-secondary)" },
+  addBtn: { ...primaryButton, padding: "8px 20px", fontWeight: 600 },
 };
