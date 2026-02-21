@@ -42,8 +42,8 @@ export default function ParticipantTile({ participant, user }: Props) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  tile: { display: "flex", flexDirection: "column", padding: "10px 16px", borderRadius: "var(--radius-md)", border: "2px solid var(--border)", background: "var(--bg-secondary)", transition: "border-color 0.2s" },
-  row: { display: "flex", alignItems: "center", gap: 12 },
-  name: { flex: 1, fontSize: 14, fontWeight: 600, color: "var(--text-normal)" },
-  icons: { display: "flex", alignItems: "center", gap: 8 },
+  tile: { display: "flex", flexDirection: "column", padding: "var(--space-2) var(--space-4)", borderRadius: "var(--radius-md)", border: "2px solid var(--border)", background: "var(--surface-1)", transition: "border-color var(--motion-normal) var(--ease-standard)" },
+  row: { display: "flex", alignItems: "center", gap: "var(--space-3)" },
+  name: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)" },
+  icons: { display: "flex", alignItems: "center", gap: "var(--space-2)" },
 };

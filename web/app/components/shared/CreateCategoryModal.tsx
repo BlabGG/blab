@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Category } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
+import { modalCard, modalOverlay, primaryButton, secondaryButton } from "../../styles/shared";
 
 interface Props {
   api: ScopedApi;
@@ -57,13 +58,13 @@ export default function CreateCategoryModal({ api, onCreated, onClose }: Props) 
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  backdrop: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300 },
-  modal: { background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", padding: 24, width: 340, boxShadow: "var(--shadow-2)" },
-  title: { fontSize: 18, fontWeight: 700, color: "var(--text-strong)", marginBottom: 16 },
-  form: { display: "flex", flexDirection: "column", gap: 12 },
-  input: { padding: "9px 12px", fontSize: 14, background: "var(--surface-0)", width: "100%", boxSizing: "border-box" as const },
-  error: { color: "var(--danger)", fontSize: 13, margin: 0 },
-  actions: { display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 },
-  cancelBtn: { background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "8px 16px", fontSize: 14, borderRadius: "var(--radius-sm)", cursor: "pointer" },
-  createBtn: { background: "var(--accent)", color: "white", border: "none", padding: "8px 16px", fontSize: 14, fontWeight: 600, borderRadius: "var(--radius-sm)", cursor: "pointer" },
+  backdrop: modalOverlay,
+  modal: { ...modalCard, width: "var(--modal-width-sm)" },
+  title: { fontSize: "var(--font-size-xl)", fontWeight: 700, color: "var(--text-strong)", marginBottom: "var(--space-4)" },
+  form: { display: "flex", flexDirection: "column", gap: "var(--space-3)" },
+  input: { padding: "9px 12px", fontSize: "var(--font-size-md)", background: "var(--surface-0)", width: "100%", boxSizing: "border-box" as const },
+  error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", margin: 0 },
+  actions: { display: "flex", gap: "var(--space-2)", justifyContent: "flex-end", marginTop: "var(--space-1)" },
+  cancelBtn: secondaryButton,
+  createBtn: { ...primaryButton, padding: "8px 16px", fontWeight: 600 },
 };

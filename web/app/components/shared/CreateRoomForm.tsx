@@ -2,6 +2,7 @@ import { useState } from "react";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import type { Room, Category } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
+import { fieldLabel, modalCard, modalOverlay, primaryButton, secondaryButton } from "../../styles/shared";
 
 interface Props {
   api: ScopedApi;
@@ -112,16 +113,16 @@ export default function CreateRoomForm({ api, categories, defaultCategoryId, onC
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  backdrop: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300 },
-  modal: { background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", padding: 24, width: 380, boxShadow: "var(--shadow-2)" },
-  title: { fontSize: 18, fontWeight: 700, color: "var(--text-strong)", marginBottom: 16 },
-  form: { display: "flex", flexDirection: "column", gap: 14 },
-  label: { display: "block", fontSize: 12, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)", marginBottom: 6 },
-  typeRow: { display: "flex", gap: 8 },
-  typeBtn: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 12px", fontSize: 13, fontWeight: 600, borderRadius: "var(--radius-sm)", border: "1px solid", cursor: "pointer" },
-  input: { width: "100%", padding: "9px 12px", fontSize: 14, background: "var(--surface-0)", boxSizing: "border-box" as const },
-  error: { color: "var(--danger)", fontSize: 13, margin: 0 },
-  actions: { display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 },
-  cancelBtn: { background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "8px 16px", fontSize: 14, borderRadius: "var(--radius-sm)", cursor: "pointer" },
-  createBtn: { background: "var(--accent)", color: "white", border: "none", padding: "8px 16px", fontSize: 14, fontWeight: 600, borderRadius: "var(--radius-sm)", cursor: "pointer" },
+  backdrop: modalOverlay,
+  modal: { ...modalCard, width: "var(--modal-width-md)" },
+  title: { fontSize: "var(--font-size-xl)", fontWeight: 700, color: "var(--text-strong)", marginBottom: "var(--space-4)" },
+  form: { display: "flex", flexDirection: "column", gap: "14px" },
+  label: { ...fieldLabel, marginBottom: 6 },
+  typeRow: { display: "flex", gap: "var(--space-2)" },
+  typeBtn: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 12px", fontSize: "var(--font-size-sm)", fontWeight: 600, borderRadius: "var(--radius-sm)", border: "1px solid", cursor: "pointer", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard)" },
+  input: { width: "100%", padding: "9px 12px", fontSize: "var(--font-size-md)", background: "var(--surface-0)", boxSizing: "border-box" as const },
+  error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", margin: 0 },
+  actions: { display: "flex", gap: "var(--space-2)", justifyContent: "flex-end", marginTop: "var(--space-1)" },
+  cancelBtn: secondaryButton,
+  createBtn: { ...primaryButton, padding: "8px 16px", fontWeight: 600 },
 };

@@ -198,7 +198,7 @@ export default function MessageContent({ content, users = [], roles = [], curren
 
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
-    marginTop: 2,
+    marginTop: "2px",
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
   },
@@ -219,13 +219,13 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--accent)",
     fontWeight: 600,
     cursor: "pointer",
-    borderRadius: 3,
+    borderRadius: "var(--radius-sm)",
     padding: "0 2px",
-    backgroundColor: "rgba(109, 94, 252, 0.16)",
+    backgroundColor: "var(--state-mention-bg)",
   },
   youtubeContainer: {
     maxWidth: "min(480px, 100%)",
-    marginTop: 6,
+    marginTop: "6px",
     aspectRatio: "16 / 9",
     borderRadius: "var(--radius)",
     overflow: "hidden",
@@ -239,7 +239,7 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: "min(400px, 100%)",
     maxHeight: 300,
     borderRadius: "var(--radius)",
-    marginTop: 6,
+    marginTop: "6px",
     display: "block",
   },
 };

@@ -4,6 +4,7 @@ import type { SavedServer } from "../../types";
 import { ServerApiClient } from "../../services/api/client";
 import { useMultiServerStore } from "../../stores/multiServerStore";
 import { encodeServerUrl } from "../../utils/serverUrl";
+import { modalCard, primaryButton, secondaryButton } from "../../styles/shared";
 
 interface Props {
   onClose: () => void;
@@ -181,27 +182,25 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "rgba(4, 6, 14, 0.74)",
+    background: "var(--overlay-auth)",
     backdropFilter: "blur(2px)",
     zIndex: 200,
   },
   modal: {
+    ...modalCard,
     background: "var(--surface-1)",
     border: "1px solid var(--border)",
-    boxShadow: "var(--shadow-2)",
     padding: 28,
-    borderRadius: "var(--radius-lg)",
-    width: 380,
-    maxWidth: "calc(100vw - 32px)",
+    width: "var(--modal-width-md)",
   },
   form: { display: "flex", flexDirection: "column", gap: 14 },
   title: { fontSize: 24, fontWeight: 700, textAlign: "center", color: "var(--text-strong)" },
-  subtitle: { color: "var(--text-muted)", textAlign: "center", fontSize: 14 },
+  subtitle: { color: "var(--text-muted)", textAlign: "center", fontSize: "var(--font-size-md)" },
   input: { width: "100%", background: "var(--surface-0)" },
-  remember: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--text-muted)", cursor: "pointer" },
-  error: { color: "var(--danger)", fontSize: 13, textAlign: "center" },
-  button: { background: "var(--accent)", color: "white", border: "1px solid transparent", borderRadius: "var(--radius-sm)", padding: "11px 20px", fontSize: 15, fontWeight: 650 },
-  cancelBtn: { background: "none", color: "var(--text-muted)", padding: "8px 16px", fontSize: 14, border: "none", cursor: "pointer", textAlign: "center" },
-  toggle: { textAlign: "center", fontSize: 13, color: "var(--text-muted)" },
-  link: { background: "none", color: "var(--accent)", padding: 0, fontSize: 13, textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
+  remember: { display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--font-size-md)", color: "var(--text-muted)", cursor: "pointer" },
+  error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", textAlign: "center" },
+  button: { ...primaryButton, padding: "11px 20px", fontSize: 15 },
+  cancelBtn: { ...secondaryButton, background: "none", border: "none", color: "var(--text-muted)", textAlign: "center" },
+  toggle: { textAlign: "center", fontSize: "var(--font-size-sm)", color: "var(--text-muted)" },
+  link: { background: "none", color: "var(--accent)", padding: 0, fontSize: "var(--font-size-sm)", textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
 };

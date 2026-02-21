@@ -57,9 +57,9 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--radius-sm)",
     color: "var(--text-normal)",
     textAlign: "left",
-    fontSize: 14,
+    fontSize: "var(--font-size-md)",
     cursor: "pointer",
-    lineHeight: 1.35,
+    lineHeight: "var(--line-height-base)",
   },
   groupIcon: {
     width: 24,

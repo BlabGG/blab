@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { RoomEvent, RemoteParticipant } from "livekit-client";
 import type { Room as LKRoom, Participant as LKParticipant } from "livekit-client";
 import type { ScopedApi } from "../services/api/client";
+import { useVoiceUiStore } from "../stores/voiceUiStore";
 import { logError } from "../utils/logger";
 
 export function useVolumeControl(
@@ -10,6 +11,7 @@ export function useVolumeControl(
   api: ScopedApi | null,
 ) {
   const [volumeMap, setVolumeMap] = useState<Map<string, number>>(new Map());
+  const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
   const saveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const apiRef = useRef(api);
   apiRef.current = api;
@@ -44,6 +46,8 @@ export function useVolumeControl(
   }, []);
 
   useEffect(() => {
+    if (isOutputMuted) return;
+
     // Apply saved volumes to all current remote participants
     for (const p of lkParticipants) {
       if (p instanceof RemoteParticipant) {
@@ -67,7 +71,7 @@ export function useVolumeControl(
     return () => {
       lkRoom.off(RoomEvent.ParticipantConnected, onParticipantConnected);
     };
-  }, [lkParticipants, volumeMap, lkRoom]);
+  }, [isOutputMuted, lkParticipants, volumeMap, lkRoom]);
 
   return { volumeMap, handleVolumeChange };
 }

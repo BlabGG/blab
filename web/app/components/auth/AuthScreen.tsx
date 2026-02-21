@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { User, LoginResponse } from "../../types";
+import { modalCard, primaryButton } from "../../styles/shared";
 
 interface Props {
   serverUrl: string;
@@ -88,14 +89,14 @@ export default function AuthScreen({ serverUrl, onAuth }: Props) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  overlay: { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(4, 6, 14, 0.74)", backdropFilter: "blur(2px)" },
-  modal: { background: "var(--surface-1)", border: "1px solid var(--border)", boxShadow: "var(--shadow-2)", padding: 28, borderRadius: "var(--radius-lg)", display: "flex", flexDirection: "column", gap: 14, width: 380, maxWidth: "calc(100vw - 32px)" },
+  overlay: { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--overlay-auth)", backdropFilter: "blur(2px)" },
+  modal: { ...modalCard, background: "var(--surface-1)", border: "1px solid var(--border)", padding: 28, display: "flex", flexDirection: "column", gap: 14, width: "var(--modal-width-md)" },
   title: { fontSize: 26, fontWeight: 700, textAlign: "center", color: "var(--text-strong)" },
-  subtitle: { color: "var(--text-muted)", textAlign: "center", fontSize: 14 },
+  subtitle: { color: "var(--text-muted)", textAlign: "center", fontSize: "var(--font-size-md)" },
   input: { width: "100%", background: "var(--surface-0)" },
-  remember: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--text-muted)", cursor: "pointer" },
-  error: { color: "var(--danger)", fontSize: 13, textAlign: "center", minHeight: 18 },
-  button: { background: "var(--accent)", color: "white", border: "1px solid transparent", borderRadius: "var(--radius-sm)", padding: "11px 20px", fontSize: 15, fontWeight: 650 },
-  toggle: { textAlign: "center", fontSize: 13, color: "var(--text-muted)" },
-  link: { background: "none", color: "var(--accent)", padding: 0, fontSize: 13, textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
+  remember: { display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--font-size-md)", color: "var(--text-muted)", cursor: "pointer" },
+  error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", textAlign: "center", minHeight: 18 },
+  button: { ...primaryButton, padding: "11px 20px", fontSize: 15 },
+  toggle: { textAlign: "center", fontSize: "var(--font-size-sm)", color: "var(--text-muted)" },
+  link: { background: "none", color: "var(--accent)", padding: 0, fontSize: "var(--font-size-sm)", textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
 };
