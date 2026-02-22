@@ -11,9 +11,9 @@ export function useAppBadge(
       if (hasUnread(conv.room.id)) total++;
     }
     if ("setAppBadge" in navigator) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+       
       if (total > 0) (navigator as any).setAppBadge(total);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+       
       else (navigator as any).clearAppBadge();
     }
   }, [conversations, hasUnread]);
