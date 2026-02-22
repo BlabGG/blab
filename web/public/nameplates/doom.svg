@@ -1,0 +1,69 @@
+<svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Hell Sky -->
+    <linearGradient id="doom_bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4d0000" />
+      <stop offset="50%" stop-color="#800000" />
+      <stop offset="100%" stop-color="#b33c00" />
+    </linearGradient>
+    
+    <!-- Fire gradient -->
+    <linearGradient id="fire" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#ffcc00" />
+      <stop offset="40%" stop-color="#ff6600" />
+      <stop offset="80%" stop-color="#cc0000" />
+      <stop offset="100%" stop-color="#cc0000" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Flame element -->
+    <g id="flame">
+      <path d="M10,40 Q0,20 10,0 Q20,20 10,40" fill="url(#fire)">
+        <animate attributeName="d" 
+                 values="M10,40 Q0,20 10,0 Q20,20 10,40; M10,40 Q-5,15 15,-5 Q25,15 10,40; M10,40 Q0,20 10,0 Q20,20 10,40" 
+                 dur="1s" repeatCount="indefinite" />
+      </path>
+    </g>
+  </defs>
+
+  <rect width="600" height="100" fill="url(#doom_bg)" />
+
+  <!-- Distant mountains/volcanoes -->
+  <path d="M-20,100 L40,60 L100,80 L180,45 L250,75 L320,30 L380,80 L460,50 L520,70 L580,40 L620,100 Z" fill="#260000" />
+
+  <!-- Lava river / cracks -->
+  <path d="M180,45 L190,60 L185,75 L200,100 L180,100 L170,80 L175,60 Z" fill="#ff6600" opacity="0.8">
+    <animate attributeName="opacity" values="0.6;1;0.6" dur="3s" repeatCount="indefinite" />
+  </path>
+  <path d="M320,30 L325,45 L315,60 L330,80 L320,100 L300,100 L310,75 L300,50 Z" fill="#ff3300" opacity="0.8">
+    <animate attributeName="opacity" values="0.8;0.4;0.8" dur="4s" repeatCount="indefinite" />
+  </path>
+
+  <!-- Fire particles / flames at the bottom -->
+  <g transform="translate(20, 70)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(80, 65) scale(1.2)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(150, 75) scale(0.8)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(220, 60) scale(1.5)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(350, 65) scale(1.3)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(420, 70) scale(0.9)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(500, 60) scale(1.4)">
+    <use href="#flame" />
+  </g>
+  <g transform="translate(560, 75) scale(1.1)">
+    <use href="#flame" />
+  </g>
+
+  <!-- Foreground jagged rocks -->
+  <path d="M0,100 L15,80 L30,95 L50,75 L80,90 L110,65 L140,85 L180,60 L210,90 L240,70 L280,95 L310,65 L350,85 L390,55 L430,90 L470,70 L510,85 L540,60 L580,90 L600,75 L600,100 Z" fill="#140000" />
+</svg>

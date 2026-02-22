@@ -1,0 +1,42 @@
+<svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="rdr_sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a80b0b" />
+      <stop offset="60%" stop-color="#d32f2f" />
+      <stop offset="100%" stop-color="#ff8f00" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="100" fill="url(#rdr_sky)" />
+  
+  <circle cx="300" cy="80" r="45" fill="#ffb300" opacity="0.9" />
+  
+  <!-- Back mountains -->
+  <path d="M-50,100 L50,40 L150,75 L250,30 L350,70 L450,25 L550,65 L650,35 L650,100 Z" fill="#5c0000" opacity="0.7"/>
+  
+  <!-- Front mountains -->
+  <path d="M-50,100 L80,55 L180,85 L280,45 L380,80 L480,40 L580,75 L650,45 L650,100 Z" fill="#2d0000" opacity="0.9"/>
+  
+  <!-- Ground -->
+  <rect x="0" y="85" width="600" height="15" fill="#140000" />
+
+  <!-- Trees / Silhouettes -->
+  <!-- Tree 1 -->
+  <path d="M40,85 L45,60 L35,60 L48,40 L40,40 L50,20 L60,40 L52,40 L65,60 L55,60 L60,85 Z" fill="#140000" />
+  <!-- Tree 2 -->
+  <path d="M120,85 L123,65 L115,65 L125,45 L118,45 L128,25 L138,45 L131,45 L141,65 L133,65 L136,85 Z" fill="#140000" transform="translate(400, 10) scale(0.8)" />
+  <path d="M120,85 L123,65 L115,65 L125,45 L118,45 L128,25 L138,45 L131,45 L141,65 L133,65 L136,85 Z" fill="#140000" transform="translate(100, 20) scale(0.6)" />
+  <path d="M120,85 L123,65 L115,65 L125,45 L118,45 L128,25 L138,45 L131,45 L141,65 L133,65 L136,85 Z" fill="#140000" transform="translate(250, 15) scale(0.7)" />
+  
+  <!-- Cowboy Silhouette -->
+  <path d="M200,85 L200,70 C200,65 205,65 205,70 L205,85 Z" fill="#140000" />
+  <circle cx="202.5" cy="63" r="3" fill="#140000" />
+  <!-- Cowboy Hat -->
+  <path d="M198,62 Q202.5,58 207,62 L198,62 Z" fill="#140000" />
+
+  <!-- Bird animations -->
+  <g fill="#140000">
+    <animateTransform attributeName="transform" type="translate" from="-50 20" to="650 10" dur="18s" repeatCount="indefinite" />
+    <path d="M0,0 Q5,-5 10,0 Q5,-2 0,0" transform="scale(1.5)" />
+    <path d="M15,-5 Q20,-10 25,-5 Q20,-7 15,-5" transform="scale(1.5)" />
+  </g>
+</svg>
