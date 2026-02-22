@@ -52,11 +52,11 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 	u := &model.User{}
 	var hash string
 	var lastSeen sql.NullTime
-	var ap sql.NullString
+	var ap, np sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path FROM users WHERE username = ?",
+		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE username = ?",
 		username,
-	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen, &ap)
+	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, "", ErrNotFound
 	}
@@ -66,6 +66,7 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	if np.Valid { u.Nameplate = np.String }
 	u.AvatarURL = avatarURL(ap)
 	return u, hash, nil
 }
@@ -73,11 +74,11 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 	u := &model.User{}
 	var lastSeen sql.NullTime
-	var ap sql.NullString
+	var ap, np sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, created_at, last_seen_at, avatar_path FROM users WHERE id = ?",
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE id = ?",
 		id,
-	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap)
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -87,6 +88,7 @@ func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	if np.Valid { u.Nameplate = np.String }
 	u.AvatarURL = avatarURL(ap)
 	return u, nil
 }
@@ -102,7 +104,7 @@ func (s *SQLiteUserStore) GetByIDs(ids []string) ([]*model.User, error) {
 		args[i] = id
 	}
 	query := fmt.Sprintf(
-		"SELECT id, username, created_at, last_seen_at, avatar_path FROM users WHERE id IN (%s)",
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE id IN (%s)",
 		strings.Join(placeholders, ","),
 	)
 	rows, err := s.db.Query(query, args...)
@@ -115,14 +117,15 @@ func (s *SQLiteUserStore) GetByIDs(ids []string) ([]*model.User, error) {
 	for rows.Next() {
 		u := &model.User{}
 		var lastSeen sql.NullTime
-		var ap sql.NullString
-		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap); err != nil {
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
 		if lastSeen.Valid {
 			u.LastSeenAt = &lastSeen.Time
 		}
-		u.AvatarURL = avatarURL(ap)
+		if np.Valid { u.Nameplate = np.String }
+	u.AvatarURL = avatarURL(ap)
 		users = append(users, u)
 	}
 	if users == nil {
@@ -145,13 +148,13 @@ func (s *SQLiteUserStore) CreateSession(userID string, token string, expiresAt t
 func (s *SQLiteUserStore) GetSession(token string) (*model.User, error) {
 	u := &model.User{}
 	var lastSeen sql.NullTime
-	var ap sql.NullString
+	var ap, np sql.NullString
 	err := s.db.QueryRow(
-		`SELECT u.id, u.username, u.created_at, u.last_seen_at, u.avatar_path
+		`SELECT u.id, u.username, u.created_at, u.last_seen_at, u.avatar_path, u.nameplate
 		 FROM sessions s JOIN users u ON s.user_id = u.id
 		 WHERE s.token = ? AND s.expires_at > ?`,
 		token, time.Now(),
-	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap)
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -161,6 +164,7 @@ func (s *SQLiteUserStore) GetSession(token string) (*model.User, error) {
 	if lastSeen.Valid {
 		u.LastSeenAt = &lastSeen.Time
 	}
+	if np.Valid { u.Nameplate = np.String }
 	u.AvatarURL = avatarURL(ap)
 	return u, nil
 }
@@ -182,7 +186,7 @@ func (s *SQLiteUserStore) TouchLastSeen(userID string) error {
 }
 
 func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
-	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at, avatar_path FROM users ORDER BY last_seen_at DESC")
+	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users ORDER BY last_seen_at DESC")
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -192,14 +196,15 @@ func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
 	for rows.Next() {
 		u := &model.User{}
 		var lastSeen sql.NullTime
-		var ap sql.NullString
-		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap); err != nil {
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
 		if lastSeen.Valid {
 			u.LastSeenAt = &lastSeen.Time
 		}
-		u.AvatarURL = avatarURL(ap)
+		if np.Valid { u.Nameplate = np.String }
+	u.AvatarURL = avatarURL(ap)
 		users = append(users, u)
 	}
 	return users, rows.Err()
@@ -213,6 +218,14 @@ func (s *SQLiteUserStore) SetAvatarPath(userID, avatarPath string) error {
 	_, err := s.db.Exec("UPDATE users SET avatar_path = ? WHERE id = ?", val, userID)
 	if err != nil {
 		return fmt.Errorf("set avatar path: %w", err)
+	}
+	return nil
+}
+
+func (s *SQLiteUserStore) SetNameplate(userID, nameplate string) error {
+	_, err := s.db.Exec("UPDATE users SET nameplate = ? WHERE id = ?", nameplate, userID)
+	if err != nil {
+		return fmt.Errorf("set nameplate: %w", err)
 	}
 	return nil
 }

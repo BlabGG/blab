@@ -89,13 +89,29 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
           setPopover({ user: u, x: e.clientX, y: e.clientY });
         }}
       >
-        <div style={styles.avatarWrap}>
-          <Avatar user={u} size={32} />
-          {isActive(u) && <span style={styles.dot} />}
+        {u.nameplate && (
+          <div
+            style={{
+              ...styles.nameplateBg,
+              backgroundImage: `url(/nameplates/${u.nameplate}.svg)`,
+            }}
+          />
+        )}
+        <div style={styles.memberContent}>
+          <div style={styles.avatarWrap}>
+            <Avatar user={u} size={32} />
+            {isActive(u) && <span style={styles.dot} />}
+          </div>
+          <span
+            style={{
+              ...styles.username,
+              ...(display.color ? { color: display.color } : {}),
+              ...(u.nameplate ? styles.usernameShadow : {}),
+            }}
+          >
+            {u.username}{display.icon ? ` ${display.icon}` : ""}
+          </span>
         </div>
-        <span style={{ ...styles.username, ...(display.color ? { color: display.color } : {}) }}>
-          {u.username}{display.icon ? ` ${display.icon}` : ""}
-        </span>
       </button>
     );
   };
@@ -145,8 +161,11 @@ const styles: Record<string, React.CSSProperties> = {
   closeBtn: { marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "var(--space-1)", display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)" },
   list: { flex: 1, overflowY: "auto", padding: "var(--space-2)" },
   groupHeader: { padding: "10px 10px var(--space-1)", fontSize: "var(--font-size-2xs)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },
-  member: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "7px 10px", borderRadius: "var(--radius-sm)", border: "none", textAlign: "left", background: "transparent", cursor: "pointer" },
+  member: { position: "relative", display: "flex", alignItems: "center", width: "100%", padding: 0, borderRadius: "var(--radius-sm)", border: "none", textAlign: "left", background: "transparent", cursor: "pointer", overflow: "hidden" },
+  nameplateBg: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundSize: "cover", backgroundPosition: "center", maskImage: "linear-gradient(to right, transparent 20%, black 80%)", WebkitMaskImage: "linear-gradient(to right, transparent 20%, black 80%)" },
+  memberContent: { position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", zIndex: 1, width: "100%" },
   avatarWrap: { position: "relative", flexShrink: 0 },
   dot: { position: "absolute", bottom: 0, right: 0, width: 10, height: 10, borderRadius: "50%", background: "var(--status-online)", border: "2px solid var(--surface-1)" },
   username: { fontSize: "var(--font-size-md)", fontWeight: 550, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  usernameShadow: { textShadow: "0 1px 3px rgba(0,0,0,0.8)" },
 };

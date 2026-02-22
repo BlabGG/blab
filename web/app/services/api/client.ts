@@ -130,6 +130,7 @@ export function createScopedApi(client: ServerApiClient) {
     getMe: () => request<User>("/auth/me"),
     logout: () => request<void>("/auth/logout", { method: "POST" }),
     tokenExchange: () => request<{ token: string }>("/auth/token-exchange", { method: "POST" }),
+    updateNameplate: (nameplate: string) => request<User>("/users/me/nameplate", { method: "PUT", body: JSON.stringify({ nameplate }) }),
 
     // Users
     listUsers: () => request<User[]>("/users"),

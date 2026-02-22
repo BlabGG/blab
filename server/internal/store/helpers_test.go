@@ -28,7 +28,8 @@ CREATE TABLE users (
    password_hash TEXT NOT NULL,
    created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
    last_seen_at  DATETIME,
-   avatar_path   TEXT
+   avatar_path   TEXT,
+   nameplate     TEXT
 );
 CREATE TABLE user_seq (
    id    INTEGER PRIMARY KEY CHECK (id = 1),
