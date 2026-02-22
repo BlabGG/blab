@@ -143,6 +143,15 @@ export class GlobalEventsService {
     this.addListener("role_updated", () => { this.refreshUser(); this.refreshUsers(); });
     this.addListener("role_member_added", () => { this.refreshUser(); this.refreshUsers(); });
     this.addListener("role_member_removed", () => { this.refreshUser(); this.refreshUsers(); });
+
+    // User updates
+    this.addListener("user_updated", (user) => {
+      if (store().user?.id === user.id) {
+        store().setUser(user);
+      }
+      const users = store().users.map(u => u.id === user.id ? user : u);
+      store().setUsers(users);
+    });
   }
 
   private async refreshUser() {

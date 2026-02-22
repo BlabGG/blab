@@ -225,9 +225,13 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         <button onClick={() => setShowAvatarModal(true)} style={styles.avatarBtn} title="Change avatar">
           <Avatar user={user} size={32} />
         </button>
-        <span style={{ ...styles.username, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}>
+        <button
+          onClick={() => navigate(`/servers/${params.serverId}/user-settings`)}
+          style={{ ...styles.usernameBtn, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}
+          title="User Settings"
+        >
           {userDisplay.icon ? `${userDisplay.icon} ` : ""}{user.username}
-        </span>
+        </button>
         <button onClick={onLogout} style={styles.logoutBtn}>Logout</button>
       </div>
     </>
@@ -395,7 +399,7 @@ const styles: Record<string, React.CSSProperties> = {
   main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
   userPanel: { display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--surface-1)" },
   avatarBtn: { background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: "50%", flexShrink: 0 },
-  username: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  usernameBtn: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", background: "none", border: "none", textAlign: "left", cursor: "pointer", padding: 0 },
   logoutBtn: { background: "var(--surface-3)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "5px 10px", fontSize: "var(--font-size-xs)", fontWeight: 600, flexShrink: 0 },
   rightSidebar: { width: "var(--right-sidebar-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
   backdrop: sharedBackdrop,

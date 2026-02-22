@@ -45,6 +45,7 @@ type UserStore interface {
 	TouchLastSeen(userID string) error
 	ListAll() ([]*model.User, error)
 	SetAvatarPath(userID, avatarPath string) error
+	SetNameplate(userID, nameplate string) error
 }
 
 type SessionStore interface {
@@ -55,7 +56,7 @@ type SessionStore interface {
 
 type VolumePref struct {
 	TargetUsername string
-	Volume        int
+	Volume         int
 }
 
 type VolumePrefsStore interface {

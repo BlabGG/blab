@@ -65,6 +65,7 @@ export interface User {
   createdAt: string;
   lastSeenAt?: string;
   avatarUrl?: string;
+  nameplate?: string;
   roles?: UserRole[];
 }
 
@@ -241,4 +242,5 @@ export interface ServerEventMap {
   category_updated: CategoryUpdatedEvent;
   category_deleted: CategoryDeletedEvent;
   categories_reordered: CategoriesReorderedEvent;
+  user_updated: User;
 }

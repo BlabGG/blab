@@ -10,5 +10,6 @@ export default [
     route("dms/:conversationId", "routes/servers.$serverId.dms.$conversationId.tsx"),
     route("settings", "routes/servers.$serverId.settings.tsx"),
     route("settings/roles", "routes/servers.$serverId.settings.roles.tsx"),
+    route("user-settings", "routes/servers.$serverId.user-settings.tsx"),
   ]),
 ] satisfies RouteConfig;
