@@ -55,7 +55,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
     if (shouldScroll.current) {
       scrollToBottom();
     }
-  }, [messages, scrollToBottom]);
+  }, [messages, scrollToBottom, shouldScroll]);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -65,7 +65,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
     };
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
-  }, [scrollToBottom]);
+  }, [scrollToBottom, shouldScroll]);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();

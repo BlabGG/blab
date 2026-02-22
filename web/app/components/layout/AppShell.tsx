@@ -167,7 +167,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     } catch (e) {
       logError("AppShell.sendMessage", e);
     }
-  }, [api, navigate, params.serverId]);
+  }, [api, navigate, params.serverId, user]);
 
   const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
 
