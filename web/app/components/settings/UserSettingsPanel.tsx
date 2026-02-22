@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, UserIcon } from "@heroicons/react/24/outline";
@@ -24,6 +24,10 @@ interface Props {
 const NAMEPLATES = [
   { id: "", label: "None" },
   { id: "minecraft", label: "Minecraft Vibe" },
+  { id: "rdr2", label: "Red Dead Redemption 2" },
+  { id: "gta5", label: "Grand Theft Auto 5" },
+  { id: "hl2", label: "Half Life 2" },
+  { id: "doom", label: "Doom" },
 ];
 
 export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
