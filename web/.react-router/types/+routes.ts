@@ -50,12 +50,17 @@ type Pages = {
       "serverId": string;
     };
   };
+  "/servers/:serverId/user-settings": {
+    params: {
+      "serverId": string;
+    };
+  };
 };
 
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/add-server" | "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles";
+    page: "/" | "/add-server" | "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
   };
   "routes/_index.tsx": {
     id: "routes/_index";
@@ -67,7 +72,7 @@ type RouteFiles = {
   };
   "routes/servers.$serverId.tsx": {
     id: "routes/servers.$serverId";
-    page: "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles";
+    page: "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
   };
   "routes/servers.$serverId._index.tsx": {
     id: "routes/servers.$serverId._index";
@@ -93,6 +98,10 @@ type RouteFiles = {
     id: "routes/servers.$serverId.settings.roles";
     page: "/servers/:serverId/settings/roles";
   };
+  "routes/servers.$serverId.user-settings.tsx": {
+    id: "routes/servers.$serverId.user-settings";
+    page: "/servers/:serverId/user-settings";
+  };
 };
 
 type RouteModules = {
@@ -106,4 +115,5 @@ type RouteModules = {
   "routes/servers.$serverId.dms.$conversationId": typeof import("./app/routes/servers.$serverId.dms.$conversationId.tsx");
   "routes/servers.$serverId.settings": typeof import("./app/routes/servers.$serverId.settings.tsx");
   "routes/servers.$serverId.settings.roles": typeof import("./app/routes/servers.$serverId.settings.roles.tsx");
+  "routes/servers.$serverId.user-settings": typeof import("./app/routes/servers.$serverId.user-settings.tsx");
 };
