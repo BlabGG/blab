@@ -20,9 +20,9 @@ function resolveBaseRef() {
 
 const baseRef = resolveBaseRef();
 const diffRange = baseRef === "HEAD" ? "HEAD" : `${baseRef}...HEAD`;
-const rgPattern =
-  String.raw`^\+.*\b(?:fontSize|padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|borderRadius)\s*:\s*"?[1-9]\d*`;
-const command = `git diff --unified=0 ${diffRange} -- "app/**/*.tsx" "app/**/*.ts" | rg --line-number --no-heading '${rgPattern}'`;
+const grepPattern =
+  String.raw`^\+.*(fontSize|padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|borderRadius)[[:space:]]*:[[:space:]]*"?[1-9][0-9]*`;
+const command = `git diff --unified=0 ${diffRange} -- "app/**/*.tsx" "app/**/*.ts" | grep -En '${grepPattern}'`;
 
 try {
   const output = execSync(command, { encoding: "utf8", stdio: "pipe" }).trim();
