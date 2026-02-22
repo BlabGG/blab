@@ -28,6 +28,7 @@ const NAMEPLATES = [
   { id: "gta5", label: "Grand Theft Auto 5" },
   { id: "hl2", label: "Half Life 2" },
   { id: "doom", label: "Doom" },
+  { id: "diehard", label: "Die Hard" },
 ];
 
 export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
