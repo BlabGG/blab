@@ -1,0 +1,69 @@
+<svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Vice/Los Santos Sunset -->
+    <linearGradient id="gta_sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4a0080" />
+      <stop offset="40%" stop-color="#d90066" />
+      <stop offset="70%" stop-color="#ff6600" />
+      <stop offset="100%" stop-color="#ffcc00" />
+    </linearGradient>
+    
+    <!-- Palm tree -->
+    <g id="palm">
+      <!-- trunk -->
+      <path d="M20,100 Q15,60 25,20 Q22,60 24,100 Z" fill="#0d001a" />
+      <!-- leaves -->
+      <path d="M25,20 Q10,25 0,40 Q15,30 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q5,15 -5,20 Q10,15 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q15,5 10,-5 Q20,10 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q30,5 35,-5 Q30,10 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q45,15 55,20 Q40,15 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q40,25 50,40 Q35,30 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q35,40 30,55 Q30,40 25,20 Z" fill="#0d001a" />
+      <path d="M25,20 Q15,40 20,55 Q20,40 25,20 Z" fill="#0d001a" />
+    </g>
+  </defs>
+
+  <rect width="600" height="100" fill="url(#gta_sky)" />
+  
+  <!-- Sun -->
+  <g transform="translate(300, 60)">
+    <!-- Sun body with grid lines -->
+    <circle cx="0" cy="0" r="35" fill="#ffe600" />
+    <!-- synthwave grid lines cutting sun -->
+    <rect x="-40" y="-5" width="80" height="2" fill="url(#gta_sky)" />
+    <rect x="-40" y="5" width="80" height="3" fill="url(#gta_sky)" />
+    <rect x="-40" y="15" width="80" height="4" fill="url(#gta_sky)" />
+    <rect x="-40" y="25" width="80" height="5" fill="url(#gta_sky)" />
+  </g>
+
+  <!-- Distant Cityscape -->
+  <g fill="#2b0033" opacity="0.6">
+    <rect x="50" y="60" width="20" height="40" />
+    <rect x="75" y="45" width="30" height="55" />
+    <rect x="110" y="70" width="15" height="30" />
+    <rect x="420" y="50" width="25" height="50" />
+    <rect x="450" y="35" width="35" height="65" />
+    <rect x="490" y="65" width="20" height="35" />
+  </g>
+  
+  <!-- Ground -->
+  <rect x="0" y="90" width="600" height="10" fill="#0d001a" />
+
+  <!-- Animated Palms -->
+  <g transform="translate(20, -10) scale(1.1)">
+    <use href="#palm" />
+  </g>
+  <g transform="translate(150, 10) scale(0.8)">
+    <use href="#palm" />
+  </g>
+  <g transform="translate(480, -5) scale(1)">
+    <use href="#palm" />
+  </g>
+  <g transform="translate(540, 15) scale(0.7)">
+    <use href="#palm" />
+  </g>
+  <g transform="translate(350, 5) scale(0.85)">
+    <use href="#palm" />
+  </g>
+</svg>
