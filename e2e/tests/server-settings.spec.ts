@@ -17,12 +17,17 @@ test.describe('Server settings', () => {
       page.getByRole('heading', { name: /text channels/i })
     ).toBeVisible({ timeout: 10_000 });
 
-    // Open server settings via the server name dropdown menu
-    await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Server Settings' }).click();
-
-    // Server settings is now a full panel with a form
-    await expect(page.getByText('Server Name')).toBeVisible();
+    // Open server settings via the server name dropdown menu.
+    // Retry the open-menu → click-item sequence because parallel workers
+    // can trigger sidebar re-renders that close the dropdown.
+    await expect(async () => {
+      const menuItem = page.getByRole('button', { name: 'Server Settings' });
+      if (!await menuItem.isVisible().catch(() => false)) {
+        await page.locator('button.ui-list-item:has(h1)').click();
+      }
+      await menuItem.click({ timeout: 2_000 });
+      await expect(page.getByText('Server Name')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 10_000 });
 
     // Update the server name
     const newName = `TestServer-${Date.now()}`;

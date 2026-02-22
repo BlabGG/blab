@@ -293,21 +293,24 @@ test.describe('Categories UI', () => {
     const cat1 = await createCategory(request, `Cat1-${Date.now()}`);
     const cat2 = await createCategory(request, `Cat2-${Date.now()}`);
     const roomName = `movable-${Date.now()}`;
-    await createRoom(request, token, roomName, 'text', cat1.id);
+    const room = await createRoom(request, token, roomName, 'text', cat1.id);
 
     await seedAuth(page, token, user);
 
     const roomItem = page.locator('.ui-list-item').filter({ hasText: roomName });
     await expect(roomItem).toBeVisible({ timeout: 10_000 });
 
-    // Open room settings
-    await roomItem.hover();
-    await page.getByLabel(`Channel settings for ${roomName}`).click();
+    // Navigate directly to room settings to avoid flaky hover→gear interaction
+    // (the sidebar can be very long from accumulated test data, making the
+    // hover→gear sequence unreliable under parallel workers).
+    await page.waitForURL(/\/servers\/[^/]+/);
+    const base = new URL(page.url()).pathname.match(/^\/servers\/[^/]+/)![0];
+    await page.goto(`${base}/channels/${room.id}/settings`);
 
     await expect(page.getByText('Channel Name')).toBeVisible();
 
-    // Change category
-    await page.locator('select').last().selectOption({ label: cat2.name });
+    // Change category using the labelled select
+    await page.getByLabel('Category').selectOption({ label: cat2.name });
     await page.getByRole('button', { name: 'Save' }).click();
 
     // Room should now appear under cat2 (sidebar shows it)

@@ -97,8 +97,9 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
           )}
           {assignableCategories.length > 0 && (
             <>
-              <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>Category</label>
+              <label htmlFor="room-category" style={{ ...styles.label, marginTop: "var(--space-4)" }}>Category</label>
               <select
+                id="room-category"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 style={styles.input}
