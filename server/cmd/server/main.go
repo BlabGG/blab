@@ -143,7 +143,7 @@ func main() {
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
 
-		r.With(maxBodySize(6 << 20)).Post("/api/avatar", avatarHandler.Upload)
+		r.With(maxBodySize(6<<20)).Post("/api/avatar", avatarHandler.Upload)
 		r.Delete("/api/avatar", avatarHandler.Delete)
 
 		r.Route("/api/rooms", func(r chi.Router) {
@@ -167,6 +167,7 @@ func main() {
 
 		r.Post("/api/token", tokenHandler.Create)
 		r.Get("/api/users", authHandler.ListUsers)
+		r.Put("/api/users/me/nameplate", authHandler.UpdateNameplate)
 
 		r.Get("/api/volume-prefs", volumePrefsHandler.List)
 		r.Put("/api/volume-prefs", volumePrefsHandler.Set)

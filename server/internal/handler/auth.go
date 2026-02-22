@@ -232,3 +232,43 @@ func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
 		"msgId":  msg.ID,
 	}})
 }
+
+func (h *AuthHandler) UpdateNameplate(w http.ResponseWriter, r *http.Request) {
+	user := middleware.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+
+	var req struct {
+		Nameplate string `json:"nameplate"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if err := h.users.SetNameplate(user.ID, req.Nameplate); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to update nameplate")
+		return
+	}
+
+	updated, err := h.users.GetByID(user.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get updated user")
+		return
+	}
+
+	// Update user roles for broadcast
+	roles, err := h.roles.GetRolesForUser(updated.ID)
+	if err == nil {
+		updated.Roles = roles
+	}
+
+	h.globalHub.Broadcast(hub.Event{
+		Type:    "user_updated",
+		Payload: updated,
+	})
+
+	writeJSON(w, http.StatusOK, updated)
+}
