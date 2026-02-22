@@ -29,7 +29,7 @@ import ChannelSettingsRoute from "./routes/servers.$serverId.channels.$roomId.se
  * Wraps a framework-mode route component (expects { loaderData } prop)
  * for library mode (uses useLoaderData() hook instead).
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function withLoaderData(Component: React.ComponentType<any>) {
   return function LibraryModeWrapper() {
     const loaderData = useLoaderData();
