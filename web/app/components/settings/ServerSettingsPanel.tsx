@@ -33,7 +33,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
       setSystemChannelId(s.systemChannelId);
       setRooms(r);
     });
-  }, []);
+  }, [api]);
 
   const isDirty =
     settings !== null &&
