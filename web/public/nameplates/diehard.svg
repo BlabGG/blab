@@ -1,145 +1,194 @@
 <svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Night Sky Gradient -->
-    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0a0a1a" />
-      <stop offset="100%" stop-color="#1c1c3a" />
+    <linearGradient id="ductTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4a5568" />
+      <stop offset="100%" stop-color="#1a202c" />
     </linearGradient>
-
-    <!-- Explosion Gradient -->
-    <radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%">
+    <linearGradient id="ductBottom" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f1219" />
+      <stop offset="100%" stop-color="#2d3748" />
+    </linearGradient>
+    <linearGradient id="ductLeft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2d3748" />
+      <stop offset="100%" stop-color="#1a202c" />
+    </linearGradient>
+    <linearGradient id="ductRight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1a202c" />
+      <stop offset="100%" stop-color="#4a5568" />
+    </linearGradient>
+    
+    <linearGradient id="zippoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="20%" stop-color="#ffcc00" />
-      <stop offset="60%" stop-color="#ff3300" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+      <stop offset="50%" stop-color="#cccccc" />
+      <stop offset="100%" stop-color="#777777" />
+    </linearGradient>
+    
+    <radialGradient id="flameGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#aaddff" stop-opacity="0.8" />
+      <stop offset="40%" stop-color="#4488ff" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#001133" stop-opacity="0" />
     </radialGradient>
 
-    <!-- Glass shattering pattern / debris -->
-    <g id="glassShard">
-      <polygon points="0,0 3,1 1,4" fill="#ffffff" opacity="0.8" />
-    </g>
+    <linearGradient id="warmGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffcc00" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ffcc00" stop-opacity="0.45" />
+    </linearGradient>
+    <linearGradient id="coolShadow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#001133" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#001133" stop-opacity="0" />
+    </linearGradient>
   </defs>
 
-  <!-- Background Sky -->
-  <rect width="600" height="100" fill="url(#nightSky)" />
+  <!-- Vent Background (Vanishing point X=280, Y=50) -->
+  <rect width="600" height="100" fill="#0d1117" />
+  <polygon points="0,0 600,0 380,35 180,35" fill="url(#ductTop)" />
+  <polygon points="0,100 600,100 380,65 180,65" fill="url(#ductBottom)" />
+  <polygon points="0,0 180,35 180,65 0,100" fill="url(#ductLeft)" />
+  <polygon points="600,0 380,35 380,65 600,100" fill="url(#ductRight)" />
 
-  <!-- Background City Skyline -->
-  <path d="M0,100 L0,70 L20,70 L20,60 L40,60 L40,80 L70,80 L70,50 L90,50 L90,75 L120,75 L120,40 L160,40 L160,85 L200,85 L200,60 L240,60 L240,90 L280,90 L280,70 L320,70 L320,95 L360,95 L360,65 L400,65 L400,85 L440,85 L440,55 L480,55 L480,75 L520,75 L520,45 L560,45 L560,80 L600,80 L600,100 Z" fill="#0d0d1a" opacity="0.6" />
+  <!-- Duct Perspective Rings -->
+  <polygon points="180,35 380,35 380,65 180,65" fill="none" stroke="#000" stroke-width="1.5" opacity="0.6"/>
+  <polygon points="120,20 440,20 440,80 120,80" fill="none" stroke="#000" stroke-width="1.5" opacity="0.4"/>
+  <polygon points="40,5 520,5 520,95 40,95" fill="none" stroke="#000" stroke-width="1.5" opacity="0.3"/>
 
-  <!-- Nakatomi Plaza Building -->
-  <!-- Main Structure -->
-  <rect x="420" y="10" width="80" height="90" fill="#1e1e24" stroke="#111115" stroke-width="2" />
-  <!-- Roof tier 1 -->
-  <rect x="430" y="0" width="60" height="10" fill="#1e1e24" stroke="#111115" stroke-width="2" />
-  <!-- Antenna / Heliport center -->
-  <rect x="455" y="-10" width="10" height="10" fill="#1e1e24" />
-  <line x1="460" y1="-10" x2="460" y2="-25" stroke="#ff3300" stroke-width="1.5">
-    <animate attributeName="opacity" values="1;0;1" dur="1.5s" repeatCount="indefinite" />
-  </line>
+  <!-- Body / Tank Top -->
+  <!-- Shoulders -->
+  <path d="M 100 100 Q 150 70 210 85 L 210 100 Z" fill="#b07040" />
+  <path d="M 460 100 Q 410 70 350 85 L 350 100 Z" fill="#b07040" />
+  <!-- Tank Top -->
+  <path d="M 160 100 L 210 85 Q 280 115, 350 85 L 400 100 Z" fill="#b8b8b0" /> <!-- Dirty white -->
+  <path d="M 210 85 L 240 85 L 240 100 L 160 100 Z" fill="#c8c8c0" />
+  <path d="M 350 85 L 320 85 L 320 100 L 400 100 Z" fill="#c8c8c0" />
+  <!-- Tank top sweat -->
+  <path d="M 230 90 Q 280 110, 330 90 L 330 100 L 230 100 Z" fill="#333" opacity="0.3" />
+  <!-- Neck -->
+  <path d="M 250 85 L 250 100 L 310 100 L 310 85 Z" fill="#b87850" />
 
-  <!-- Windows Grid -->
-  <g fill="#f4d35e" opacity="0.8">
-    <!-- Floor 1 (Top) -->
-    <rect x="430" y="20" width="8" height="12" />
-    <rect x="445" y="20" width="8" height="12" opacity="0.2" />
-    <rect x="460" y="20" width="8" height="12" />
-    <rect x="475" y="20" width="8" height="12" />
-    <rect x="490" y="20" width="8" height="12" opacity="0.2" />
+  <!-- Face Group -->
+  <g id="mcclane-face">
+    <!-- Ears -->
+    <path d="M 220 30 Q 205 30, 210 45 Q 215 55, 220 50 Z" fill="#a06840" />
+    <path d="M 340 30 Q 355 30, 350 45 Q 345 55, 340 50 Z" fill="#a06840" />
+
+    <!-- Face Base (Squarer Jaw) -->
+    <path d="M 220 15 L 220 45 Q 220 80, 250 90 L 310 90 Q 340 80, 340 45 L 340 15 Q 340 -20, 280 -20 Q 220 -20, 220 15 Z" fill="#d89868" />
+
+    <!-- Shading & Lighting on Face -->
+    <path d="M 220 15 Q 220 -20, 280 -20 L 280 90 L 250 90 Q 220 80, 220 45 L 220 15 Z" fill="url(#coolShadow)" />
+    <path d="M 280 -20 Q 340 -20, 340 15 L 340 45 Q 340 80, 310 90 L 280 90 L 280 -20 Z" fill="url(#warmGlow)" />
+
+    <!-- Stubble -->
+    <path d="M 220 45 Q 220 80, 250 90 L 310 90 Q 340 80, 340 45 Q 310 65, 280 65 Q 250 65, 220 45 Z" fill="#2a1f18" opacity="0.18" />
     
-    <!-- Floor 2 -->
-    <rect x="430" y="40" width="8" height="12" opacity="0.2" />
-    <!-- Explosion area in middle -->
-    <!-- Floor 3 -->
-    <rect x="430" y="60" width="8" height="12" opacity="0.2" />
-    <rect x="445" y="60" width="8" height="12" />
-    <rect x="460" y="60" width="8" height="12" opacity="0.2" />
-    <rect x="475" y="60" width="8" height="12" />
-    <rect x="490" y="60" width="8" height="12" />
+    <!-- Cheeks shadow (gaunt look) -->
+    <path d="M 225 50 Q 240 70, 255 60 Q 240 50, 225 50 Z" fill="#000" opacity="0.15" />
+    <path d="M 335 50 Q 320 70, 305 60 Q 320 50, 335 50 Z" fill="#000" opacity="0.15" />
+
+    <!-- Forehead wrinkles -->
+    <path d="M 240 0 Q 280 5, 320 0" stroke="#a06040" stroke-width="1.5" fill="none" opacity="0.7"/>
+    <path d="M 245 7 Q 280 12, 315 7" stroke="#a06040" stroke-width="1.5" fill="none" opacity="0.7"/>
+    <path d="M 250 14 Q 280 17, 310 14" stroke="#a06040" stroke-width="1.5" fill="none" opacity="0.7"/>
+
+    <!-- Hair (Widow's Peak, receding, messy) -->
+    <!-- Back hair -->
+    <path d="M 215 15 Q 210 -15, 240 -25 Q 280 -30, 320 -25 Q 350 -15, 345 15 Q 330 -25, 280 -25 Q 230 -25, 215 15 Z" fill="#36281e" />
+    <!-- Front hairline (widow's peak) -->
+    <path d="M 220 5 Q 240 -20, 250 -10 Q 280 5, 280 0 Q 280 5, 310 -10 Q 320 -20, 340 5 Q 320 -20, 280 -20 Q 240 -20, 220 5 Z" fill="#2a1f18" />
+    <!-- Strands over forehead -->
+    <path d="M 250 -10 L 255 0 L 260 -7 Z" fill="#2a1f18" />
+    <path d="M 310 -10 L 305 0 L 300 -7 Z" fill="#2a1f18" />
+    <path d="M 280 0 L 275 10 L 285 7 Z" fill="#2a1f18" />
+
+    <!-- Eyebrows (Angled down towards center) -->
+    <path d="M 235 27 Q 255 25, 270 30" stroke="#2a1f18" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    <path d="M 325 27 Q 305 25, 290 30" stroke="#2a1f18" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+
+    <!-- Eyes (Deep set, intense) -->
+    <!-- Left Eye -->
+    <path d="M 240 37 Q 255 32, 265 37 Q 255 41, 240 37 Z" fill="#eee" />
+    <circle cx="252" cy="36.5" r="3.5" fill="#4a7a65" />
+    <circle cx="252" cy="36.5" r="1.5" fill="#000" />
+    <!-- Right Eye -->
+    <path d="M 320 37 Q 305 32, 295 37 Q 305 41, 320 37 Z" fill="#eee" />
+    <circle cx="308" cy="36.5" r="3.5" fill="#4a7a65" />
+    <circle cx="308" cy="36.5" r="1.5" fill="#000" />
+
+    <!-- Eye Bags -->
+    <path d="M 235 43 Q 255 50, 270 43" stroke="#a06040" stroke-width="1.5" fill="none" opacity="0.8"/>
+    <path d="M 325 43 Q 305 50, 290 43" stroke="#a06040" stroke-width="1.5" fill="none" opacity="0.8"/>
     
-    <!-- Floor 4 -->
-    <rect x="430" y="80" width="8" height="12" />
-    <rect x="445" y="80" width="8" height="12" />
-    <rect x="460" y="80" width="8" height="12" opacity="0.2" />
-    <rect x="475" y="80" width="8" height="12" opacity="0.2" />
-    <rect x="490" y="80" width="8" height="12" />
+    <!-- Crow's feet -->
+    <path d="M 235 37 L 225 40" stroke="#a06040" stroke-width="1" fill="none"/>
+    <path d="M 325 37 L 335 40" stroke="#a06040" stroke-width="1" fill="none"/>
+
+    <!-- Nose (Broad base) -->
+    <path d="M 280 30 L 270 60 L 290 60 Z" fill="#c48050" opacity="0.5" />
+    <path d="M 280 30 Q 275 45, 270 60 Q 280 65, 290 60 Q 285 45, 280 30 Z" fill="#e8a878" />
+    <!-- Nostrils -->
+    <path d="M 265 57 Q 270 62, 275 59" stroke="#703020" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M 295 57 Q 290 62, 285 59" stroke="#703020" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+    <!-- Smile lines (Nasolabial folds) -->
+    <path d="M 265 60 Q 255 70, 250 80" stroke="#a06040" stroke-width="2" fill="none"/>
+    <path d="M 295 60 Q 305 70, 310 80" stroke="#a06040" stroke-width="2" fill="none"/>
+
+    <!-- Mouth (Grimace showing teeth) -->
+    <path d="M 255 75 Q 280 70, 305 75 Q 280 85, 255 75 Z" fill="#fff" stroke="#502010" stroke-width="1.5"/>
+    <line x1="260" y1="77" x2="300" y2="77" stroke="#999" stroke-width="1"/>
+    <!-- Lower lip -->
+    <path d="M 255 75 Q 280 85, 305 75 Q 280 90, 255 75 Z" fill="#d08060" opacity="0.6"/>
+    <!-- Chin cleft -->
+    <path d="M 280 85 L 280 90" stroke="#a06040" stroke-width="2" fill="none"/>
+
+    <!-- Blood over left eye (his left, our right) -->
+    <path d="M 310 5 Q 315 15, 312 25 L 315 27 L 305 30 L 308 15 Z" fill="#aa0000" />
+    <path d="M 315 40 Q 320 50, 315 60" stroke="#aa0000" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M 312 55 Q 310 65, 318 70" stroke="#aa0000" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    
+    <!-- Dirt splatters -->
+    <circle cx="240" cy="15" r="4" fill="#222" opacity="0.3"/>
+    <circle cx="230" cy="65" r="5" fill="#222" opacity="0.3"/>
+    <circle cx="330" cy="70" r="3" fill="#222" opacity="0.3"/>
   </g>
 
-  <!-- Helicopter Spotlight & Body -->
-  <g transform="translate(280, 15)">
-    <animateTransform attributeName="transform" type="translate" values="260,15; 300,12; 260,15" dur="6s" repeatCount="indefinite" />
-    <!-- Spotlight beam -->
-    <polygon points="20,5 -30,120 70,120" fill="#ffffff" opacity="0.15" />
-    <!-- Heli body -->
-    <path d="M10,0 L30,0 L35,5 L30,10 L10,10 L5,5 Z" fill="#000" />
-    <rect x="-5" y="4" width="10" height="2" fill="#000" />
-    <!-- Rotor -->
-    <line x1="5" y1="-2" x2="35" y2="-2" stroke="#444" stroke-width="2">
-      <animate attributeName="x1" values="5;15;5" dur="0.1s" repeatCount="indefinite" />
-      <animate attributeName="x2" values="35;25;35" dur="0.1s" repeatCount="indefinite" />
-    </line>
-  </g>
+  <!-- Lighter Hand (Moved left by translating -65) -->
+  <!-- This places the lighter flame perfectly around X=460 -->
+  <g id="lighter-group" transform="translate(-65, 0)">
+    <!-- Arm -->
+    <path d="M 500 100 Q 520 80, 540 85 Q 550 85, 560 100 Z" fill="#b07040" />
+    <path d="M 480 100 Q 500 90, 520 85 L 500 100 Z" fill="#c48a5c" />
+    
+    <!-- Finger holding lighter back -->
+    <path d="M 510 85 Q 520 75, 530 80 Q 525 90, 515 95 Z" fill="#d89868" />
+    <!-- Thumb holding lighter front -->
+    <path d="M 525 85 Q 530 70, 540 75 Q 535 85, 525 85 Z" fill="#e8a878" />
+    
+    <!-- Zippo Body -->
+    <rect x="515" y="70" width="24" height="30" rx="3" fill="url(#zippoGrad)" stroke="#444" stroke-width="1.5" />
+    <!-- Zippo Lid (Open) -->
+    <rect x="520" y="45" width="24" height="14" rx="3" fill="url(#zippoGrad)" stroke="#444" stroke-width="1.5" transform="rotate(-40 520 59)" />
+    <!-- Chimney -->
+    <rect x="518" y="58" width="14" height="12" rx="2" fill="#aaa" stroke="#333" stroke-width="1.5" />
+    <circle cx="522" cy="62" r="1.5" fill="#222"/>
+    <circle cx="528" cy="62" r="1.5" fill="#222"/>
+    <circle cx="522" cy="66" r="1.5" fill="#222"/>
+    <circle cx="528" cy="66" r="1.5" fill="#222"/>
 
-  <!-- Explosion Layer -->
-  <g>
-    <!-- Big fireball -->
-    <circle cx="460" cy="45" r="30" fill="url(#explosionGrad)">
-      <animate attributeName="r" values="25;35;25" dur="1.2s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="0.8;1;0.8" dur="0.8s" repeatCount="indefinite" />
+    <!-- Flame Glow Effect -->
+    <circle cx="525" cy="45" r="80" fill="url(#flameGlow)">
+       <animate attributeName="opacity" values="0.7; 1; 0.6; 0.9; 0.8" dur="0.25s" repeatCount="indefinite" />
     </circle>
-    <!-- Secondary fireball -->
-    <circle cx="440" cy="50" r="20" fill="#ff6600">
-      <animate attributeName="r" values="15;22;15" dur="0.9s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="0.7;0.9;0.7" dur="0.9s" repeatCount="indefinite" />
-    </circle>
-    <!-- Core -->
-    <circle cx="455" cy="45" r="10" fill="#ffffff">
-      <animate attributeName="r" values="8;12;8" dur="0.6s" repeatCount="indefinite" />
-    </circle>
+
+    <!-- The Flame -->
+    <path d="M 525 58 Q 520 40, 525 35 Q 530 40, 525 58 Z" fill="#ffffff">
+       <animate attributeName="d" values="M 525 58 Q 520 40, 525 35 Q 530 40, 525 58 Z; M 525 58 Q 523 45, 527 38 Q 528 45, 525 58 Z; M 525 58 Q 520 40, 525 35 Q 530 40, 525 58 Z" dur="0.12s" repeatCount="indefinite" />
+    </path>
+    <path d="M 525 58 Q 523 50, 525 48 Q 527 50, 525 58 Z" fill="#00ffff" />
+    <path d="M 525 53 Q 523 45, 525 42 Q 527 45, 525 53 Z" fill="#ffff00" opacity="0.8"/>
   </g>
 
-  <!-- Flying Debris / Glass -->
-  <g>
-    <use href="#glassShard" x="430" y="40">
-      <animate attributeName="transform" type="translate" values="0,0; -40,30" dur="1s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="1;0" dur="1s" repeatCount="indefinite" />
-    </use>
-    <use href="#glassShard" x="480" y="35">
-      <animate attributeName="transform" type="translate" values="0,0; 50,-20" dur="1.2s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="1;0" dur="1.2s" repeatCount="indefinite" />
-    </use>
-    <use href="#glassShard" x="450" y="55">
-      <animate attributeName="transform" type="translate" values="0,0; -30,50" dur="0.8s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="1;0" dur="0.8s" repeatCount="indefinite" />
-    </use>
-    <use href="#glassShard" x="490" y="50">
-      <animate attributeName="transform" type="translate" values="0,0; 40,40" dur="1.5s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="1;0" dur="1.5s" repeatCount="indefinite" />
-    </use>
-    <rect x="460" y="45" width="4" height="4" fill="#111">
-      <animate attributeName="transform" type="translate" values="0,0; 10,60" dur="1.3s" repeatCount="indefinite" />
-      <animate attributeName="opacity" values="1;0" dur="1.3s" repeatCount="indefinite" />
-    </rect>
-  </g>
-
-  <!-- John McClane swinging on a hose -->
-  <!-- Hose -->
-  <path d="M430,20 Q380,40 395,70" fill="none" stroke="#e0e0e0" stroke-width="1.5">
-    <animate attributeName="d" values="M430,20 Q380,40 395,70; M430,20 Q370,50 395,70; M430,20 Q380,40 395,70" dur="2s" repeatCount="indefinite" />
-  </path>
-  
-  <!-- John McClane figure -->
-  <g>
-    <animateTransform attributeName="transform" type="translate" values="0,0; -5,3; 0,0" dur="2s" repeatCount="indefinite" />
-    <!-- Head -->
-    <circle cx="395" cy="70" r="3.5" fill="#f4c2c2" />
-    <!-- Body (white tank top dirty) -->
-    <line x1="395" y1="73" x2="395" y2="84" stroke="#dcdcdc" stroke-width="3" />
-    <!-- Arms holding hose -->
-    <line x1="395" y1="75" x2="388" y2="65" stroke="#f4c2c2" stroke-width="2" />
-    <line x1="395" y1="75" x2="402" y2="65" stroke="#f4c2c2" stroke-width="2" />
-    <!-- Legs (dark pants) -->
-    <line x1="395" y1="84" x2="390" y2="95" stroke="#222" stroke-width="2" />
-    <line x1="395" y1="84" x2="400" y2="95" stroke="#222" stroke-width="2" />
-  </g>
-
+  <!-- Vent Right Wall Glow Animation -->
+  <polygon points="600,0 380,35 380,65 600,100" fill="#aaddff" opacity="0.1" style="mix-blend-mode: overlay;">
+     <animate attributeName="opacity" values="0.05; 0.15; 0.05; 0.1" dur="0.25s" repeatCount="indefinite" />
+  </polygon>
 </svg>
