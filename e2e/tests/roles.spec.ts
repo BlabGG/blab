@@ -156,12 +156,17 @@ test.describe('Roles UI', () => {
       page.getByRole('heading', { name: /text channels/i })
     ).toBeVisible({ timeout: 10_000 });
 
-    // Open server name dropdown
-    await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Roles' }).click();
+    // Open server name dropdown — retry if menu closes due to parallel re-renders
+    await expect(async () => {
+      const menuItem = page.getByRole('button', { name: 'Roles' });
+      if (!await menuItem.isVisible().catch(() => false)) {
+        await page.locator('button.ui-list-item:has(h1)').click();
+      }
+      await menuItem.click({ timeout: 2_000 });
+      await expect(page.getByText('Super Admin').first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 10_000 });
 
-    // Roles panel should be visible with the Super Admin role
-    await expect(page.getByText('Super Admin').first()).toBeVisible();
+    // Roles panel should be visible
     await expect(page.getByText('+ Create Role')).toBeVisible();
   });
 
@@ -175,10 +180,15 @@ test.describe('Roles UI', () => {
       page.getByRole('heading', { name: /text channels/i })
     ).toBeVisible({ timeout: 10_000 });
 
-    // Navigate to roles settings
-    await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Roles' }).click();
-    await expect(page.getByText('+ Create Role')).toBeVisible();
+    // Navigate to roles settings — retry if menu closes due to parallel re-renders
+    await expect(async () => {
+      const menuItem = page.getByRole('button', { name: 'Roles' });
+      if (!await menuItem.isVisible().catch(() => false)) {
+        await page.locator('button.ui-list-item:has(h1)').click();
+      }
+      await menuItem.click({ timeout: 2_000 });
+      await expect(page.getByText('+ Create Role')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 10_000 });
 
     // Create a new role
     await page.getByText('+ Create Role').click();
