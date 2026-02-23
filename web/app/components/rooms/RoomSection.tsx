@@ -78,18 +78,17 @@ export default function RoomSection({
       </div>
       <div onDragLeave={onDragLeave}>
         {rooms.map((room, index) => {
+          const isSameSectionDrag = dragSection.current === section;
           const showBefore =
             dropTarget?.section === section &&
             dropTarget.index === index &&
-            dragSection.current === section &&
-            dragIndex.current !== index &&
-            dragIndex.current !== index - 1;
+            (!isSameSectionDrag ||
+              (dragIndex.current !== index && dragIndex.current !== index - 1));
           const showAfter =
             index === rooms.length - 1 &&
             dropTarget?.section === section &&
             dropTarget.index === rooms.length &&
-            dragSection.current === section &&
-            dragIndex.current !== rooms.length - 1;
+            (!isSameSectionDrag || dragIndex.current !== rooms.length - 1);
 
           const isVoiceRoom = room.type === "voice";
 
@@ -133,7 +132,16 @@ export default function RoomSection({
         })}
       </div>
       {rooms.length === 0 && (
-        <p style={styles.empty}>No channels</p>
+        <div style={styles.emptyDropZone}>
+          {dropTarget?.section === section && dropTarget.index === 0 && <div style={styles.indicator} />}
+          <p
+            style={styles.empty}
+            onDragOver={(e) => onDragOver(e, section, 0)}
+            onDrop={(e) => onDrop(e, section, 0)}
+          >
+            No channels
+          </p>
+        </div>
       )}
     </>
   );
@@ -171,6 +179,9 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "var(--space-3) var(--space-2)",
     color: "var(--text-subtle)",
     fontSize: "var(--font-size-sm)",
+  },
+  emptyDropZone: {
+    position: "relative",
   },
   indicator: {
     position: "absolute",
