@@ -19,9 +19,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            e2e/package-lock.json
       - run: npm ci
-        working-directory: web
       - run: npm ci
         working-directory: e2e
       - run: npx playwright install --with-deps chromium
