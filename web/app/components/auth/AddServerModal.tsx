@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SavedServer } from "../../types";
 import { ServerApiClient } from "../../services/api/client";
@@ -9,14 +9,32 @@ import { modalCard, primaryButton, secondaryButton } from "../../styles/shared";
 interface Props {
   onClose: () => void;
   isInitial?: boolean;
+  initialServerUrl?: string;
+  returnPath?: string;
 }
 
-export default function AddServerModal({ onClose, isInitial }: Props) {
+function getDefaultServerName(serverUrl: string): string {
+  try {
+    return new URL(serverUrl).host;
+  } catch {
+    return serverUrl;
+  }
+}
+
+function isSafeInternalPath(path: string): boolean {
+  if (!path.startsWith("/")) return false;
+  if (path.startsWith("//")) return false;
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(path)) return false;
+  return true;
+}
+
+export default function AddServerModal({ onClose, isInitial, initialServerUrl, returnPath }: Props) {
   const addServer = useMultiServerStore((s) => s.addServer);
   const navigate = useNavigate();
-  const [step, setStep] = useState<"url" | "auth">("url");
-  const [serverUrl, setServerUrl] = useState("");
-  const [serverName, setServerName] = useState("");
+  const hasKnownServer = !!initialServerUrl;
+  const [step, setStep] = useState<"url" | "auth">(hasKnownServer ? "auth" : "url");
+  const [serverUrl, setServerUrl] = useState(initialServerUrl ?? "");
+  const [serverName, setServerName] = useState(initialServerUrl ? getDefaultServerName(initialServerUrl) : "");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -24,6 +42,35 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+
+  const safeReturnPath = useMemo(() => {
+    if (!returnPath) return undefined;
+    return isSafeInternalPath(returnPath) ? returnPath : undefined;
+  }, [returnPath]);
+
+  useEffect(() => {
+    if (!hasKnownServer || !initialServerUrl) return;
+
+    let cancelled = false;
+    setError("");
+
+    (async () => {
+      try {
+        const info = await ServerApiClient.probeServer(initialServerUrl);
+        if (!cancelled) {
+          setServerName(info.name);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not connect to server");
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasKnownServer, initialServerUrl]);
 
   const handleProbe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +105,7 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
 
       const server: SavedServer = {
         url: serverUrl,
-        name: serverName,
+        name: serverName || getDefaultServerName(serverUrl),
         token: resp.token,
         username: resp.user.username,
         userId: resp.user.id,
@@ -67,7 +114,8 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
       };
       addServer(server);
       onClose();
-      navigate(`/servers/${encodeServerUrl(serverUrl)}`);
+      const fallbackRoute = `/servers/${encodeServerUrl(serverUrl)}`;
+      navigate(safeReturnPath ?? fallbackRoute);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       if (msg.includes("409") || msg.includes("already taken")) {
@@ -165,9 +213,11 @@ export default function AddServerModal({ onClose, isInitial }: Props) {
                 </>
               )}
             </p>
-            <button type="button" onClick={() => { setStep("url"); setError(""); }} style={styles.cancelBtn}>
-              Back
-            </button>
+            {!hasKnownServer && (
+              <button type="button" onClick={() => { setStep("url"); setError(""); }} style={styles.cancelBtn}>
+                Back
+              </button>
+            )}
           </form>
         )}
       </div>

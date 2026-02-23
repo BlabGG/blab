@@ -18,6 +18,35 @@ import VoiceOutputMuteSync from "../components/voice/VoiceOutputMuteSync";
 import { logError } from "../utils/logger";
 import { decodeServerUrl } from "../utils/serverUrl";
 
+function isSafeInternalPath(path: string): boolean {
+  if (!path.startsWith("/")) return false;
+  if (path.startsWith("//")) return false;
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(path)) return false;
+  return true;
+}
+
+function getReturnPath(request?: Request): string {
+  if (request?.url) {
+    const url = new URL(request.url);
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (isSafeInternalPath(path)) return path;
+  }
+
+  if (typeof window !== "undefined") {
+    const path = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (isSafeInternalPath(path)) return path;
+  }
+
+  return "/";
+}
+
+function redirectToAddServerWithReturn(serverId: string, request?: Request) {
+  const params = new URLSearchParams();
+  params.set("server", serverId);
+  params.set("redirect", getReturnPath(request));
+  return redirect(`/add-server?${params.toString()}`);
+}
+
 // Module-level refs for cleanup across navigations
 let activeEventsService: GlobalEventsService | null = null;
 let activeApi: ScopedApi | null = null;
@@ -73,14 +102,14 @@ export function getActiveApi(): ScopedApi | null {
   return activeApi;
 }
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+export async function clientLoader({ params, request }: Route.ClientLoaderArgs) {
   const serverId = params.serverId;
   const serverUrl = decodeServerUrl(serverId!);
   const multiStore = useMultiServerStore.getState();
   const server = multiStore.servers.find((s) => s.url === serverUrl);
 
   if (!server || !server.token) {
-    return redirect("/add-server");
+    return redirectToAddServerWithReturn(serverId!, request);
   }
 
   // Switch active server in multi-server store
@@ -103,7 +132,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     const exchangedToken = await exchangeTokenFromCookie(serverUrl);
     if (!exchangedToken) {
       multiStore.updateServer(serverUrl, { token: "" });
-      return redirect("/add-server");
+      return redirectToAddServerWithReturn(serverId!, request);
     }
 
     token = exchangedToken;
@@ -116,7 +145,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     } catch (retryErr) {
       if (isUnauthorizedError(retryErr)) {
         multiStore.updateServer(serverUrl, { token: "" });
-        return redirect("/add-server");
+        return redirectToAddServerWithReturn(serverId!, request);
       }
       throw retryErr;
     }
