@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MessageContent from "./MessageContent";
-import type { User, Role } from "../../types";
+import type { User, Role, Room } from "../../types";
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -29,6 +29,17 @@ function makeRole(overrides: Partial<Role> = {}): Role {
       manageRoles: false,
       manageMessages: false,
     },
+    createdAt: "2024-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function makeRoom(overrides: Partial<Room> = {}): Room {
+  return {
+    id: "room1",
+    name: "general",
+    type: "text",
+    position: 0,
     createdAt: "2024-01-01T00:00:00Z",
     ...overrides,
   };
@@ -187,6 +198,56 @@ describe("MessageContent", () => {
       const users = [makeUser()];
       render(<MessageContent content={"```\n@alice\n```"} users={users} />);
       expect(screen.queryByRole("button", { name: "View profile for alice" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("#channel mention", () => {
+    it("renders valid #channel as styled button", () => {
+      const rooms = [makeRoom({ name: "general" })];
+      render(<MessageContent content="check out #general" rooms={rooms} />);
+      const btn = screen.getByRole("button", { name: "Go to channel general" });
+      expect(btn).toBeInTheDocument();
+      expect(btn).toHaveTextContent("general");
+    });
+
+    it("does not render invalid #nonexistent as button", () => {
+      const rooms = [makeRoom({ name: "general" })];
+      render(<MessageContent content="check #nonexistent" rooms={rooms} />);
+      expect(screen.queryByRole("button", { name: /Go to channel/ })).not.toBeInTheDocument();
+    });
+
+    it("does not render #channel inside code blocks", () => {
+      const rooms = [makeRoom({ name: "general" })];
+      render(<MessageContent content={"```\n#general\n```"} rooms={rooms} />);
+      expect(screen.queryByRole("button", { name: /Go to channel/ })).not.toBeInTheDocument();
+    });
+
+    it("renders channel names with hyphens", () => {
+      const rooms = [makeRoom({ name: "voice-chat", type: "voice" })];
+      render(<MessageContent content="join #voice-chat" rooms={rooms} />);
+      const btn = screen.getByRole("button", { name: "Go to channel voice-chat" });
+      expect(btn).toBeInTheDocument();
+      expect(btn).toHaveTextContent("voice-chat");
+    });
+
+    it("calls onChannelClick with correct room ID on click", async () => {
+      const user = userEvent.setup();
+      const onChannelClick = vi.fn();
+      const rooms = [makeRoom({ id: "r42", name: "general" })];
+      render(<MessageContent content="#general" rooms={rooms} onChannelClick={onChannelClick} />);
+
+      const btn = screen.getByRole("button", { name: "Go to channel general" });
+      await user.click(btn);
+
+      expect(onChannelClick).toHaveBeenCalledWith("r42");
+    });
+
+    it("renders both @mention and #channel in the same message", () => {
+      const users = [makeUser()];
+      const rooms = [makeRoom({ name: "general" })];
+      render(<MessageContent content="hey @alice check #general" users={users} rooms={rooms} />);
+      expect(screen.getByRole("button", { name: "View profile for alice" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Go to channel general" })).toBeInTheDocument();
     });
   });
 

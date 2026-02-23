@@ -1,16 +1,18 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import type { User, Role } from "../../types";
+import type { User, Role, Room } from "../../types";
 import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
+import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 interface MentionSuggestion {
-  type: "user" | "role";
+  type: "user" | "role" | "channel";
   id: string;
   label: string;
   color?: string;
   icon?: string;
   user?: User;
+  roomType?: "text" | "voice";
 }
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
   onSubmit: () => void;
   users: User[];
   roles?: Role[];
+  rooms?: Room[];
   placeholder?: string;
   disabled?: boolean;
   sending?: boolean;
@@ -104,6 +107,7 @@ export default function MentionAutocomplete({
   onSubmit,
   users,
   roles = [],
+  rooms = [],
   placeholder,
   disabled,
   sending,
@@ -116,9 +120,15 @@ export default function MentionAutocomplete({
   const [mentionStart, setMentionStart] = useState(-1);
   const [focused, setFocused] = useState(false);
   const [sendBtnHovered, setSendBtnHovered] = useState(false);
+  const [mentionType, setMentionType] = useState<"user" | "channel">("user");
 
   const suggestions: MentionSuggestion[] = useMemo(() => {
     const q = mentionQuery.toLowerCase();
+    if (mentionType === "channel") {
+      return rooms
+        .filter((r) => r.type !== "dm" && r.name.toLowerCase().startsWith(q))
+        .map((r) => ({ type: "channel" as const, id: r.id, label: r.name, roomType: r.type as "text" | "voice" }));
+    }
     const userItems: MentionSuggestion[] = users
       .filter((u) => u.username.toLowerCase().startsWith(q))
       .map((u) => {
@@ -129,19 +139,32 @@ export default function MentionAutocomplete({
       .filter((r) => r.mentionable && r.name.toLowerCase().startsWith(q))
       .map((r) => ({ type: "role", id: r.id, label: r.name, color: r.color || undefined, icon: r.icon || undefined }));
     return [...userItems, ...roleItems];
-  }, [users, roles, mentionQuery]);
+  }, [users, roles, rooms, mentionQuery, mentionType]);
 
   const checkForMention = useCallback(() => {
     const el = editorRef.current;
     if (!el) return;
     const cursorPos = getCursorOffset(el);
     const textBefore = value.slice(0, cursorPos);
+    // Check for #channel first, then @mention
+    const channelMatch = textBefore.match(/(?:^|\s)#([\w-]*)$/);
+    if (channelMatch) {
+      const query = channelMatch[1];
+      const hashIndex = textBefore.lastIndexOf("#" + query);
+      setMentionQuery(query);
+      setMentionStart(hashIndex);
+      setMentionType("channel");
+      setShowDropdown(true);
+      setSelectedIndex(0);
+      return;
+    }
     const match = textBefore.match(/(?:^|\s)@(\w*)$/);
     if (match) {
       const query = match[1];
       const atIndex = textBefore.lastIndexOf("@" + query);
       setMentionQuery(query);
       setMentionStart(atIndex);
+      setMentionType("user");
       setShowDropdown(true);
       setSelectedIndex(0);
     } else {
@@ -197,16 +220,17 @@ export default function MentionAutocomplete({
     onChange(text);
   }, [onChange]);
 
-  const insertMention = (username: string) => {
+  const insertMention = (suggestion: MentionSuggestion) => {
     if (mentionStart < 0) return;
     const before = value.slice(0, mentionStart);
     const el = editorRef.current;
     const cursorPos = el ? getCursorOffset(el) : value.length;
     const after = value.slice(cursorPos);
-    const newValue = before + "@" + username + " " + after;
+    const prefix = suggestion.type === "channel" ? "#" : "@";
+    const newValue = before + prefix + suggestion.label + " " + after;
     onChange(newValue);
     setShowDropdown(false);
-    const newCursorPos = before.length + 1 + username.length + 1;
+    const newCursorPos = before.length + 1 + suggestion.label.length + 1;
     requestAnimationFrame(() => {
       const el = editorRef.current;
       if (!el) return;
@@ -220,7 +244,7 @@ export default function MentionAutocomplete({
     if (showDropdown && suggestions.length > 0) {
       if (e.key === "ArrowDown") { e.preventDefault(); setSelectedIndex((i) => (i + 1) % suggestions.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setSelectedIndex((i) => (i - 1 + suggestions.length) % suggestions.length); return; }
-      if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); insertMention(suggestions[selectedIndex].label); return; }
+      if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); insertMention(suggestions[selectedIndex]); return; }
       if (e.key === "Escape") { e.preventDefault(); setShowDropdown(false); return; }
     }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(); }
@@ -244,10 +268,16 @@ export default function MentionAutocomplete({
                 ...styles.dropdownItem,
                 background: i === selectedIndex ? "var(--bg-tertiary)" : "transparent",
               }}
-              onMouseDown={(e) => { e.preventDefault(); insertMention(s.label); }}
+              onMouseDown={(e) => { e.preventDefault(); insertMention(s); }}
               onMouseEnter={() => setSelectedIndex(i)}
             >
-              {s.user ? (
+              {s.type === "channel" ? (
+                <span style={styles.channelIcon}>
+                  {s.roomType === "voice"
+                    ? <SpeakerWaveIcon style={{ width: 18, height: 18 }} />
+                    : <HashtagIcon style={{ width: 18, height: 18 }} />}
+                </span>
+              ) : s.user ? (
                 <Avatar user={s.user} size={24} />
               ) : (
                 <span style={{ ...styles.roleDot, background: s.color || "var(--text-muted)" }} />
@@ -313,4 +343,5 @@ const styles: Record<string, React.CSSProperties> = {
   dropdownItem: { display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", cursor: "pointer", color: "var(--text-normal)" },
   dropdownUsername: { fontSize: 14, fontWeight: 550 },
   roleDot: { width: 24, height: 24, borderRadius: "50%", flexShrink: 0 },
+  channelIcon: { width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0 },
 };
