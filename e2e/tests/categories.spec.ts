@@ -111,6 +111,19 @@ test.describe('Categories API', () => {
     });
     expect(res.status()).toBe(403);
   });
+
+  test('non-admin cannot reorder categories', async ({ request }) => {
+    const { token } = await createUser(request);
+    const categories = await listCategories(request, token);
+    const categoryIDs = categories.map((c) => c.id).reverse();
+
+    const res = await request.put(`${API_BASE}/api/categories/order`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { categoryIDs },
+    });
+
+    expect(res.status()).toBe(403);
+  });
 });
 
 test.describe('Categories UI', () => {
@@ -284,6 +297,81 @@ test.describe('Categories UI', () => {
     await expect(
       page.locator('.ui-list-item').filter({ hasText: roomName })
     ).toBeVisible();
+  });
+
+  test('category drag affordance only shown with manage channels permission', async ({ page, request }) => {
+    const managed = await createUser(request);
+    await grantSuperAdmin(request, managed.user.id);
+    const managedCat = await createCategory(request, `Draggable-${Date.now()}`);
+
+    await seedAuth(page, managed.token, managed.user);
+    const managedHeader = page.locator(`[data-category-id="${managedCat.id}"]`);
+    await expect(managedHeader).toBeVisible({ timeout: 10_000 });
+    await expect(managedHeader).toHaveAttribute('draggable', 'true');
+
+    const nonManaged = await createUser(request);
+    const visibleCat = await createCategory(request, `Static-${Date.now()}`);
+    await seedAuth(page, nonManaged.token, nonManaged.user);
+
+    const nonManagedHeader = page.locator(`[data-category-id="${visibleCat.id}"]`);
+    await expect(nonManagedHeader).toBeVisible({ timeout: 10_000 });
+    await expect(nonManagedHeader).not.toHaveAttribute('draggable', 'true');
+  });
+
+  test('reorders categories via drag and drop and persists after reload', async ({ page, request }) => {
+    const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
+
+    const catA = await createCategory(request, `CatA-${Date.now()}`);
+    const catB = await createCategory(request, `CatB-${Date.now()}`);
+
+    await seedAuth(page, token, user);
+
+    await expect(page.getByRole('heading', { name: catA.name })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: catB.name })).toBeVisible({ timeout: 10_000 });
+
+    const firstOrder = await page.locator('[data-category-id] h3').allTextContents();
+    const firstA = firstOrder.indexOf(catA.name);
+    const firstB = firstOrder.indexOf(catB.name);
+    expect(firstA).toBeGreaterThanOrEqual(0);
+    expect(firstB).toBeGreaterThanOrEqual(0);
+
+    const moveBFirst = firstA < firstB;
+    const sourceId = moveBFirst ? catB.id : catA.id;
+    const targetId = moveBFirst ? catA.id : catB.id;
+
+    const source = page.locator(`[data-category-id="${sourceId}"]`);
+    const target = page.locator(`[data-category-id="${targetId}"]`);
+    await source.dragTo(target, { targetPosition: { x: 12, y: 2 } });
+
+    await expect.poll(async () => {
+      const order = await page.locator('[data-category-id] h3').allTextContents();
+      const a = order.indexOf(catA.name);
+      const b = order.indexOf(catB.name);
+      return a >= 0 && b >= 0 && (moveBFirst ? b < a : a < b);
+    }).toBe(true);
+
+    const reordered = await page.locator('[data-category-id] h3').allTextContents();
+    const reorderedA = reordered.indexOf(catA.name);
+    const reorderedB = reordered.indexOf(catB.name);
+    expect(reorderedA).toBeGreaterThanOrEqual(0);
+    expect(reorderedB).toBeGreaterThanOrEqual(0);
+    if (moveBFirst) {
+      expect(reorderedB).toBeLessThan(reorderedA);
+    } else {
+      expect(reorderedA).toBeLessThan(reorderedB);
+    }
+
+    await page.reload();
+
+    await expect.poll(async () => {
+      const order = await page.locator('[data-category-id] h3').allTextContents();
+      return {
+        a: order.indexOf(catA.name),
+        b: order.indexOf(catB.name),
+      };
+    }).toEqual({ a: reorderedA, b: reorderedB });
+
   });
 
   test('move room to different category via settings', async ({ page, request }) => {

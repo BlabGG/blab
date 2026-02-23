@@ -21,7 +21,19 @@ export function useRoomDragDrop(
     dragRoomId.current = roomId;
   };
 
+  const clearDragState = () => {
+    dragSection.current = null;
+    dragIndex.current = -1;
+    dragRoomId.current = null;
+    setDropTarget(null);
+  };
+
+  const handleDragEnd = () => {
+    clearDragState();
+  };
+
   const handleDragOver = (e: React.DragEvent, section: string, index: number) => {
+    if (!dragRoomId.current) return;
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const midY = rect.top + rect.height / 2;
@@ -34,18 +46,20 @@ export function useRoomDragDrop(
   };
 
   const handleDrop = (e: React.DragEvent, section: string, index: number) => {
+    if (!dragRoomId.current) return;
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const midY = rect.top + rect.height / 2;
     const targetIndex = e.clientY < midY ? index : index + 1;
 
-    setDropTarget(null);
-
     const sourceSectionId = dragSection.current;
     const sourceIndex = dragIndex.current;
     const roomId = dragRoomId.current;
 
-    if (!sourceSectionId || !roomId) return;
+    if (!sourceSectionId || !roomId) {
+      clearDragState();
+      return;
+    }
 
     if (sourceSectionId !== section) {
       const targetCategoryRooms = rooms
@@ -76,11 +90,15 @@ export function useRoomDragDrop(
           logError("RoomDragDrop.crossCategoryDrop", err);
           setRooms(prevRooms);
         });
+      clearDragState();
       return;
     }
 
     const finalIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
-    if (sourceIndex === finalIndex) return;
+    if (sourceIndex === finalIndex) {
+      clearDragState();
+      return;
+    }
 
     const sectionRooms = rooms
       .filter((r) => r.categoryId === section)
@@ -103,11 +121,12 @@ export function useRoomDragDrop(
       logError("RoomDragDrop.reorder", err);
       setRooms(prevRooms);
     });
+    clearDragState();
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null);
   };
 
-  return { dropTarget, dragSection, dragIndex, dragRoomId, handleDragStart, handleDragOver, handleDrop, handleDragLeave };
+  return { dropTarget, dragSection, dragIndex, dragRoomId, handleDragStart, handleDragOver, handleDrop, handleDragLeave, handleDragEnd };
 }
