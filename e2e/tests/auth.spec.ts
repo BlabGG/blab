@@ -7,6 +7,15 @@ import {
   uniqueUsername,
   APP_URL,
 } from '../helpers/auth';
+import { createRoom } from '../helpers/api';
+
+function encodeServerUrl(url: string): string {
+  return Buffer.from(url)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
 
 test.describe('Signup', () => {
   test('creates account and lands in main app', async ({ page }) => {
@@ -81,6 +90,25 @@ test.describe('Login', () => {
     await loginViaUI(page, username, 'wrongpassword');
 
     await expect(page.getByText('Invalid username or password')).toBeVisible({
+      timeout: 10_000,
+    });
+  });
+
+  test('deep link while logged out skips add-server and returns after login', async ({ page, request }) => {
+    const { username, password } = await createUser(request);
+    const room = await createRoom(request, '', `deeplink-${Date.now()}`);
+    const serverId = encodeServerUrl(APP_URL);
+
+    await page.goto(`/servers/${serverId}/channels/${room.id}`);
+
+    await expect(page.getByPlaceholder('https://chat.example.com')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Username')).toBeVisible({ timeout: 10_000 });
+
+    await page.getByPlaceholder('Username').fill(username);
+    await page.getByPlaceholder('Password (6+ characters)').fill(password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/servers/${serverId}/channels/${room.id}$`), {
       timeout: 10_000,
     });
   });
