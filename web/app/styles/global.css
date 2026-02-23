@@ -373,3 +373,21 @@ input[type="range"].volume-slider::-moz-range-track {
   border-radius: 2px;
   background: var(--border);
 }
+
+/* Message hover actions */
+.message-wrapper .message-hover-actions {
+  display: none;
+}
+
+.message-wrapper:hover .message-inner {
+  background: var(--state-surface-hover);
+}
+
+.message-wrapper:hover .message-hover-actions,
+.message-wrapper.picker-open .message-hover-actions {
+  display: flex;
+}
+
+.message-wrapper.picker-open .message-inner {
+  background: var(--state-surface-hover);
+}
