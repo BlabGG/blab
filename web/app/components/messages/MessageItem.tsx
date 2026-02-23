@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import type { Message, Reaction, User, Role } from "../../types";
+import type { Message, Reaction, User, Role, Room } from "../../types";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import MessageContent from "./MessageContent";
@@ -13,17 +13,19 @@ interface Props {
   showUnreadSeparator: boolean;
   users: User[];
   roles?: Role[];
+  rooms?: Room[];
   canManageMessages?: boolean;
   onToggleReaction: (messageId: string, emoji: string) => void;
   onUsernameClick: (e: React.MouseEvent, user: User) => void;
   onDeleteMessage?: (messageId: string) => void;
   onSendMessage?: (user: User) => void;
+  onChannelClick?: (roomId: string) => void;
 }
 
 export default function MessageItem({
   msg, sender, currentUserId, showUnreadSeparator, users,
-  roles, canManageMessages,
-  onToggleReaction, onUsernameClick, onDeleteMessage, onSendMessage,
+  roles, rooms, canManageMessages,
+  onToggleReaction, onUsernameClick, onDeleteMessage, onSendMessage, onChannelClick,
 }: Props) {
   const senderDisplay = sender ? getUserDisplayRole(sender) : {};
   const canDelete = msg.userId === currentUserId || canManageMessages;
@@ -77,7 +79,7 @@ export default function MessageItem({
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <MessageContent content={msg.content} users={users} roles={roles} currentUserId={currentUserId} onSendMessage={onSendMessage} />
+          <MessageContent content={msg.content} users={users} roles={roles} rooms={rooms} currentUserId={currentUserId} onSendMessage={onSendMessage} onChannelClick={onChannelClick} />
           {msg.reactions && msg.reactions.length > 0 && (
             <div style={styles.reactionsRow}>
               {msg.reactions.map((r) => (
