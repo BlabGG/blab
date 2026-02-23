@@ -391,3 +391,21 @@ input[type="range"].volume-slider::-moz-range-track {
 .message-wrapper.picker-open .message-inner {
   background: var(--state-surface-hover);
 }
+
+.msg-action-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.msg-action-btn:hover {
+  background: var(--state-surface-hover);
+  color: var(--text-primary);
+}
+
+.msg-action-btn--danger:hover {
+  background: var(--state-surface-hover);
+  color: var(--danger);
+}

@@ -93,22 +93,24 @@ export default function MessageItem({
           )}
         </div>
         <div className="message-hover-actions" style={styles.hoverActions}>
-            {canDelete && onDeleteMessage && (
-              <button
-                style={styles.reactionBtn}
-                onClick={() => onDeleteMessage(msg.id)}
-                aria-label="Delete message"
-              >
-                <TrashIcon style={{ width: 18, height: 18 }} />
-              </button>
-            )}
             <button
-              style={styles.reactionBtn}
+              className="msg-action-btn"
+              style={styles.actionBtn}
               onClick={() => setPickerOpen((v) => !v)}
               aria-label="Add reaction"
             >
-              <FaceSmileIcon style={{ width: 18, height: 18 }} />
+              <FaceSmileIcon style={{ width: 16, height: 16 }} />
             </button>
+            {canDelete && onDeleteMessage && (
+              <button
+                className="msg-action-btn msg-action-btn--danger"
+                style={styles.actionBtn}
+                onClick={() => onDeleteMessage(msg.id)}
+                aria-label="Delete message"
+              >
+                <TrashIcon style={{ width: 16, height: 16 }} />
+              </button>
+            )}
         </div>
       </div>
       {pickerOpen && (
@@ -170,8 +172,8 @@ const styles: Record<string, React.CSSProperties> = {
   messageHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, cursor: "pointer" },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
-  hoverActions: { position: "absolute" as const, top: 2, right: 2, gap: 2 },
-  reactionBtn: { background: "var(--bg-tertiary)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text-secondary)", cursor: "pointer", padding: "2px 4px", display: "flex", alignItems: "center", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard)" },
+  hoverActions: { position: "absolute" as const, top: -16, right: 8, gap: 0, background: "var(--bg-secondary)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden" },
+  actionBtn: { padding: "6px 8px", display: "flex", alignItems: "center" },
   pickerWrap: { position: "absolute" as const, right: 0, bottom: "100%", zIndex: 100, marginBottom: 4 },
   reactionsRow: { display: "flex", flexWrap: "wrap" as const, gap: 4, marginTop: 4 },
   reactionChip: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-tertiary)", cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--text-primary)", lineHeight: 1.4 },
