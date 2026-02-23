@@ -1,10 +1,15 @@
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import type { Components } from "react-markdown";
 import type { User, Role } from "../../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "../shared/UserPopover";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
+import { remarkMentions } from "../../utils/remarkMentions";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
+const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
 const MAX_EMBEDS = 5;
 
 function getYouTubeVideoId(url: string): { id: string; start?: number } | null {
@@ -33,40 +38,8 @@ function getYouTubeVideoId(url: string): { id: string; start?: number } | null {
   }
 }
 
-interface Segment {
-  type: "text" | "url" | "mention";
-  value: string;
-}
-
-function parseContent(content: string, validUsernames: Set<string>): Segment[] {
-  const COMBINED = /(?:https?:\/\/[^\s<>'")\]]+)|(?:@(\w+))/g;
-
-  const segments: Segment[] = [];
-  let lastIndex = 0;
-
-  for (const match of content.matchAll(COMBINED)) {
-    const index = match.index!;
-    if (index > lastIndex) {
-      segments.push({ type: "text", value: content.slice(lastIndex, index) });
-    }
-    if (match[1]) {
-      const username = match[1];
-      if (validUsernames.has(username)) {
-        segments.push({ type: "mention", value: username });
-      } else {
-        segments.push({ type: "text", value: match[0] });
-      }
-    } else {
-      segments.push({ type: "url", value: match[0] });
-    }
-    lastIndex = index + match[0].length;
-  }
-
-  if (lastIndex < content.length) {
-    segments.push({ type: "text", value: content.slice(lastIndex) });
-  }
-
-  return segments;
+function extractUrls(content: string): string[] {
+  return Array.from(content.matchAll(URL_RE), (m) => m[0]);
 }
 
 interface Props {
@@ -82,8 +55,8 @@ export default function MessageContent({ content, users = [], roles = [], curren
   const validUsernames = new Set(users.map((u) => u.username));
   const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
   const allValidNames = new Set([...validUsernames, ...mentionableRoleNames]);
-  const segments = parseContent(content, allValidNames);
-  const urls = segments.filter((s) => s.type === "url").map((s) => s.value);
+
+  const urls = extractUrls(content);
   const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
   const youtubeUrls = youtubeData.filter((d) => d.yt !== null);
   const imageUrls = urls.filter(
@@ -116,40 +89,94 @@ export default function MessageContent({ content, users = [], roles = [], curren
     return undefined;
   };
 
+  const remarkPlugins = [
+    remarkGfm,
+    remarkMentions(allValidNames),
+  ];
+
+  const components: Components = {
+    mention: (props: Record<string, unknown>) => {
+      const username = (props["data-username"] as string) ?? "";
+      const color = getMentionColor(username);
+      return (
+        <button
+          type="button"
+          style={{
+            ...styles.mention,
+            ...(color ? { color, backgroundColor: `${color}22` } : {}),
+          }}
+          aria-label={`View profile for ${username}`}
+          onClick={(e) => handleMentionClick(e, username)}
+        >
+          {props.children as React.ReactNode}
+        </button>
+      );
+    },
+    a: ({ href, children }) => (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={styles.link}
+      >
+        {children}
+      </a>
+    ),
+    p: ({ children }) => <p style={styles.paragraph}>{children}</p>,
+    code: ({ children, className }) => {
+      const isBlock = className?.startsWith("language-");
+      if (isBlock) {
+        return (
+          <code style={styles.codeBlock}>
+            {children}
+          </code>
+        );
+      }
+      return <code style={styles.inlineCode}>{children}</code>;
+    },
+    pre: ({ children }) => <pre style={styles.pre}>{children}</pre>,
+    blockquote: ({ children }) => (
+      <blockquote style={styles.blockquote}>{children}</blockquote>
+    ),
+    table: ({ children }) => (
+      <table style={styles.table}>{children}</table>
+    ),
+    thead: ({ children }) => (
+      <thead style={styles.thead}>{children}</thead>
+    ),
+    th: ({ children }) => <th style={styles.th}>{children}</th>,
+    td: ({ children }) => <td style={styles.td}>{children}</td>,
+    h1: ({ children }) => <h1 style={styles.h1}>{children}</h1>,
+    h2: ({ children }) => <h2 style={styles.h2}>{children}</h2>,
+    h3: ({ children }) => <h3 style={styles.h3}>{children}</h3>,
+    h4: ({ children }) => <h4 style={styles.h4}>{children}</h4>,
+    h5: ({ children }) => <h5 style={styles.h5}>{children}</h5>,
+    h6: ({ children }) => <h6 style={styles.h6}>{children}</h6>,
+    img: () => null,
+    hr: () => <hr style={styles.hr} />,
+    ul: ({ children }) => <ul style={styles.ul}>{children}</ul>,
+    ol: ({ children }) => <ol style={styles.ol}>{children}</ol>,
+    li: ({ children, node }) => {
+      const hasCheckbox = node?.children?.[0]?.type === "element"
+        && (node.children[0] as { tagName?: string }).tagName === "input";
+      return (
+        <li style={hasCheckbox ? styles.taskListItem : styles.li}>
+          {children}
+        </li>
+      );
+    },
+  } as Components;
+
   return (
     <div className="message-content" style={styles.wrapper}>
       <div style={styles.text}>
-        {segments.map((seg, i) =>
-          seg.type === "text" ? (
-            <span key={i}>{seg.value}</span>
-          ) : seg.type === "mention" ? (
-            <button
-              key={i}
-              type="button"
-              style={{
-                ...styles.mention,
-                ...(getMentionColor(seg.value) ? {
-                  color: getMentionColor(seg.value),
-                  backgroundColor: `${getMentionColor(seg.value)}22`,
-                } : {}),
-              }}
-              aria-label={`View profile for ${seg.value}`}
-              onClick={(e) => handleMentionClick(e, seg.value)}
-            >
-              @{seg.value}
-            </button>
-          ) : (
-            <a
-              key={i}
-              href={seg.value}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={styles.link}
-            >
-              {seg.value}
-            </a>
-          )
-        )}
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          components={components}
+          breaks
+        >
+          {content}
+        </ReactMarkdown>
       </div>
       {popover && (
         <UserPopover
@@ -199,11 +226,9 @@ export default function MessageContent({ content, users = [], roles = [], curren
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     marginTop: "2px",
-    whiteSpace: "pre-wrap",
     wordBreak: "break-word",
   },
   text: {
-    whiteSpace: "pre-wrap",
     wordBreak: "break-word",
   },
   link: {
@@ -222,6 +247,108 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--radius-sm)",
     padding: "0 2px",
     backgroundColor: "var(--state-mention-bg)",
+  },
+  paragraph: {
+    margin: "0 0 4px 0",
+  },
+  inlineCode: {
+    backgroundColor: "var(--surface-2)",
+    padding: "1px 4px",
+    borderRadius: "var(--radius-sm)",
+    fontFamily: "monospace",
+    fontSize: "var(--font-size-sm)",
+  },
+  pre: {
+    margin: "4px 0",
+    padding: 0,
+    background: "none",
+  },
+  codeBlock: {
+    display: "block",
+    backgroundColor: "var(--surface-1)",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius)",
+    padding: "8px 12px",
+    fontFamily: "monospace",
+    fontSize: "var(--font-size-sm)",
+    overflowX: "auto",
+    whiteSpace: "pre",
+  },
+  blockquote: {
+    borderLeft: "3px solid var(--accent)",
+    margin: "4px 0",
+    padding: "2px 12px",
+    color: "var(--text-muted)",
+  },
+  table: {
+    borderCollapse: "collapse",
+    margin: "4px 0",
+    fontSize: "var(--font-size-sm)",
+  },
+  thead: {
+    backgroundColor: "var(--surface-2)",
+  },
+  th: {
+    border: "1px solid var(--border)",
+    padding: "4px 8px",
+    textAlign: "left",
+    fontWeight: 600,
+  },
+  td: {
+    border: "1px solid var(--border)",
+    padding: "4px 8px",
+  },
+  h1: {
+    fontSize: "var(--font-size-xl)",
+    fontWeight: 700,
+    margin: "8px 0 4px 0",
+  },
+  h2: {
+    fontSize: "var(--font-size-lg)",
+    fontWeight: 700,
+    margin: "6px 0 4px 0",
+  },
+  h3: {
+    fontSize: "var(--font-size-md)",
+    fontWeight: 600,
+    margin: "4px 0 2px 0",
+  },
+  h4: {
+    fontSize: "var(--font-size-md)",
+    fontWeight: 600,
+    margin: "4px 0 2px 0",
+  },
+  h5: {
+    fontSize: "var(--font-size-sm)",
+    fontWeight: 600,
+    margin: "4px 0 2px 0",
+  },
+  h6: {
+    fontSize: "var(--font-size-sm)",
+    fontWeight: 600,
+    margin: "4px 0 2px 0",
+    color: "var(--text-muted)",
+  },
+  hr: {
+    border: "none",
+    borderTop: "1px solid var(--border)",
+    margin: "8px 0",
+  },
+  ul: {
+    margin: "4px 0",
+    paddingLeft: "20px",
+  },
+  ol: {
+    margin: "4px 0",
+    paddingLeft: "20px",
+  },
+  li: {
+    margin: "2px 0",
+  },
+  taskListItem: {
+    listStyle: "none",
+    margin: "2px 0",
+    marginLeft: "-20px",
   },
   youtubeContainer: {
     maxWidth: "min(480px, 100%)",

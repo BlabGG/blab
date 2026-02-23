@@ -1,0 +1,270 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import MessageContent from "./MessageContent";
+import type { User, Role } from "../../types";
+
+function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: "u1",
+    username: "alice",
+    createdAt: "2024-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function makeRole(overrides: Partial<Role> = {}): Role {
+  return {
+    id: "r1",
+    name: "Admin",
+    color: "#ff0000",
+    icon: "",
+    position: 0,
+    displaySeparately: false,
+    mentionable: true,
+    isSystem: false,
+    isEveryone: false,
+    permissions: {
+      manageChannels: false,
+      manageServerSettings: false,
+      manageRoles: false,
+      manageMessages: false,
+    },
+    createdAt: "2024-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("MessageContent", () => {
+  describe("Markdown rendering", () => {
+    it("renders bold text", () => {
+      render(<MessageContent content="**bold text**" />);
+      const strong = screen.getByText("bold text");
+      expect(strong.tagName).toBe("STRONG");
+    });
+
+    it("renders italic text", () => {
+      render(<MessageContent content="*italic text*" />);
+      const em = screen.getByText("italic text");
+      expect(em.tagName).toBe("EM");
+    });
+
+    it("renders inline code", () => {
+      render(<MessageContent content="use `console.log`" />);
+      const code = screen.getByText("console.log");
+      expect(code.tagName).toBe("CODE");
+    });
+
+    it("renders fenced code blocks", () => {
+      render(<MessageContent content={"```js\nconst x = 1;\n```"} />);
+      expect(screen.getByText("const x = 1;")).toBeInTheDocument();
+    });
+
+    it("renders headings", () => {
+      render(<MessageContent content="# Heading 1" />);
+      const h1 = screen.getByText("Heading 1");
+      expect(h1.tagName).toBe("H1");
+    });
+
+    it("renders h2 and h3", () => {
+      render(<MessageContent content={"## Heading 2\n\n### Heading 3"} />);
+      expect(screen.getByText("Heading 2").tagName).toBe("H2");
+      expect(screen.getByText("Heading 3").tagName).toBe("H3");
+    });
+
+    it("renders unordered lists", () => {
+      render(<MessageContent content={"- item 1\n- item 2"} />);
+      expect(screen.getByText("item 1")).toBeInTheDocument();
+      expect(screen.getByText("item 2")).toBeInTheDocument();
+    });
+
+    it("renders ordered lists", () => {
+      render(<MessageContent content={"1. first\n2. second"} />);
+      expect(screen.getByText("first")).toBeInTheDocument();
+      expect(screen.getByText("second")).toBeInTheDocument();
+    });
+
+    it("renders blockquotes", () => {
+      render(<MessageContent content="> quoted text" />);
+      const bq = screen.getByText("quoted text").closest("blockquote");
+      expect(bq).toBeInTheDocument();
+    });
+
+    it("renders horizontal rules", () => {
+      const { container } = render(<MessageContent content={"above\n\n---\n\nbelow"} />);
+      expect(container.querySelector("hr")).toBeInTheDocument();
+    });
+
+    it("renders links", () => {
+      render(<MessageContent content="[click here](https://example.com)" />);
+      const link = screen.getByText("click here");
+      expect(link.tagName).toBe("A");
+      expect(link).toHaveAttribute("href", "https://example.com");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    });
+
+    it("renders plain text without markdown as paragraphs", () => {
+      render(<MessageContent content="Hello world" />);
+      expect(screen.getByText("Hello world")).toBeInTheDocument();
+    });
+  });
+
+  describe("GFM features", () => {
+    it("renders strikethrough text", () => {
+      render(<MessageContent content="~~deleted~~" />);
+      const del = screen.getByText("deleted");
+      expect(del.tagName).toBe("DEL");
+    });
+
+    it("renders tables", () => {
+      const table = "| Name | Age |\n| --- | --- |\n| Alice | 30 |";
+      const { container } = render(<MessageContent content={table} />);
+      expect(container.querySelector("table")).toBeInTheDocument();
+      expect(screen.getByText("Name")).toBeInTheDocument();
+      expect(screen.getByText("Alice")).toBeInTheDocument();
+    });
+
+    it("renders task lists", () => {
+      const { container } = render(
+        <MessageContent content={"- [x] done\n- [ ] todo"} />,
+      );
+      const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+      expect(checkboxes).toHaveLength(2);
+      expect(checkboxes[0]).toBeChecked();
+      expect(checkboxes[1]).not.toBeChecked();
+    });
+  });
+
+  describe("@mention preservation", () => {
+    it("renders valid @mentions as styled buttons", () => {
+      const users = [makeUser()];
+      render(<MessageContent content="hey @alice check this" users={users} />);
+      const mention = screen.getByRole("button", { name: "View profile for alice" });
+      expect(mention).toBeInTheDocument();
+      expect(mention).toHaveTextContent("@alice");
+    });
+
+    it("does not render invalid @mentions as buttons", () => {
+      const users = [makeUser()];
+      render(<MessageContent content="hey @unknownuser" users={users} />);
+      expect(screen.queryByRole("button", { name: /View profile/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/@unknownuser/)).toBeInTheDocument();
+    });
+
+    it("renders mentionable role names as styled buttons", () => {
+      const roles = [makeRole({ name: "Admin", mentionable: true })];
+      render(<MessageContent content="hey @Admin" roles={roles} />);
+      const mention = screen.getByRole("button", { name: "View profile for Admin" });
+      expect(mention).toBeInTheDocument();
+    });
+
+    it("applies role color to mentions", () => {
+      const roles = [makeRole({ name: "Admin", color: "#ff0000", mentionable: true })];
+      render(<MessageContent content="@Admin" roles={roles} />);
+      const mention = screen.getByRole("button", { name: "View profile for Admin" });
+      expect(mention).toHaveStyle({ color: "#ff0000" });
+    });
+
+    it("opens user popover on mention click", async () => {
+      const user = userEvent.setup();
+      const users = [makeUser()];
+      render(<MessageContent content="@alice" users={users} currentUserId="u2" />);
+
+      const mention = screen.getByRole("button", { name: "View profile for alice" });
+      await user.click(mention);
+
+      // UserPopover should appear with the username
+      expect(screen.getByText("alice")).toBeInTheDocument();
+    });
+
+    it("does not render @mentions inside inline code", () => {
+      const users = [makeUser()];
+      render(<MessageContent content="use `@alice` to mention" users={users} />);
+      expect(screen.queryByRole("button", { name: "View profile for alice" })).not.toBeInTheDocument();
+    });
+
+    it("does not render @mentions inside code blocks", () => {
+      const users = [makeUser()];
+      render(<MessageContent content={"```\n@alice\n```"} users={users} />);
+      expect(screen.queryByRole("button", { name: "View profile for alice" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Embed preservation", () => {
+    it("renders YouTube embeds for YouTube URLs", () => {
+      const { container } = render(
+        <MessageContent content="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />,
+      );
+      const iframe = container.querySelector("iframe");
+      expect(iframe).toBeInTheDocument();
+      expect(iframe?.src).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    });
+
+    it("renders image embeds for image URLs", () => {
+      const { container } = render(
+        <MessageContent content="https://example.com/photo.png" />,
+      );
+      const img = container.querySelector('img[src="https://example.com/photo.png"]');
+      expect(img).toBeInTheDocument();
+    });
+
+    it("respects MAX_EMBEDS limit", () => {
+      const urls = Array.from({ length: 8 }, (_, i) =>
+        `https://example.com/img${i}.png`
+      ).join("\n");
+      const { container } = render(<MessageContent content={urls} />);
+      const images = container.querySelectorAll("img");
+      expect(images.length).toBeLessThanOrEqual(5);
+    });
+  });
+
+  describe("XSS prevention", () => {
+    it("escapes script tags", () => {
+      const { container } = render(
+        <MessageContent content='<script>alert("xss")</script>' />,
+      );
+      expect(container.querySelector("script")).not.toBeInTheDocument();
+      expect(container.textContent).toContain("<script>");
+    });
+
+    it("escapes img onerror", () => {
+      const { container } = render(
+        <MessageContent content='<img onerror="alert(1)" src="x">' />,
+      );
+      // react-markdown renders HTML tags as text, not as elements
+      expect(container.querySelector('img[onerror]')).not.toBeInTheDocument();
+    });
+
+    it("escapes iframe tags", () => {
+      const { container } = render(
+        <MessageContent content='<iframe src="https://evil.com"></iframe>' />,
+      );
+      // Should not have rendered a raw iframe (only our YouTube ones)
+      const iframes = container.querySelectorAll("iframe");
+      expect(iframes).toHaveLength(0);
+    });
+
+    it("escapes javascript: links", () => {
+      const { container } = render(
+        <MessageContent content='[click](javascript:alert(1))' />,
+      );
+      const links = container.querySelectorAll("a");
+      links.forEach((link) => {
+        expect(link.getAttribute("href")).not.toMatch(/^javascript:/i);
+      });
+    });
+  });
+
+  describe("Markdown image suppression", () => {
+    it("does not render markdown image syntax", () => {
+      const { container } = render(
+        <MessageContent content="![alt text](https://example.com/image.png)" />,
+      );
+      // The img component override returns null, so no <img> inside the markdown area
+      // But the URL is still picked up by the embed pipeline
+      const markdownDiv = container.querySelector(".message-content > div");
+      const mdImages = markdownDiv?.querySelectorAll("img");
+      expect(mdImages?.length ?? 0).toBe(0);
+    });
+  });
+});
