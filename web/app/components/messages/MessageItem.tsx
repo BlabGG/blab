@@ -17,7 +17,7 @@ interface Props {
   canManageMessages?: boolean;
   onToggleReaction: (messageId: string, emoji: string) => void;
   onUsernameClick: (e: React.MouseEvent, user: User) => void;
-  onDeleteMessage?: (messageId: string) => void;
+  onDeleteMessage?: (messageId: string, event: React.MouseEvent) => void;
   onSendMessage?: (user: User) => void;
   onChannelClick?: (roomId: string) => void;
 }
@@ -105,7 +105,7 @@ export default function MessageItem({
               <button
                 className="msg-action-btn msg-action-btn--danger"
                 style={styles.actionBtn}
-                onClick={() => onDeleteMessage(msg.id)}
+                onClick={(e) => onDeleteMessage(msg.id, e)}
                 aria-label="Delete message"
               >
                 <TrashIcon style={{ width: 16, height: 16 }} />
