@@ -9,10 +9,12 @@ RUN CGO_ENABLED=1 go build -o /banter-server ./cmd/server
 # Stage 2: Build frontend
 FROM node:22-slim AS web-build
 WORKDIR /src
-COPY web/package.json web/package-lock.json ./
+COPY package.json package-lock.json ./
+COPY web/package.json web/package.json
+COPY desktop/package.json desktop/package.json
 RUN npm ci
-COPY web/ .
-RUN npm run build
+COPY web/ web/
+RUN npm run -w web build
 
 # Stage 3: Runtime
 FROM debian:bookworm-slim
