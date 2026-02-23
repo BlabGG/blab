@@ -29,7 +29,6 @@ export default function MessageItem({
 }: Props) {
   const senderDisplay = sender ? getUserDisplayRole(sender) : {};
   const canDelete = msg.userId === currentUserId || canManageMessages;
-  const [hovered, setHovered] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
 
@@ -46,8 +45,7 @@ export default function MessageItem({
 
   return (
     <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => { if (!pickerOpen) setHovered(false); }}
+      className={`message-wrapper${pickerOpen ? " picker-open" : ""}`}
       style={{ position: "relative" }}
     >
       {showUnreadSeparator && (
@@ -58,10 +56,10 @@ export default function MessageItem({
         </div>
       )}
       <div
+        className="message-inner"
         style={{
           ...styles.message,
           ...(msg.mentions?.includes(currentUserId) ? styles.mentionHighlight : {}),
-          ...(hovered ? styles.messageHovered : {}),
         }}
       >
         {sender && <Avatar user={sender} size={32} />}
@@ -94,8 +92,7 @@ export default function MessageItem({
             </div>
           )}
         </div>
-        {hovered && (
-          <div style={styles.hoverActions}>
+        <div className="message-hover-actions" style={styles.hoverActions}>
             {canDelete && onDeleteMessage && (
               <button
                 style={styles.reactionBtn}
@@ -112,8 +109,7 @@ export default function MessageItem({
             >
               <FaceSmileIcon style={{ width: 18, height: 18 }} />
             </button>
-          </div>
-        )}
+        </div>
       </div>
       {pickerOpen && (
         <div ref={pickerRef} style={styles.pickerWrap}>
@@ -170,12 +166,11 @@ const styles: Record<string, React.CSSProperties> = {
   unreadLabel: { color: "var(--danger)", fontSize: "var(--font-size-2xs)", fontWeight: 600, textTransform: "uppercase" as const, flexShrink: 0 },
   message: { display: "flex", alignItems: "flex-start", gap: 8, lineHeight: 1.4, padding: "4px 8px", borderRadius: 4, margin: "0 -8px" },
   mentionHighlight: { background: "var(--state-selected)" },
-  messageHovered: { background: "var(--state-surface-hover)" },
   messageBody: { minWidth: 0, flex: 1 },
   messageHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, cursor: "pointer" },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
-  hoverActions: { position: "absolute" as const, top: 2, right: 2, display: "flex", gap: 2 },
+  hoverActions: { position: "absolute" as const, top: 2, right: 2, gap: 2 },
   reactionBtn: { background: "var(--bg-tertiary)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text-secondary)", cursor: "pointer", padding: "2px 4px", display: "flex", alignItems: "center", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard)" },
   pickerWrap: { position: "absolute" as const, right: 0, bottom: "100%", zIndex: 100, marginBottom: 4 },
   reactionsRow: { display: "flex", flexWrap: "wrap" as const, gap: 4, marginTop: 4 },
