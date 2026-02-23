@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import type { Room, User, Conversation } from "../../types";
+import type { Message, Room, User, Conversation } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
 import { useServerStore } from "../../stores/serverStore";
@@ -9,6 +9,7 @@ import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "../shared/Avatar";
 import UserPopover from "../shared/UserPopover";
 import MessageItem from "./MessageItem";
+import DeleteMessageModal from "./DeleteMessageModal";
 import RoomHeader from "../shared/RoomHeader";
 import { logError } from "../../utils/logger";
 
@@ -28,6 +29,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const [input, setInput] = useState("");
   const users = useServerStore((s) => s.users);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ message: Message; sender?: User } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const roles = useServerStore((s) => s.roles);
   const rooms = useServerStore((s) => s.rooms);
@@ -47,6 +49,17 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
       logError("TextRoom.deleteMessage", e);
     }
   }, [room.id, setMessages, api]);
+
+  const handleRequestDelete = useCallback((messageId: string, event: React.MouseEvent) => {
+    if (event.shiftKey) {
+      handleDeleteMessage(messageId);
+      return;
+    }
+    const message = messages.find((m) => m.id === messageId);
+    if (!message) return;
+    const sender = users.find((u) => u.id === message.userId);
+    setPendingDelete({ message, sender });
+  }, [messages, users, handleDeleteMessage]);
 
   const scrollToBottom = useCallback(() => {
     const el = messagesRef.current;
@@ -153,7 +166,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
               canManageMessages={permissions.manageMessages}
               onToggleReaction={handleToggleReaction}
               onUsernameClick={handleUsernameClick}
-              onDeleteMessage={handleDeleteMessage}
+              onDeleteMessage={handleRequestDelete}
               onSendMessage={onSendMessage}
               onChannelClick={onChannelClick}
             />
@@ -176,6 +189,17 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
         )}
         <div />
       </div>
+      {pendingDelete && (
+        <DeleteMessageModal
+          message={pendingDelete.message}
+          sender={pendingDelete.sender}
+          onConfirm={() => {
+            handleDeleteMessage(pendingDelete.message.id);
+            setPendingDelete(null);
+          }}
+          onClose={() => setPendingDelete(null)}
+        />
+      )}
       <form onSubmit={handleSend} style={styles.inputBar}>
         <MentionAutocomplete
           value={input}
