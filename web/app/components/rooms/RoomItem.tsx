@@ -10,6 +10,7 @@ interface Props {
   onClick: () => void;
   onSettings?: () => void;
   onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent) => void;
 }
@@ -22,6 +23,7 @@ export default function RoomItem({
   onClick,
   onSettings,
   onDragStart,
+  onDragEnd,
   onDragOver,
   onDrop,
 }: Props) {
@@ -38,7 +40,10 @@ export default function RoomItem({
         setIsDragging(true);
         onDragStart(e);
       }}
-      onDragEnd={() => setIsDragging(false)}
+      onDragEnd={() => {
+        setIsDragging(false);
+        onDragEnd();
+      }}
       onDragOver={onDragOver}
       onDrop={(e) => {
         setIsDragging(false);

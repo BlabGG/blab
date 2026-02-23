@@ -23,12 +23,16 @@ interface Props {
   onOpenSettings?: (room: Room) => void;
   onCategorySettings?: () => void;
   onDragStart: (section: string, index: number, roomId: string) => void;
+  onDragEnd: () => void;
   onDragOver: (e: React.DragEvent, section: string, index: number) => void;
   onDrop: (e: React.DragEvent, section: string, index: number) => void;
   onDragLeave: (e: React.DragEvent) => void;
+  onCategoryDragStart?: (categoryId: string) => void;
+  onCategoryDragEnd?: () => void;
   onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
   hasUnread: (roomId: string) => boolean;
   getMentionCount: (roomId: string) => number;
+  categoryDraggable?: boolean;
 }
 
 export default function RoomSection({
@@ -49,19 +53,27 @@ export default function RoomSection({
   onOpenSettings,
   onCategorySettings,
   onDragStart,
+  onDragEnd,
   onDragOver,
   onDrop,
   onDragLeave,
+  onCategoryDragStart,
+  onCategoryDragEnd,
   onParticipantClick,
   hasUnread,
   getMentionCount,
+  categoryDraggable,
 }: Props) {
   const [headerHovered, setHeaderHovered] = useState(false);
 
   return (
     <>
       <div
-        style={styles.headerRow}
+        style={{ ...styles.headerRow, cursor: categoryDraggable ? "grab" : "default" }}
+        data-category-id={section}
+        draggable={categoryDraggable}
+        onDragStart={() => onCategoryDragStart?.(section)}
+        onDragEnd={() => onCategoryDragEnd?.()}
         onMouseEnter={() => setHeaderHovered(true)}
         onMouseLeave={() => setHeaderHovered(false)}
       >
@@ -111,6 +123,7 @@ export default function RoomSection({
                 onClick={() => onSelectRoom(room)}
                 onSettings={onOpenSettings ? () => onOpenSettings(room) : undefined}
                 onDragStart={() => onDragStart(section, index, room.id)}
+                onDragEnd={onDragEnd}
                 onDragOver={(e) => onDragOver(e, section, index)}
                 onDrop={(e) => onDrop(e, section, index)}
               />

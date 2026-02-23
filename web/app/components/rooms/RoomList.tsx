@@ -8,6 +8,7 @@ import { useSpeakingTracker } from "../../hooks/useSpeakingTracker";
 import { useTrackStatusReporter } from "../../hooks/useTrackStatusReporter";
 import { useVolumeControl } from "../../hooks/useVolumeControl";
 import { useRoomDragDrop } from "../../hooks/useRoomDragDrop";
+import { useCategoryDragDrop } from "../../hooks/useCategoryDragDrop";
 import RoomSection from "./RoomSection";
 import VoiceStatusBar from "../voice/VoiceStatusBar";
 import ParticipantPopover from "../voice/ParticipantPopover";
@@ -26,6 +27,7 @@ interface Props {
 export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, onOpenCategorySettings, api }: Props) {
   const rooms = useServerStore((s) => s.rooms);
   const setRooms = useServerStore((s) => s.setRooms);
+  const setCategories = useServerStore((s) => s.setCategories);
   const voiceParticipants = useServerStore((s) => s.voiceParticipants);
   const user = useServerStore((s) => s.user);
   const conversations = useServerStore((s) => s.conversations);
@@ -43,7 +45,15 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   const { speakingSet } = useSpeakingTracker(lkRoom);
   useTrackStatusReporter(lkRoom, voiceRoom, api);
   const { volumeMap, handleVolumeChange } = useVolumeControl(lkParticipants, lkRoom, api);
-  const { dropTarget, dragSection, dragIndex, handleDragStart, handleDragOver, handleDrop, handleDragLeave } = useRoomDragDrop(rooms, setRooms, api);
+  const { dropTarget, dragSection, dragIndex, handleDragStart, handleDragEnd, handleDragOver, handleDrop, handleDragLeave } = useRoomDragDrop(rooms, setRooms, api);
+  const {
+    dropTargetIndex: categoryDropTarget,
+    handleDragStart: handleCategoryDragStart,
+    handleDragOver: handleCategoryDragOver,
+    handleDrop: handleCategoryDrop,
+    handleDragEnd: handleCategoryDragEnd,
+    handleDragLeave: handleCategoryDragLeave,
+  } = useCategoryDragDrop(categories, setCategories, api, (category) => !category.isSystem || category.id !== "cat_dm");
 
   const [popover, setPopover] = useState<{ participant: Participant; room: Room; x: number; y: number } | null>(null);
 
@@ -71,6 +81,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
     onSelectRoom,
     onOpenSettings: permissions.manageChannels ? onOpenSettings : undefined,
     onDragStart: handleDragStart,
+    onDragEnd: handleDragEnd,
     onDragOver: handleDragOver,
     onDrop: handleDrop,
     onDragLeave: handleDragLeave,
@@ -80,17 +91,30 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   };
 
   return (
-    <div style={styles.container}>
+    <div style={styles.container} onDragLeave={permissions.manageChannels ? handleCategoryDragLeave : undefined}>
       <div style={styles.list}>
-        {nonDmCategories.map((cat: Category) => (
-          <RoomSection
+        {nonDmCategories.map((cat: Category, index: number) => (
+          <div
             key={cat.id}
-            title={cat.name}
-            section={cat.id}
-            rooms={rooms.filter((r) => r.categoryId === cat.id).sort((a, b) => a.position - b.position)}
-            onCategorySettings={permissions.manageChannels ? () => onOpenCategorySettings(cat) : undefined}
-            {...sectionProps}
-          />
+            style={styles.categorySectionWrap}
+            onDragOver={permissions.manageChannels ? (e) => handleCategoryDragOver(e, index) : undefined}
+            onDrop={permissions.manageChannels ? (e) => handleCategoryDrop(e, index) : undefined}
+          >
+            {permissions.manageChannels && categoryDropTarget === index && <div style={styles.categoryIndicator} />}
+            <RoomSection
+              title={cat.name}
+              section={cat.id}
+              rooms={rooms.filter((r) => r.categoryId === cat.id).sort((a, b) => a.position - b.position)}
+              onCategorySettings={permissions.manageChannels ? () => onOpenCategorySettings(cat) : undefined}
+              onCategoryDragStart={permissions.manageChannels ? handleCategoryDragStart : undefined}
+              onCategoryDragEnd={permissions.manageChannels ? handleCategoryDragEnd : undefined}
+              categoryDraggable={permissions.manageChannels}
+              {...sectionProps}
+            />
+            {permissions.manageChannels && index === nonDmCategories.length - 1 && categoryDropTarget === nonDmCategories.length && (
+              <div style={styles.categoryIndicatorBottom} />
+            )}
+          </div>
         ))}
         {conversations.length > 0 && (
           <>
@@ -129,6 +153,29 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
 const styles: Record<string, React.CSSProperties> = {
   container: { display: "flex", flexDirection: "column", height: "100%" },
   list: { flex: 1, overflow: "auto", padding: "6px var(--space-2)" },
+  categorySectionWrap: { position: "relative" },
+  categoryIndicator: {
+    position: "absolute",
+    top: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "var(--accent)",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 2,
+  },
+  categoryIndicatorBottom: {
+    position: "absolute",
+    bottom: -1,
+    left: 4,
+    right: 4,
+    height: 2,
+    background: "var(--accent)",
+    borderRadius: 1,
+    pointerEvents: "none",
+    zIndex: 2,
+  },
 };
 
 const dmStyles: Record<string, React.CSSProperties> = {
