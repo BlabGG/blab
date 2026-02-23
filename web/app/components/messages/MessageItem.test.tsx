@@ -41,6 +41,7 @@ const defaultProps = {
   currentUserId: "u2",
   showUnreadSeparator: false,
   users: [makeSender()],
+  rooms: [],
   onToggleReaction: vi.fn(),
   onUsernameClick: vi.fn(),
 };

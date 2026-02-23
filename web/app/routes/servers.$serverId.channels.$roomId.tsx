@@ -16,6 +16,10 @@ export default function ChannelRoute() {
   const room = useServerStore((s) => s.rooms.find((r) => r.id === params.roomId));
   const currentUserId = useServerStore((s) => s.user?.id) ?? "";
 
+  const handleChannelClick = useCallback((roomId: string) => {
+    navigate(`/servers/${params.serverId}/channels/${roomId}`);
+  }, [navigate, params.serverId]);
+
   const handleSendMessage = useCallback(async (target: User) => {
     try {
       const conv = await api.findOrCreateConversation([currentUserId, target.id]);
@@ -52,5 +56,5 @@ export default function ChannelRoute() {
     );
   }
 
-  return <TextRoomView room={room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} />;
+  return <TextRoomView room={room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} />;
 }

@@ -2,11 +2,12 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
-import type { User, Role } from "../../types";
+import type { User, Role, Room } from "../../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "../shared/UserPopover";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { remarkMentions } from "../../utils/remarkMentions";
+import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
@@ -46,15 +47,18 @@ interface Props {
   content: string;
   users?: User[];
   roles?: Role[];
+  rooms?: Room[];
   currentUserId?: string;
   onSendMessage?: (user: User) => void;
+  onChannelClick?: (roomId: string) => void;
 }
 
-export default function MessageContent({ content, users = [], roles = [], currentUserId, onSendMessage }: Props) {
+export default function MessageContent({ content, users = [], roles = [], rooms = [], currentUserId, onSendMessage, onChannelClick }: Props) {
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const validUsernames = new Set(users.map((u) => u.username));
   const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
   const allValidNames = new Set([...validUsernames, ...mentionableRoleNames]);
+  const validChannelNames = new Set(rooms.filter((r) => r.type !== "dm").map((r) => r.name));
 
   const urls = extractUrls(content);
   const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
@@ -91,10 +95,26 @@ export default function MessageContent({ content, users = [], roles = [], curren
 
   const remarkPlugins = [
     remarkGfm,
-    remarkMentions(allValidNames),
+    remarkMentions(allValidNames, validChannelNames),
   ];
 
   const components: Components = {
+    channelMention: (props: Record<string, unknown>) => {
+      const channelName = (props["data-channel-name"] as string) ?? "";
+      const room = rooms.find((r) => r.name === channelName);
+      const ChannelIcon = room?.type === "voice" ? SpeakerWaveIcon : HashtagIcon;
+      return (
+        <button
+          type="button"
+          style={styles.mention}
+          aria-label={`Go to channel ${channelName}`}
+          onClick={() => room && onChannelClick?.(room.id)}
+        >
+          <ChannelIcon style={{ width: 14, height: 14, display: "inline", verticalAlign: "middle", marginRight: 1 }} />
+          {props.children as React.ReactNode}
+        </button>
+      );
+    },
     mention: (props: Record<string, unknown>) => {
       const username = (props["data-username"] as string) ?? "";
       const color = getMentionColor(username);

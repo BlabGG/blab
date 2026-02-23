@@ -14,6 +14,10 @@ export default function DMRoute() {
   const conversation = useServerStore((s) => s.conversations.find((c) => c.room.id === params.conversationId));
   const currentUserId = useServerStore((s) => s.user?.id) ?? "";
 
+  const handleChannelClick = useCallback((roomId: string) => {
+    navigate(`/servers/${params.serverId}/channels/${roomId}`);
+  }, [navigate, params.serverId]);
+
   const handleSendMessage = useCallback(async (target: User) => {
     try {
       const conv = await api.findOrCreateConversation([currentUserId, target.id]);
@@ -28,5 +32,5 @@ export default function DMRoute() {
 
   if (!conversation) return null;
 
-  return <TextRoomView room={conversation.room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} conversation={conversation} />;
+  return <TextRoomView room={conversation.room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} conversation={conversation} />;
 }

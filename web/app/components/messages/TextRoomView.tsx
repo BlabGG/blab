@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { Room, User, Conversation } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
@@ -18,17 +18,19 @@ interface Props {
   currentUserId: string;
   dmRecipient?: User;
   onSendMessage?: (user: User) => void;
+  onChannelClick?: (roomId: string) => void;
   conversation?: Conversation;
   onMembersUpdated?: (conv: Conversation) => void;
 }
 
-export default function TextRoomView({ room, api, currentUserId, dmRecipient, onSendMessage, conversation, onMembersUpdated }: Props) {
+export default function TextRoomView({ room, api, currentUserId, dmRecipient, onSendMessage, onChannelClick, conversation, onMembersUpdated }: Props) {
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [input, setInput] = useState("");
   const users = useServerStore((s) => s.users);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const roles = useServerStore((s) => s.roles);
+  const rooms = useServerStore((s) => s.rooms);
   const permissions = useServerStore((s) => s.permissions);
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
   const markRead = useServerStore((s) => s.markRead);
@@ -147,11 +149,13 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
               showUnreadSeparator={!!showSeparator}
               users={users}
               roles={roles}
+              rooms={rooms}
               canManageMessages={permissions.manageMessages}
               onToggleReaction={handleToggleReaction}
               onUsernameClick={handleUsernameClick}
               onDeleteMessage={handleDeleteMessage}
               onSendMessage={onSendMessage}
+              onChannelClick={onChannelClick}
             />
           );
         })}
@@ -183,6 +187,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
           }}
           users={users}
           roles={roles}
+          rooms={rooms}
           placeholder={
             room.type === "dm"
               ? conversation && conversation.members.length > 2
