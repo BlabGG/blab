@@ -1,10 +1,34 @@
-import { useNavigate } from "react-router";
+import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useMultiServerStore } from "../stores/multiServerStore";
 import AddServerModal from "../components/auth/AddServerModal";
+import { decodeServerUrl } from "../utils/serverUrl";
+
+function parseKnownServerUrl(search: string): string | undefined {
+  const server = new URLSearchParams(search).get("server");
+  if (!server) return undefined;
+  try {
+    return decodeServerUrl(server);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseReturnPath(search: string): string | undefined {
+  const redirect = new URLSearchParams(search).get("redirect");
+  if (!redirect) return undefined;
+  if (!redirect.startsWith("/")) return undefined;
+  if (redirect.startsWith("//")) return undefined;
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(redirect)) return undefined;
+  return redirect;
+}
 
 export default function AddServerRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const servers = useMultiServerStore((s) => s.servers);
+  const knownServerUrl = useMemo(() => parseKnownServerUrl(location.search), [location.search]);
+  const returnPath = useMemo(() => parseReturnPath(location.search), [location.search]);
 
   const handleClose = () => {
     if (servers.length > 0) {
@@ -12,5 +36,12 @@ export default function AddServerRoute() {
     }
   };
 
-  return <AddServerModal onClose={handleClose} isInitial={servers.length === 0} />;
+  return (
+    <AddServerModal
+      onClose={handleClose}
+      isInitial={servers.length === 0}
+      initialServerUrl={knownServerUrl}
+      returnPath={returnPath}
+    />
+  );
 }
