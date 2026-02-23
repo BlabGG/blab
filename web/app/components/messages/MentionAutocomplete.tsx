@@ -121,6 +121,7 @@ export default function MentionAutocomplete({
   const [focused, setFocused] = useState(false);
   const [sendBtnHovered, setSendBtnHovered] = useState(false);
   const [mentionType, setMentionType] = useState<"user" | "channel">("user");
+  const justInsertedRef = useRef(false);
 
   const suggestions: MentionSuggestion[] = useMemo(() => {
     const q = mentionQuery.toLowerCase();
@@ -142,6 +143,10 @@ export default function MentionAutocomplete({
   }, [users, roles, rooms, mentionQuery, mentionType]);
 
   const checkForMention = useCallback(() => {
+    if (justInsertedRef.current) {
+      justInsertedRef.current = false;
+      return;
+    }
     const el = editorRef.current;
     if (!el) return;
     const cursorPos = getCursorOffset(el);
@@ -228,6 +233,7 @@ export default function MentionAutocomplete({
     const after = value.slice(cursorPos);
     const prefix = suggestion.type === "channel" ? "#" : "@";
     const newValue = before + prefix + suggestion.label + " " + after;
+    justInsertedRef.current = true;
     onChange(newValue);
     setShowDropdown(false);
     const newCursorPos = before.length + 1 + suggestion.label.length + 1;
