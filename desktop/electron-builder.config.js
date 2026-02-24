@@ -47,9 +47,10 @@ module.exports = {
     schemes: ["banter"],
   },
   publish: {
-    provider: "github",
-    owner: "dlett",
-    repo: "banter",
-    releaseType: "release",
+    provider: "s3",
+    bucket: "banter-desktop-updates-654582602674",
+    region: "us-east-1",
+    path: "desktop-updates/prod",
+    channel: "latest",
   },
 };
