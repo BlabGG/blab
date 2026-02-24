@@ -52,5 +52,6 @@ module.exports = {
     region: "us-east-1",
     path: "desktop-updates/prod",
     channel: "latest",
+    acl: null,
   },
 };
