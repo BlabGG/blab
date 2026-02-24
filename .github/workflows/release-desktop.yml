@@ -19,7 +19,7 @@ jobs:
         include:
           - os: macos-latest
             arch: arm64
-          - os: macos-13
+          - os: macos-15-intel
             arch: x64
           - os: ubuntu-latest
             arch: x64
@@ -53,6 +53,30 @@ jobs:
         working-directory: desktop
         run: npx electron-vite build
 
+      - name: Install Azure Trusted Signing client
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Trusted.Signing.Client -OutputDirectory "${{ runner.temp }}\TrustedSigning"
+          $dlib = Get-ChildItem "${{ runner.temp }}\TrustedSigning" -Recurse -Filter "Azure.CodeSigning.Dlib.dll" | Select-Object -First 1
+          echo "TRUSTED_SIGNING_DLIB_PATH=$($dlib.FullName)" >> $env:GITHUB_ENV
+
+      - name: Validate Apple notarization credentials
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          _APPLE_ID: ${{ secrets.APPLE_ID }}
+          _APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          export APPLE_ID="$_APPLE_ID"
+          export APPLE_APP_SPECIFIC_PASSWORD="$_APPLE_APP_SPECIFIC_PASSWORD"
+          export APPLE_TEAM_ID="$_APPLE_TEAM_ID"
+          xcrun notarytool history \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID"
+
       - name: Package and publish
         working-directory: desktop
         shell: bash
@@ -63,8 +87,12 @@ jobs:
           _APPLE_ID: ${{ secrets.APPLE_ID }}
           _APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          _WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          _WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_ENDPOINT: ${{ secrets.AZURE_ENDPOINT }}
+          AZURE_CODE_SIGNING_NAME: ${{ secrets.AZURE_CODE_SIGNING_NAME }}
+          AZURE_CERT_PROFILE_NAME: ${{ secrets.AZURE_CERT_PROFILE_NAME }}
         run: |
           if [ -n "$_CSC_LINK" ]; then
             export CSC_LINK="$_CSC_LINK"
@@ -75,11 +103,53 @@ jobs:
           [ -n "$_APPLE_ID" ] && export APPLE_ID="$_APPLE_ID"
           [ -n "$_APPLE_APP_SPECIFIC_PASSWORD" ] && export APPLE_APP_SPECIFIC_PASSWORD="$_APPLE_APP_SPECIFIC_PASSWORD"
           [ -n "$_APPLE_TEAM_ID" ] && export APPLE_TEAM_ID="$_APPLE_TEAM_ID"
-          if [ -n "$_WIN_CSC_LINK" ]; then
-            export WIN_CSC_LINK="$_WIN_CSC_LINK"
-            export WIN_CSC_KEY_PASSWORD="$_WIN_CSC_KEY_PASSWORD"
+
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            run_builder_with_timeout() {
+              local arch="$1"
+              local timeout_seconds=2700
+              rm -f /tmp/electron-builder.log
+
+              (
+                npx electron-builder --config electron-builder.config.js --publish always --"$arch" 2>&1 | tee /tmp/electron-builder.log
+              ) &
+              local build_pid=$!
+
+              (
+                sleep "$timeout_seconds"
+                if kill -0 "$build_pid" 2>/dev/null; then
+                  echo "ERROR: electron-builder timed out after ${timeout_seconds} seconds" | tee -a /tmp/electron-builder.log
+                  kill -TERM "$build_pid"
+                fi
+              ) &
+              local timer_pid=$!
+
+              wait "$build_pid"
+              local exit_code=$?
+              kill "$timer_pid" 2>/dev/null || true
+
+              if [ "$exit_code" -eq 143 ]; then
+                return 124
+              fi
+
+              return "$exit_code"
+            }
+
+            set +e
+            run_builder_with_timeout "${{ matrix.arch }}"
+            build_exit=$?
+            set -e
+
+            if [ "$build_exit" -ne 0 ] && grep -Eiq "Failed to notarize|notarytool|HTTP status code: 401|HTTP status code: 403|timed out|timeout" /tmp/electron-builder.log; then
+              echo "Transient notarization/auth issue detected, retrying once in 30 seconds..."
+              sleep 30
+              run_builder_with_timeout "${{ matrix.arch }}"
+            elif [ "$build_exit" -ne 0 ]; then
+              exit "$build_exit"
+            fi
+          else
+            npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
           fi
-          npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
