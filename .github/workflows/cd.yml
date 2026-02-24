@@ -46,23 +46,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Prepare SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H templeos.dlett.io >> ~/.ssh/known_hosts
+
+      - name: Verify deploy files
+        run: ls -l docker-compose.prod.yml Caddyfile
+
       - name: Copy files to server
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: templeos.dlett.io
-          username: root
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: docker-compose.prod.yml,Caddyfile
-          target: /opt/banter
+        run: |
+          ssh root@templeos.dlett.io "mkdir -p /opt/banter"
+          scp docker-compose.prod.yml Caddyfile root@templeos.dlett.io:/opt/banter/
 
       - name: Deploy
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: templeos.dlett.io
-          username: root
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            cd /opt/banter
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker compose -f docker-compose.prod.yml pull banter-server
-            docker compose -f docker-compose.prod.yml up -d
+        run: |
+          ssh root@templeos.dlett.io <<'EOF'
+          cd /opt/banter
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker compose -f docker-compose.prod.yml pull banter-server
+          docker compose -f docker-compose.prod.yml up -d
+          EOF
