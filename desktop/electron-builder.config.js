@@ -28,8 +28,10 @@ module.exports = {
   },
   win: {
     target: ["nsis"],
-    sign: "./build/azure-sign.cjs",
-    signingHashAlgorithms: ["sha256"],
+    signtoolOptions: {
+      sign: "./build/azure-sign.cjs",
+      signingHashAlgorithms: ["sha256"],
+    },
   },
   nsis: {
     oneClick: false,
