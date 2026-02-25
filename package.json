@@ -1,6 +1,9 @@
 {
   "name": "banter",
   "private": true,
+  "scripts": {
+    "generate-landing-screenshots": "cd e2e && npx playwright test tests/landing-screenshots.spec.ts"
+  },
   "workspaces": [
     "web",
     "desktop"
