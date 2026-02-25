@@ -100,7 +100,7 @@ test.describe('Landing Page Screenshots', () => {
 
     // 1. login.png
     await page.goto('/');
-    await page.evaluate(() => localStorage.removeItem('banter_servers')); // ensure logged out
+    await page.evaluate(() => localStorage.removeItem('blab_servers')); // ensure logged out
     await page.reload();
     await page.waitForTimeout(2000);
     // Fill in some realistic details before taking screenshot

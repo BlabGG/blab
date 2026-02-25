@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/store"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/store"
 )
 
 type ReadPositionHandler struct {

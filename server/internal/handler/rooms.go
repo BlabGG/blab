@@ -8,10 +8,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"banter/server/internal/hub"
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/store"
-	"banter/server/pkg/lkservice"
+	"blab/server/internal/hub"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/store"
+	"blab/server/pkg/lkservice"
 
 	"github.com/livekit/protocol/livekit"
 )

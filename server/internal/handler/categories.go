@@ -7,9 +7,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"banter/server/internal/hub"
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/store"
+	"blab/server/internal/hub"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/store"
 )
 
 type CategoryHandler struct {

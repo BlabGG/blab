@@ -8,8 +8,8 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
-	"banter/server/internal/hub"
-	"banter/server/internal/store"
+	"blab/server/internal/hub"
+	"blab/server/internal/store"
 )
 
 type Payload struct {
@@ -73,7 +73,7 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 			}, &webpush.Options{
 				VAPIDPublicKey:  s.vapidPubKey,
 				VAPIDPrivateKey: s.vapidPrivKey,
-				Subscriber:      "mailto:admin@banter.chat",
+				Subscriber:      "mailto:support@blab.gg",
 			})
 			if err != nil {
 				log.Printf("push: send to %s: %v", sub.Endpoint, err)

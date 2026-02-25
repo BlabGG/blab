@@ -67,7 +67,7 @@ self.addEventListener("push", (event) => {
       // available when the app wakes up (even if notificationclick never fires).
       await writePendingNav(url || "/");
 
-      return self.registration.showNotification(title || "Banter", {
+      return self.registration.showNotification(title || "Blab", {
         body: body || "",
         icon: "/pwa-192x192.png",
         badge: "/pwa-192x192.png",

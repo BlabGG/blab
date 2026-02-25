@@ -34,14 +34,14 @@ describe("useTabTitle", () => {
     renderHook(() =>
       useTabTitle({ currentRoom: room, conversations: [], userId: "u0" }),
     );
-    expect(document.title).toBe("#general - Banter");
+    expect(document.title).toBe("#general - Blab");
   });
 
-  it("sets title to 'Banter' when no room is selected", () => {
+  it("sets title to 'Blab' when no room is selected", () => {
     renderHook(() =>
       useTabTitle({ currentRoom: null, conversations: [], userId: "u0" }),
     );
-    expect(document.title).toBe("Banter");
+    expect(document.title).toBe("Blab");
   });
 
   it("sets title to DM recipient username for 1:1 DMs", () => {
@@ -53,7 +53,7 @@ describe("useTabTitle", () => {
         userId: "u0", // "me" is u0
       }),
     );
-    expect(document.title).toBe("alice - Banter");
+    expect(document.title).toBe("alice - Blab");
   });
 
   it("sets title to comma-separated names for group DMs", () => {
@@ -65,15 +65,15 @@ describe("useTabTitle", () => {
         userId: "u0", // "me" is u0
       }),
     );
-    expect(document.title).toBe("alice, bob - Banter");
+    expect(document.title).toBe("alice, bob - Blab");
   });
 
-  it("shows 'DM - Banter' when DM conversation not found", () => {
+  it("shows 'DM - Blab' when DM conversation not found", () => {
     const room = makeRoom({ id: "missing", type: "dm" });
     renderHook(() =>
       useTabTitle({ currentRoom: room, conversations: [], userId: "u0" }),
     );
-    expect(document.title).toBe("DM - Banter");
+    expect(document.title).toBe("DM - Blab");
   });
 
   it("returns getDMRecipient function", () => {

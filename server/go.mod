@@ -1,4 +1,4 @@
-module banter/server
+module blab/server
 
 go 1.26.0
 

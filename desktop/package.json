@@ -1,8 +1,8 @@
 {
-  "name": "banter-desktop",
+  "name": "blab-desktop",
   "version": "1.0.0",
   "private": true,
-  "homepage": "https://github.com/dlett/banter",
+  "homepage": "https://github.com/dlett/blab",
   "author": {
     "name": "dlett",
     "email": "daniel@dlett.io"

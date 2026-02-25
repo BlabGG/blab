@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"banter/server/internal/model"
-	"banter/server/internal/store"
+	"blab/server/internal/model"
+	"blab/server/internal/store"
 )
 
 func writeError(w http.ResponseWriter, status int, message string) {

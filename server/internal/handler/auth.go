@@ -12,9 +12,9 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"banter/server/internal/hub"
-	"banter/server/internal/middleware"
-	"banter/server/internal/store"
+	"blab/server/internal/hub"
+	"blab/server/internal/middleware"
+	"blab/server/internal/store"
 )
 
 type AuthHandler struct {
