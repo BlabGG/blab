@@ -1,0 +1,62 @@
+services:
+  blab-server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: "8081"
+      DATABASE_TYPE: mysql
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: blab
+      MYSQL_PASSWORD: blab
+      MYSQL_DATABASE: blab
+      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: devsecret
+      LIVEKIT_WS_URL: ws://localhost:7880
+    volumes:
+      - ./server:/app
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+      - server-uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: blab
+      MYSQL_USER: blab
+      MYSQL_PASSWORD: blab
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  livekit:
+    image: livekit/livekit-server:latest
+    environment:
+      LIVEKIT_CONFIG: |
+        keys:
+          devkey: devsecret
+    ports:
+      - "7880:7880"
+      - "7882:7882/udp"
+
+volumes:
+  mysql-data:
+  go-mod-cache:
+  go-build-cache:
+  server-uploads:
