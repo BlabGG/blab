@@ -212,7 +212,7 @@ func TestRoleReorder(t *testing.T) {
 func TestRoleMemberAddAndList(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u1, _ := us.Create("alice", "hash")
 	u2, _ := us.Create("bob", "hash")
@@ -233,7 +233,7 @@ func TestRoleMemberAddAndList(t *testing.T) {
 func TestRoleMemberAddIdempotent(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := us.Create("alice", "hash")
 	role, _ := rs.Create("Dup", "", "", 0, false, false, model.RolePermissions{})
@@ -250,7 +250,7 @@ func TestRoleMemberAddIdempotent(t *testing.T) {
 func TestRoleMemberRemove(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := us.Create("alice", "hash")
 	role, _ := rs.Create("Rm", "", "", 0, false, false, model.RolePermissions{})
@@ -280,7 +280,7 @@ func TestRoleMemberRemoveNotFound(t *testing.T) {
 func TestGetRolesForUser(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := us.Create("alice", "hash")
 	r1, _ := rs.Create("Admin", "#ff0000", "⭐", 0, true, false, model.RolePermissions{ManageChannels: true})
@@ -306,7 +306,7 @@ func TestGetRolesForUser(t *testing.T) {
 func TestGetRolesForUsers(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u1, _ := us.Create("alice", "hash")
 	u2, _ := us.Create("bob", "hash")
@@ -341,7 +341,7 @@ func TestGetRolesForUsersEmpty(t *testing.T) {
 func TestUserHasPermission(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := us.Create("permuser", "hash")
 	role, _ := rs.Create("Mod", "", "", 0, false, false, model.RolePermissions{
@@ -370,7 +370,7 @@ func TestUserHasPermission(t *testing.T) {
 func TestUserHasPermissionNoRoles(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := us.Create("noroles", "hash")
 
@@ -383,7 +383,7 @@ func TestUserHasPermissionNoRoles(t *testing.T) {
 func TestMemberCount(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u1, _ := us.Create("a", "h")
 	u2, _ := us.Create("b", "h")
@@ -434,7 +434,7 @@ func TestGetByNameNotFound(t *testing.T) {
 func TestGetRolesForUserIncludesEveryone(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	// Insert everyone role manually
 	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
@@ -459,7 +459,7 @@ func TestGetRolesForUserIncludesEveryone(t *testing.T) {
 func TestUserHasPermissionViaEveryone(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	// Insert everyone role with manage_messages permission
 	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
@@ -490,7 +490,7 @@ func TestUserHasPermissionViaEveryone(t *testing.T) {
 func TestAddMemberToEveryoneRoleFails(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
@@ -510,7 +510,7 @@ func TestAddMemberToEveryoneRoleFails(t *testing.T) {
 func TestRemoveMemberFromEveryoneRoleFails(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewSQLiteRoleStore(db)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	db.Exec(`INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)

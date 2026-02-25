@@ -7,7 +7,7 @@ import (
 
 func TestUserCreate(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, err := s.Create("alice", "hash123")
 	if err != nil {
@@ -23,7 +23,7 @@ func TestUserCreate(t *testing.T) {
 
 func TestUserGetByID(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	created, _ := s.Create("bob", "hash")
 	got, err := s.GetByID(created.ID)
@@ -37,7 +37,7 @@ func TestUserGetByID(t *testing.T) {
 
 func TestUserGetByUsername(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	s.Create("charlie", "secrethash")
 	u, hash, err := s.GetByUsername("charlie")
@@ -54,7 +54,7 @@ func TestUserGetByUsername(t *testing.T) {
 
 func TestUserDuplicateUsername(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	s.Create("dup", "hash1")
 	_, err := s.Create("dup", "hash2")
@@ -65,7 +65,7 @@ func TestUserDuplicateUsername(t *testing.T) {
 
 func TestSessionLifecycle(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := s.Create("sessuser", "hash")
 
@@ -97,7 +97,7 @@ func TestSessionLifecycle(t *testing.T) {
 
 func TestExpiredSessionNotReturned(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := s.Create("expuser", "hash")
 	token := "expired-token"
@@ -112,7 +112,7 @@ func TestExpiredSessionNotReturned(t *testing.T) {
 
 func TestDeleteExpiredSessions(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteUserStore(db)
+	s := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 
 	u, _ := s.Create("cleanuser", "hash")
 
