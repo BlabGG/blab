@@ -21,6 +21,8 @@ module.exports = {
     notarize: true,
     extendInfo: {
       NSCameraUseContinuityCameraDeviceType: true,
+      NSAudioCaptureUsageDescription:
+        "Blab needs audio capture access to include system audio when sharing your screen.",
     },
   },
   dmg: {
