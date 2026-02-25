@@ -44,6 +44,21 @@ function cleanupTestData() {
   }
 }
 
+function ensureAdminPrivileges(userId: string) {
+  if (!fs.existsSync(DB_PATH)) return;
+  try {
+    execSync(
+      `sqlite3 "${DB_PATH}" "` +
+        `INSERT OR IGNORE INTO role_members (role_id, user_id) ` +
+        `SELECT id, '${userId}' FROM roles ` +
+        `WHERE is_system = 1 AND IFNULL(is_everyone, 0) = 0 LIMIT 1;"`,
+      { timeout: 5_000 }
+    );
+  } catch {
+    // Non-fatal — some API tests may fail without admin permissions
+  }
+}
+
 export default async function globalSetup() {
   cleanupTestData();
 
@@ -86,6 +101,8 @@ export default async function globalSetup() {
     token = data.token;
     userId = data.user.id;
   }
+
+  ensureAdminPrivileges(userId);
 
   fs.writeFileSync(ADMIN_FILE, JSON.stringify({ token, userId }));
 }

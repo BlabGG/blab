@@ -23,6 +23,13 @@ test.describe('Two-user messaging', () => {
     await pageA.locator('.ui-list-item').filter({ hasText: room.name }).click();
     await pageB.locator('.ui-list-item').filter({ hasText: room.name }).click();
 
+    await expect(pageA).toHaveURL(new RegExp(`/channels/${room.id}$`), {
+      timeout: 10_000,
+    });
+    await expect(pageB).toHaveURL(new RegExp(`/channels/${room.id}$`), {
+      timeout: 10_000,
+    });
+
     // Wait for editors to be ready
     await pageA.locator('[contenteditable="true"][role="textbox"]').waitFor();
     await pageB.locator('[contenteditable="true"][role="textbox"]').waitFor();
@@ -56,6 +63,13 @@ test.describe('Two-user messaging', () => {
 
     await pageA.locator('.ui-list-item').filter({ hasText: room.name }).click();
     await pageB.locator('.ui-list-item').filter({ hasText: room.name }).click();
+
+    await expect(pageA).toHaveURL(new RegExp(`/channels/${room.id}$`), {
+      timeout: 10_000,
+    });
+    await expect(pageB).toHaveURL(new RegExp(`/channels/${room.id}$`), {
+      timeout: 10_000,
+    });
 
     // Wait for both room views to be fully loaded before sending via API
     await pageA.locator('[contenteditable="true"][role="textbox"]').waitFor();
