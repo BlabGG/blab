@@ -25,10 +25,13 @@ test.describe('Signup', () => {
     await page.goto('/');
     await signupViaUI(page, username, password);
 
-    // Should land in main app — sidebar heading visible
-    await expect(
-      page.getByRole('heading', { name: /text channels/i })
-    ).toBeVisible({ timeout: 10_000 });
+    // Should land in app shell after successful signup
+    await expect(page).toHaveURL(/\/servers\/[^/]+(?:\/channels\/[^/]+)?$/, {
+      timeout: 10_000,
+    });
+    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible({
+      timeout: 10_000,
+    });
   });
 
   test('shows error for duplicate username', async ({ page, request }) => {
