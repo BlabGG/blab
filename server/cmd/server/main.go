@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -16,7 +17,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/golang-migrate/migrate/v4"
+	mysqlmigrate "github.com/golang-migrate/migrate/v4/database/mysql"
 	"github.com/golang-migrate/migrate/v4/database/sqlite3"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/mattn/go-sqlite3"
@@ -34,18 +37,37 @@ import (
 //go:embed migrations
 var migrationsFS embed.FS
 
+//go:embed mysql_migrations
+var mysqlMigrationsFS embed.FS
+
 func main() {
 	cfg := config.Load()
 
-	db, err := sql.Open("sqlite3", cfg.DatabasePath+"?_journal_mode=WAL&_busy_timeout=5000")
-	if err != nil {
-		log.Fatalf("open database: %v", err)
+	var db *sql.DB
+	var err error
+	switch cfg.DatabaseType {
+	case "mysql":
+		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&multiStatements=true",
+			cfg.MySQLUser, cfg.MySQLPassword, cfg.MySQLHost, cfg.MySQLPort, cfg.MySQLDatabase)
+		db, err = sql.Open("mysql", dsn)
+		if err != nil {
+			log.Fatalf("open mysql: %v", err)
+		}
+		if err := runMySQLMigrations(db); err != nil {
+			log.Fatalf("mysql migrations: %v", err)
+		}
+		log.Println("Using MySQL database backend")
+	default:
+		db, err = sql.Open("sqlite3", cfg.DatabasePath+"?_journal_mode=WAL&_busy_timeout=5000")
+		if err != nil {
+			log.Fatalf("open database: %v", err)
+		}
+		if err := runMigrations(db); err != nil {
+			log.Fatalf("run migrations: %v", err)
+		}
+		log.Println("Using SQLite database backend")
 	}
 	defer db.Close()
-
-	if err := runMigrations(db); err != nil {
-		log.Fatalf("run migrations: %v", err)
-	}
 
 	// Initialise file storage backend.
 	var fileStorage storage.Storage
@@ -70,24 +92,64 @@ func main() {
 	}
 
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL)
-	roomStore := store.NewSQLiteRoomStore(db)
-	userStore := store.NewSQLiteUserStore(db, fileStorage.URL)
-	messageStore := store.NewSQLiteMessageStore(db)
-	volumePrefsStore := store.NewSQLiteVolumePrefsStore(db)
-	readPositionStore := store.NewSQLiteReadPositionStore(db)
-	mentionStore := store.NewSQLiteMentionStore(db)
-	reactionStore := store.NewSQLiteReactionStore(db)
-	conversationStore := store.NewSQLiteConversationStore(db)
-	serverSettingsStore := store.NewSQLiteServerSettingsStore(db)
-	pushSubscriptionStore := store.NewSQLitePushSubscriptionStore(db)
-	roleStore := store.NewSQLiteRoleStore(db)
-	categoryStore := store.NewSQLiteCategoryStore(db)
+
+	var (
+		roomStore             store.RoomStore
+		userStore             store.UserStore
+		sessionStore          store.SessionStore
+		messageStore          store.MessageStore
+		volumePrefsStore      store.VolumePrefsStore
+		readPositionStore     store.ReadPositionStore
+		mentionStore          store.MentionStore
+		reactionStore         store.ReactionStore
+		conversationStore     store.ConversationStore
+		serverSettingsStore   store.ServerSettingsStore
+		pushSubscriptionStore store.PushSubscriptionStore
+		roleStore             store.RoleStore
+		categoryStore         store.CategoryStore
+		deleteExpiredSessions func() (int64, error)
+	)
+
+	switch cfg.DatabaseType {
+	case "mysql":
+		mu := store.NewMySQLUserStore(db, fileStorage.URL)
+		roomStore = store.NewMySQLRoomStore(db)
+		userStore = mu
+		sessionStore = mu
+		messageStore = store.NewMySQLMessageStore(db)
+		volumePrefsStore = store.NewMySQLVolumePrefsStore(db)
+		readPositionStore = store.NewMySQLReadPositionStore(db)
+		mentionStore = store.NewMySQLMentionStore(db)
+		reactionStore = store.NewMySQLReactionStore(db)
+		conversationStore = store.NewMySQLConversationStore(db)
+		serverSettingsStore = store.NewMySQLServerSettingsStore(db)
+		pushSubscriptionStore = store.NewMySQLPushSubscriptionStore(db)
+		roleStore = store.NewMySQLRoleStore(db)
+		categoryStore = store.NewMySQLCategoryStore(db)
+		deleteExpiredSessions = mu.DeleteExpiredSessions
+	default:
+		su := store.NewSQLiteUserStore(db, fileStorage.URL)
+		roomStore = store.NewSQLiteRoomStore(db)
+		userStore = su
+		sessionStore = su
+		messageStore = store.NewSQLiteMessageStore(db)
+		volumePrefsStore = store.NewSQLiteVolumePrefsStore(db)
+		readPositionStore = store.NewSQLiteReadPositionStore(db)
+		mentionStore = store.NewSQLiteMentionStore(db)
+		reactionStore = store.NewSQLiteReactionStore(db)
+		conversationStore = store.NewSQLiteConversationStore(db)
+		serverSettingsStore = store.NewSQLiteServerSettingsStore(db)
+		pushSubscriptionStore = store.NewSQLitePushSubscriptionStore(db)
+		roleStore = store.NewSQLiteRoleStore(db)
+		categoryStore = store.NewSQLiteCategoryStore(db)
+		deleteExpiredSessions = su.DeleteExpiredSessions
+	}
 
 	go func() {
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
 		for range ticker.C {
-			n, err := userStore.DeleteExpiredSessions()
+			n, err := deleteExpiredSessions()
 			if err != nil {
 				log.Printf("cleanup expired sessions: %v", err)
 			} else if n > 0 {
@@ -106,7 +168,7 @@ func main() {
 	eventsHandler := handler.NewEventsHandler(globalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(globalHub, roomStore)
 	tokenHandler := handler.NewTokenHandler(lk)
-	authHandler := handler.NewAuthHandler(userStore, userStore, serverSettingsStore, messageStore, roleStore, globalHub, chatHub)
+	authHandler := handler.NewAuthHandler(userStore, sessionStore, serverSettingsStore, messageStore, roleStore, globalHub, chatHub)
 	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, roleStore, globalHub)
 	roleHandler := handler.NewRoleHandler(roleStore, globalHub)
 	categoryHandler := handler.NewCategoryHandler(categoryStore, roomStore, roleStore, globalHub)
@@ -149,8 +211,8 @@ func main() {
 		r.Post("/signup", authHandler.Signup)
 		r.Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
-		r.With(authmw.RequireAuth(userStore, userStore)).Get("/me", authHandler.Me)
-		r.With(authmw.RequireAuth(userStore, userStore)).Post("/token-exchange", authHandler.TokenExchange)
+		r.With(authmw.RequireAuth(sessionStore, userStore)).Get("/me", authHandler.Me)
+		r.With(authmw.RequireAuth(sessionStore, userStore)).Post("/token-exchange", authHandler.TokenExchange)
 	})
 
 	if ls, ok := fileStorage.(*storage.Local); ok {
@@ -158,7 +220,7 @@ func main() {
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Use(authmw.RequireAuth(userStore, userStore))
+		r.Use(authmw.RequireAuth(sessionStore, userStore))
 		r.Use(maxBodySize(1 << 20)) // 1MB default
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
@@ -275,6 +337,28 @@ func runMigrations(db *sql.DB) error {
 	}
 
 	m, err := migrate.NewWithInstance("iofs", srcDriver, "sqlite3", dbDriver)
+	if err != nil {
+		return err
+	}
+
+	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+		return err
+	}
+	return nil
+}
+
+func runMySQLMigrations(db *sql.DB) error {
+	srcDriver, err := iofs.New(mysqlMigrationsFS, "mysql_migrations")
+	if err != nil {
+		return err
+	}
+
+	dbDriver, err := mysqlmigrate.WithInstance(db, &mysqlmigrate.Config{})
+	if err != nil {
+		return err
+	}
+
+	m, err := migrate.NewWithInstance("iofs", srcDriver, "mysql", dbDriver)
 	if err != nil {
 		return err
 	}
