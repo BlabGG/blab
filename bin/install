@@ -31,7 +31,7 @@ for arg in "$@"; do
 done
 
 if [[ -z "$DOMAIN" ]]; then
-  read -rp "Enter domain (e.g. banter.example.com): " DOMAIN
+  read -rp "Enter domain (e.g. blab.example.com): " DOMAIN
   [[ -n "$DOMAIN" ]] || error "Domain is required"
 fi
 
@@ -48,12 +48,12 @@ else
   success "Docker installed"
 fi
 
-# --- Create /opt/banter ---
-header "Setting up /opt/banter"
-mkdir -p /opt/banter
+# --- Create /opt/blab ---
+header "Setting up /opt/blab"
+mkdir -p /opt/blab
 
 # --- VAPID keys + .env ---
-ENV_FILE="/opt/banter/.env"
+ENV_FILE="/opt/blab/.env"
 if [[ -f "$ENV_FILE" ]]; then
   success ".env already exists, skipping generation"
 else
@@ -87,8 +87,8 @@ fi
 # --- Copy compose + Caddyfile ---
 header "Copying config files"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cp "$SCRIPT_DIR/docker-compose.prod.yml" /opt/banter/
-cp "$SCRIPT_DIR/Caddyfile" /opt/banter/
+cp "$SCRIPT_DIR/docker-compose.prod.yml" /opt/blab/
+cp "$SCRIPT_DIR/Caddyfile" /opt/blab/
 success "Copied docker-compose.prod.yml and Caddyfile"
 
 # --- UFW ---
@@ -108,11 +108,11 @@ fi
 # --- Mode-specific steps ---
 if $CI_MODE; then
   header "Generating deploy SSH keypair"
-  DEPLOY_KEY="/opt/banter/deploy_key"
+  DEPLOY_KEY="/opt/blab/deploy_key"
   if [[ -f "$DEPLOY_KEY" ]]; then
     success "Deploy key already exists, skipping"
   else
-    ssh-keygen -t ed25519 -f "$DEPLOY_KEY" -N "" -C "banter-deploy"
+    ssh-keygen -t ed25519 -f "$DEPLOY_KEY" -N "" -C "blab-deploy"
     mkdir -p /root/.ssh
     cat "${DEPLOY_KEY}.pub" >> /root/.ssh/authorized_keys
     chmod 600 /root/.ssh/authorized_keys
@@ -129,7 +129,7 @@ if $CI_MODE; then
   echo "3. Push to main — the CD pipeline will deploy containers automatically"
 else
   header "Starting containers"
-  cd /opt/banter
+  cd /opt/blab
   docker compose -f docker-compose.prod.yml pull
   docker compose -f docker-compose.prod.yml up -d
   success "Containers started"

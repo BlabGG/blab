@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 type SQLiteCategoryStore struct {

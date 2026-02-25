@@ -1,16 +1,16 @@
 services:
-  banter-server:
-    image: ghcr.io/dlett/banter:latest
+  blab-server:
+    image: ghcr.io/dlett/blab:latest
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_PATH: /data/banter.db
+      DATABASE_PATH: /data/blab.db
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_WS_URL: wss://${DOMAIN}/rtc
     volumes:
-      - banter-data:/data
-      - banter-avatars:/app/uploads/avatars
-      - banter-web:/srv/web
+      - blab-data:/data
+      - blab-avatars:/app/uploads/avatars
+      - blab-web:/srv/web
     depends_on:
       - livekit
 
@@ -35,15 +35,15 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - banter-web:/srv/web:ro
+      - blab-web:/srv/web:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - banter-server
+      - blab-server
 
 volumes:
-  banter-data:
-  banter-avatars:
-  banter-web:
+  blab-data:
+  blab-avatars:
+  blab-web:
   caddy-data:
   caddy-config:

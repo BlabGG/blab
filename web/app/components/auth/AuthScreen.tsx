@@ -56,7 +56,7 @@ export default function AuthScreen({ serverUrl, onAuth }: Props) {
   return (
     <div style={styles.overlay}>
       <form onSubmit={handleSubmit} style={styles.modal}>
-        <h2 style={styles.title}>Welcome to Banter</h2>
+        <h2 style={styles.title}>Welcome to Blab</h2>
         <p style={styles.subtitle}>
           {mode === "login" ? "Sign in to your account" : "Create a new account"}
         </p>

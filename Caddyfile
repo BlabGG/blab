@@ -1,6 +1,6 @@
 {$DOMAIN} {
 	handle /api/* {
-		reverse_proxy banter-server:8081
+		reverse_proxy blab-server:8081
 	}
 
 	handle /rtc/* {

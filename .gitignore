@@ -1,5 +1,5 @@
 # Go
-server/banter-server
+server/blab-server
 server/server
 server/tmp/
 *.db

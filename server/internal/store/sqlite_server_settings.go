@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 type SQLiteServerSettingsStore struct {

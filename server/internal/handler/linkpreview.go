@@ -146,7 +146,7 @@ func fetchOGData(rawURL string) (linkPreviewData, error) {
 	if err != nil {
 		return linkPreviewData{}, err
 	}
-	req.Header.Set("User-Agent", "BanterBot/1.0 (link-preview)")
+	req.Header.Set("User-Agent", "BlabBot/1.0 (link-preview)")
 	req.Header.Set("Accept", "text/html")
 
 	resp, err := client.Do(req)

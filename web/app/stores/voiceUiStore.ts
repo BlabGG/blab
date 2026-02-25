@@ -21,7 +21,7 @@ export const useVoiceUiStore = create<VoiceUiStore>()(
       toggleOutputMuted: () => set((state) => ({ isOutputMuted: !state.isOutputMuted })),
     }),
     {
-      name: "banter_voice_ui",
+      name: "blab_voice_ui",
       partialize: (state) => ({ isOutputMuted: state.isOutputMuted }),
     },
   ),

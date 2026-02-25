@@ -22,11 +22,11 @@ export function setupTray(): void {
   }
 
   tray = new Tray(icon);
-  tray.setToolTip("Banter");
+  tray.setToolTip("Blab");
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: "Show Banter",
+      label: "Show Blab",
       click: () => {
         const win = getMainWindow();
         if (win) {

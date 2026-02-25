@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 func TestRoleCreate(t *testing.T) {

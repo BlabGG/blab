@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/store"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/store"
 )
 
 type VolumePrefsHandler struct {

@@ -35,8 +35,8 @@ export default defineConfig({
       srcDir: 'app',
       filename: 'sw.ts',
       manifest: {
-        name: 'Banter',
-        short_name: 'Banter',
+        name: 'Blab',
+        short_name: 'Blab',
         start_url: '/',
         display: 'standalone',
         orientation: 'portrait',

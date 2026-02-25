@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 type SQLiteReactionStore struct {
