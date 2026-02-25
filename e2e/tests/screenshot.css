@@ -1,0 +1,11 @@
+*,
+*::before,
+*::after {
+  caret-color: transparent !important;
+  text-rendering: geometricPrecision !important;
+}
+
+html,
+body {
+  text-size-adjust: 100% !important;
+}

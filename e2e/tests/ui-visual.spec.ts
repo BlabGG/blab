@@ -5,13 +5,6 @@ import { createRoom, grantSuperAdmin } from '../helpers/api';
 const VISUAL_USERNAME = 'e2e_visual_user';
 const VISUAL_PASSWORD = 'testpass123';
 
-// Tolerate small text-content changes (usernames, timestamps, accumulated
-// data from parallel test workers) while still catching layout regressions.
-const SNAPSHOT_OPTS = {
-  animations: 'disabled' as const,
-  maxDiffPixelRatio: 0.05,
-};
-
 async function ensureVisualUser(request: APIRequestContext) {
   try {
     return await createUser(request, VISUAL_USERNAME, VISUAL_PASSWORD);
@@ -57,7 +50,7 @@ test.describe('UI visual snapshots', () => {
     await page.goto(base);
     await page.waitForLoadState('networkidle');
 
-    await expect(page.locator('main')).toHaveScreenshot('route-servers-root-main.png', SNAPSHOT_OPTS);
+    await expect(page.locator('main')).toHaveScreenshot('route-servers-root-main.png');
   });
 
   test('channel route snapshot', async ({ page, request }) => {
@@ -71,7 +64,7 @@ test.describe('UI visual snapshots', () => {
     await page.goto(`${base}/channels/${room.id}`);
     await page.getByText(room.name, { exact: false }).first().waitFor();
 
-    await expect(page.locator('main')).toHaveScreenshot('route-channel-main.png', SNAPSHOT_OPTS);
+    await expect(page.locator('main')).toHaveScreenshot('route-channel-main.png');
   });
 
   test('server settings route snapshot', async ({ page, request }) => {
@@ -84,7 +77,7 @@ test.describe('UI visual snapshots', () => {
     await page.goto(`${base}/settings`);
     await page.getByText('Server Name').waitFor();
 
-    await expect(page.locator('main')).toHaveScreenshot('route-settings-main.png', SNAPSHOT_OPTS);
+    await expect(page.locator('main')).toHaveScreenshot('route-settings-main.png');
   });
 
   test('roles settings route snapshot', async ({ page, request }) => {
@@ -97,6 +90,6 @@ test.describe('UI visual snapshots', () => {
     await page.goto(`${base}/settings/roles`);
     await page.getByText('+ Create Role').waitFor();
 
-    await expect(page.locator('main')).toHaveScreenshot('route-settings-roles-main.png', SNAPSHOT_OPTS);
+    await expect(page.locator('main')).toHaveScreenshot('route-settings-roles-main.png');
   });
 });
