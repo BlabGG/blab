@@ -53,7 +53,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
     handleDrop: handleCategoryDrop,
     handleDragEnd: handleCategoryDragEnd,
     handleDragLeave: handleCategoryDragLeave,
-  } = useCategoryDragDrop(categories, setCategories, api, (category) => !category.isSystem || category.id !== "cat_dm");
+  } = useCategoryDragDrop(categories, setCategories, api, (category) => !category.isSystem);
 
   const [popover, setPopover] = useState<{ participant: Participant; room: Room; x: number; y: number } | null>(null);
 
@@ -64,7 +64,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   const localIdentity = lkRoom.localParticipant?.identity || undefined;
 
   const nonDmCategories = [...categories]
-    .filter((c) => !c.isSystem || c.id !== "cat_dm")
+    .filter((c) => !c.isSystem)
     .sort((a, b) => a.position - b.position);
 
   const sectionProps = {

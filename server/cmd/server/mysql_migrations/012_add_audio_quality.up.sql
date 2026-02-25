@@ -1,0 +1,1 @@
+ALTER TABLE rooms ADD COLUMN audio_quality VARCHAR(50) NOT NULL DEFAULT '';

@@ -10,7 +10,7 @@ export default function ChannelSettingsRoute() {
   const room = useServerStore((s) => s.rooms.find((r) => r.id === params.roomId));
   const categories = useServerStore((s) => s.categories);
 
-  const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
+  const assignableCategories = categories.filter((c) => !c.isSystem);
 
   const handleClose = () => {
     navigate(`/servers/${params.serverId}/channels/${params.roomId}`);

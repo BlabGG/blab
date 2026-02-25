@@ -68,8 +68,10 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Auto-assign Super Admin to first user
-	if user.ID == "user_1" {
-		_ = h.roles.AddMember("role_1", user.ID)
+	if allUsers, err := h.users.ListAll(); err == nil && len(allUsers) == 1 {
+		if superAdmin, err := h.roles.GetByName("Super Admin"); err == nil {
+			_ = h.roles.AddMember(superAdmin.ID, user.ID)
+		}
 	}
 
 	// Hydrate roles
