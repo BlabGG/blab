@@ -1,4 +1,4 @@
-import { type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 const API_BASE = `http://localhost:8091`;
 const APP_URL = `http://localhost:5179`;
@@ -17,7 +17,12 @@ interface AuthResult {
 let counter = 0;
 
 function uniqueUsername(prefix = 'user'): string {
-  return `${prefix}_${Date.now()}_${++counter}`;
+  const seed = `${Date.now().toString(36)}${(++counter).toString(36)}${Math.random()
+    .toString(36)
+    .slice(2, 6)}`;
+  const maxPrefixLen = Math.max(1, 32 - seed.length - 1);
+  const safePrefix = prefix.slice(0, maxPrefixLen);
+  return `${safePrefix}_${seed}`;
 }
 
 async function createUser(
@@ -130,16 +135,31 @@ async function signupViaUI(
   // Step 2: Wait for auth form
   await page.getByPlaceholder('Username').waitFor();
 
-  // Default mode is "login". Switch to signup via the toggle link
-  // "Don't have an account? Sign up"
-  const signUpToggle = page.locator('p').filter({ hasText: "Don't have an account?" }).locator('button');
-  if (await signUpToggle.isVisible().catch(() => false)) {
+  // Default mode is login. Explicitly switch to signup mode before submitting.
+  const createAccountButton = page.getByRole('button', {
+    name: 'Create Account',
+  });
+  const inSignupMode = await createAccountButton.isVisible().catch(() => false);
+  if (!inSignupMode) {
+    const signUpToggle = page.getByRole('button', { name: 'Sign up' });
+    await expect(signUpToggle).toBeVisible({ timeout: 10_000 });
     await signUpToggle.click();
   }
 
+  await expect(createAccountButton).toBeVisible({ timeout: 10_000 });
+
   await page.getByPlaceholder('Username').fill(username);
   await page.getByPlaceholder('Password (6+ characters)').fill(password);
-  await page.getByRole('button', { name: 'Create Account' }).click();
+
+  await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/auth/signup') &&
+        res.request().method() === 'POST',
+      { timeout: 10_000 }
+    ),
+    createAccountButton.click(),
+  ]);
 }
 
 export {
