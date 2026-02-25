@@ -12,6 +12,7 @@ import { haptic } from "../../utils/haptic";
 import { logError } from "../../utils/logger";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../../styles/shared";
 import useSwipeDrawer from "../../hooks/useSwipeDrawer";
+import { useTabTitle } from "../../hooks/useTabTitle";
 import ServerList from "./ServerList";
 import RoomList from "../rooms/RoomList";
 import MemberList from "./MemberList";
@@ -54,6 +55,8 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const user = useServerStore((s) => s.user);
   const serverName = useServerStore((s) => s.serverSettings.serverName);
   const permissions = useServerStore((s) => s.permissions);
+  const rooms = useServerStore((s) => s.rooms);
+  const conversations = useServerStore((s) => s.conversations);
   const categories = useServerStore((s) => s.categories);
 
   const isMobile = useUIStore((s) => s.isMobile);
@@ -89,6 +92,9 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     if (dmMatch) return dmMatch[1];
     return null;
   })();
+
+  const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
+  useTabTitle({ currentRoom, conversations, userId: user?.id ?? "" });
 
   const mobileSidebarWidth = 320;
   const mobileServerRailWidth = 60;
