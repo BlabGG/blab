@@ -92,7 +92,7 @@ export const useMultiServerStore = create<MultiServerStore>()(
       },
     }),
     {
-      name: "banter_servers",
+      name: "blab_servers",
       partialize: (state) => ({
         servers: state.servers,
         activeServerUrl: state.activeServerUrl,

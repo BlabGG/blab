@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 var ErrNotFound = errors.New("not found")

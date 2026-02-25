@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"banter/server/internal/model"
+	"blab/server/internal/model"
 )
 
 type SQLiteRoomStore struct {

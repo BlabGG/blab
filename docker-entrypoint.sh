@@ -6,4 +6,4 @@ set -e
 # so this ensures Caddy always serves the current build after redeploys.
 cp -r /app/web/dist/* /srv/web/
 
-exec ./banter-server
+exec ./blab-server

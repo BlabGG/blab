@@ -143,7 +143,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
         {step === "url" ? (
           <form onSubmit={handleProbe} style={styles.form}>
             <h2 style={styles.title}>Add a Server</h2>
-            <p style={styles.subtitle}>Enter the URL of a Banter server</p>
+            <p style={styles.subtitle}>Enter the URL of a Blab server</p>
             <input
               type="text"
               value={serverUrl}

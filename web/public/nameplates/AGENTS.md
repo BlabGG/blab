@@ -1,6 +1,6 @@
 # Nameplate Creation Guide
 
-This guide outlines the steps required to create a new nameplate and integrate it into the Banter system. This is intended to help agents and developers build new nameplates quickly and consistently.
+This guide outlines the steps required to create a new nameplate and integrate it into the Blab system. This is intended to help agents and developers build new nameplates quickly and consistently.
 
 ## 1. Create the SVG Asset
 - Create a new `.svg` file in the `web/public/nameplates/` directory (e.g., `my-theme.svg`).
