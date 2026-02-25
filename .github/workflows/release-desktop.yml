@@ -81,7 +81,7 @@ jobs:
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::654582602674:role/banter-electron-publisher-role
+          role-to-assume: arn:aws:iam::654582602674:role/blab-electron-publisher-role
           aws-region: us-east-1
 
       - name: Package and publish
