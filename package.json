@@ -2,11 +2,12 @@
   "name": "blab",
   "private": true,
   "scripts": {
-    "generate-landing-screenshots": "cd e2e && npx playwright test tests/landing-screenshots.spec.ts"
+    "generate-landing-screenshots": "npm run -w e2e test -- tests/landing-screenshots.spec.ts"
   },
   "workspaces": [
     "web",
-    "desktop"
+    "desktop",
+    "e2e"
   ],
   "devDependencies": {
     "@react-router/node": "^7.13.0"
