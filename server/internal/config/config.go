@@ -15,6 +15,14 @@ type Config struct {
 	DatabasePath    string
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
+
+	StorageType string // "local" (default) or "s3"
+	S3Bucket    string
+	S3Region    string
+	S3AccessKey string
+	S3SecretKey string
+	S3Endpoint  string // optional, for S3-compatible services (MinIO, R2, etc.)
+	S3CDNUrl    string // optional, custom base URL for public access
 }
 
 func Load() *Config {
@@ -29,6 +37,14 @@ func Load() *Config {
 		DatabasePath:    getEnv("DATABASE_PATH", "blab.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
+
+		StorageType: getEnv("STORAGE_TYPE", "local"),
+		S3Bucket:    getEnv("S3_BUCKET", ""),
+		S3Region:    getEnv("S3_REGION", ""),
+		S3AccessKey: getEnv("S3_ACCESS_KEY", ""),
+		S3SecretKey: getEnv("S3_SECRET_KEY", ""),
+		S3Endpoint:  getEnv("S3_ENDPOINT", ""),
+		S3CDNUrl:    getEnv("S3_CDN_URL", ""),
 	}
 }
 
