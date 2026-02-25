@@ -57,12 +57,12 @@ async function loginUser(
  * The page will be ready with the sidebar visible after this returns.
  *
  * The app uses Zustand's `persist` middleware which stores state under
- * `banter_servers` in the shape `{ state: { servers, activeServerUrl }, version: 0 }`.
+ * `blab_servers` in the shape `{ state: { servers, activeServerUrl }, version: 0 }`.
  */
 async function seedAuth(page: Page, token: string, user: User): Promise<void> {
   const server = {
     url: APP_URL,
-    name: 'Banter',
+    name: 'Blab',
     token,
     username: user.username,
     userId: user.id,
@@ -77,7 +77,7 @@ async function seedAuth(page: Page, token: string, user: User): Promise<void> {
   await page.evaluate(
     ({ server }) => {
       localStorage.setItem(
-        'banter_servers',
+        'blab_servers',
         JSON.stringify({
           state: {
             servers: [server],

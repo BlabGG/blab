@@ -11,9 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"banter/server/internal/hub"
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/model"
+	"blab/server/internal/hub"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/model"
 )
 
 // stubRoomStore satisfies store.RoomStore for testing.

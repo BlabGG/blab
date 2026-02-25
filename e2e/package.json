@@ -1,5 +1,5 @@
 {
-  "name": "banter-e2e",
+  "name": "blab-e2e",
   "private": true,
   "scripts": {
     "test": "playwright test",

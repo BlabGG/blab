@@ -1,7 +1,7 @@
 import { app } from "electron";
 import { getMainWindow } from "./index";
 
-const PROTOCOL = "banter";
+const PROTOCOL = "blab";
 
 export function setupDeepLinks(): void {
   // Register protocol for deep links
@@ -52,7 +52,7 @@ function handleDeepLink(url: string): void {
   const win = getMainWindow();
   if (!win) return;
 
-  // Convert banter://path to /path for in-app navigation
+  // Convert blab://path to /path for in-app navigation
   try {
     const parsed = new URL(url);
     const path = parsed.pathname || "/";

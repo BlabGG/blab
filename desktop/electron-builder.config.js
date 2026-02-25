@@ -3,8 +3,8 @@
  */
 module.exports = {
   electronVersion: require("electron/package.json").version,
-  appId: "io.banter.desktop",
-  productName: "Banter",
+  appId: "io.blab.desktop",
+  productName: "Blab",
   directories: {
     buildResources: "build",
     output: "release",
@@ -43,8 +43,8 @@ module.exports = {
     category: "Network;Chat",
   },
   protocols: {
-    name: "Banter",
-    schemes: ["banter"],
+    name: "Blab",
+    schemes: ["blab"],
   },
   publish: {
     provider: "s3",

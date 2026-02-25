@@ -13,8 +13,8 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	"banter/server/internal/middleware"
-	"banter/server/internal/store"
+	"blab/server/internal/middleware"
+	"blab/server/internal/store"
 )
 
 type AvatarHandler struct {

@@ -22,7 +22,7 @@ install-livekit:
 
 # Build
 build-server:
-	cd server && go build -o banter-server ./cmd/server
+	cd server && go build -o blab-server ./cmd/server
 
 build-web:
 	cd web && npm run build

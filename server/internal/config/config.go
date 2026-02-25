@@ -26,7 +26,7 @@ func Load() *Config {
 		LiveKitAPIKey:   getEnv("LIVEKIT_API_KEY", ""),
 		LiveKitSecret:   getEnv("LIVEKIT_API_SECRET", ""),
 		LiveKitWSURL:    getEnv("LIVEKIT_WS_URL", "ws://localhost:7880"),
-		DatabasePath:    getEnv("DATABASE_PATH", "banter.db"),
+		DatabasePath:    getEnv("DATABASE_PATH", "blab.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
 	}

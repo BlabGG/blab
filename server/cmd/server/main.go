@@ -21,13 +21,13 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/mattn/go-sqlite3"
 
-	"banter/server/internal/config"
-	"banter/server/internal/handler"
-	"banter/server/internal/hub"
-	authmw "banter/server/internal/middleware"
-	"banter/server/internal/push"
-	"banter/server/internal/store"
-	"banter/server/pkg/lkservice"
+	"blab/server/internal/config"
+	"blab/server/internal/handler"
+	"blab/server/internal/hub"
+	authmw "blab/server/internal/middleware"
+	"blab/server/internal/push"
+	"blab/server/internal/store"
+	"blab/server/pkg/lkservice"
 )
 
 //go:embed migrations
@@ -119,7 +119,7 @@ func main() {
 
 	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
 		settings, err := serverSettingsStore.Get()
-		name := "Banter"
+		name := "Blab"
 		if err == nil && settings.ServerName != "" {
 			name = settings.ServerName
 		}
@@ -216,7 +216,7 @@ func main() {
 	signal.Notify(done, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		log.Printf("Banter server starting on :%s", cfg.Port)
+		log.Printf("Blab server starting on :%s", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatal(err)
 		}

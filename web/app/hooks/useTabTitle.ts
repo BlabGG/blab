@@ -26,16 +26,16 @@ export function useTabTitle({ currentRoom, conversations, userId }: Options) {
             .filter((m) => m.id !== userId)
             .map((m) => m.username)
             .join(", ");
-          document.title = `${names} - Banter`;
+          document.title = `${names} - Blab`;
         } else {
           const recipient = getDMRecipient(currentRoom);
-          document.title = recipient ? `${recipient.username} - Banter` : "DM - Banter";
+          document.title = recipient ? `${recipient.username} - Blab` : "DM - Blab";
         }
       } else {
-        document.title = `#${currentRoom.name} - Banter`;
+        document.title = `#${currentRoom.name} - Blab`;
       }
     } else {
-      document.title = "Banter";
+      document.title = "Blab";
     }
   }, [currentRoom, getDMRecipient, conversations, userId]);
 

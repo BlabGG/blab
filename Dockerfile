@@ -4,7 +4,7 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ .
-RUN CGO_ENABLED=1 go build -o /banter-server ./cmd/server
+RUN CGO_ENABLED=1 go build -o /blab-server ./cmd/server
 
 # Stage 2: Build frontend
 FROM node:22-slim AS web-build
@@ -20,19 +20,19 @@ RUN npm run -w web build
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget \
     && rm -rf /var/lib/apt/lists/*
-RUN useradd -r -s /usr/sbin/nologin banter
+RUN useradd -r -s /usr/sbin/nologin blab
 
 WORKDIR /app
-COPY --from=go-build /banter-server ./banter-server
+COPY --from=go-build /blab-server ./blab-server
 COPY --from=web-build /src/web/build/client ./web/dist
 COPY docker-entrypoint.sh ./
 
 RUN mkdir -p /data /srv/web uploads/avatars \
-    && chown -R banter:banter /app /data /srv/web
+    && chown -R blab:blab /app /data /srv/web
 
-USER banter
+USER blab
 
-ENV DATABASE_PATH=/data/banter.db
+ENV DATABASE_PATH=/data/blab.db
 
 EXPOSE 8081
 

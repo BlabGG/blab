@@ -4,8 +4,8 @@ import (
 	"log"
 	"net/http"
 
-	"banter/server/internal/hub"
-	authmw "banter/server/internal/middleware"
+	"blab/server/internal/hub"
+	authmw "blab/server/internal/middleware"
 )
 
 type EventsHandler struct {
