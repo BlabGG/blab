@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/gif"
@@ -8,22 +9,22 @@ import (
 	"image/png"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
 	"blab/server/internal/middleware"
+	"blab/server/internal/storage"
 	"blab/server/internal/store"
 )
 
 type AvatarHandler struct {
-	users     store.UserStore
-	uploadDir string
+	users   store.UserStore
+	storage storage.Storage
 }
 
-func NewAvatarHandler(users store.UserStore, uploadDir string) *AvatarHandler {
-	return &AvatarHandler{users: users, uploadDir: uploadDir}
+func NewAvatarHandler(users store.UserStore, storage storage.Storage) *AvatarHandler {
+	return &AvatarHandler{users: users, storage: storage}
 }
 
 var allowedTypes = map[string]bool{
@@ -85,22 +86,19 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	dst := image.NewRGBA(image.Rect(0, 0, 256, 256))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, bounds, draw.Over, nil)
 
-	filename := user.ID + ".png"
-	outPath := filepath.Join(h.uploadDir, filename)
-
-	f, err := os.Create(outPath)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-	defer f.Close()
-
-	if err := png.Encode(f, dst); err != nil {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, dst); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	if err := h.users.SetAvatarPath(user.ID, filename); err != nil {
+	key := "avatars/" + user.ID + ".png"
+	if err := h.storage.Save(r.Context(), key, buf.Bytes(), "image/png"); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err := h.users.SetAvatarPath(user.ID, key); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -121,9 +119,8 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := user.ID + ".png"
-	outPath := filepath.Join(h.uploadDir, filename)
-	_ = os.Remove(outPath)
+	key := "avatars/" + user.ID + ".png"
+	_ = h.storage.Delete(r.Context(), key)
 
 	if err := h.users.SetAvatarPath(user.ID, ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -139,8 +136,10 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
-func (h *AvatarHandler) ServeStatic() http.HandlerFunc {
-	fs := http.StripPrefix("/api/avatars/", http.FileServer(http.Dir(h.uploadDir)))
+// ServeFiles returns a handler that serves locally-stored files under the
+// given URL prefix from baseDir. Only used in local storage mode.
+func ServeFiles(urlPrefix, baseDir string) http.HandlerFunc {
+	fs := http.StripPrefix(urlPrefix, http.FileServer(http.Dir(baseDir)))
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		fs.ServeHTTP(w, r)

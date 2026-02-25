@@ -26,6 +26,7 @@ import (
 	"blab/server/internal/hub"
 	authmw "blab/server/internal/middleware"
 	"blab/server/internal/push"
+	"blab/server/internal/storage"
 	"blab/server/internal/store"
 	"blab/server/pkg/lkservice"
 )
@@ -46,9 +47,31 @@ func main() {
 		log.Fatalf("run migrations: %v", err)
 	}
 
+	// Initialise file storage backend.
+	var fileStorage storage.Storage
+	switch cfg.StorageType {
+	case "s3":
+		fileStorage = storage.NewS3(storage.S3Config{
+			Bucket:    cfg.S3Bucket,
+			Region:    cfg.S3Region,
+			AccessKey: cfg.S3AccessKey,
+			SecretKey: cfg.S3SecretKey,
+			Endpoint:  cfg.S3Endpoint,
+			CDNUrl:    cfg.S3CDNUrl,
+		})
+		log.Println("Using S3 storage backend")
+	default:
+		uploadDir := filepath.Join("uploads")
+		if err := handler.EnsureDir(filepath.Join(uploadDir, "avatars")); err != nil {
+			log.Fatalf("create upload dir: %v", err)
+		}
+		fileStorage = storage.NewLocal(uploadDir, "/api/files")
+		log.Println("Using local storage backend")
+	}
+
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL)
 	roomStore := store.NewSQLiteRoomStore(db)
-	userStore := store.NewSQLiteUserStore(db)
+	userStore := store.NewSQLiteUserStore(db, fileStorage.URL)
 	messageStore := store.NewSQLiteMessageStore(db)
 	volumePrefsStore := store.NewSQLiteVolumePrefsStore(db)
 	readPositionStore := store.NewSQLiteReadPositionStore(db)
@@ -73,11 +96,6 @@ func main() {
 		}
 	}()
 
-	avatarDir := filepath.Join("uploads", "avatars")
-	if err := handler.EnsureDir(avatarDir); err != nil {
-		log.Fatalf("create avatar dir: %v", err)
-	}
-
 	chatHub := hub.New()
 	globalHub := hub.NewGlobal()
 	pushSender := push.NewSender(pushSubscriptionStore, globalHub, cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey)
@@ -92,7 +110,7 @@ func main() {
 	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, roleStore, globalHub)
 	roleHandler := handler.NewRoleHandler(roleStore, globalHub)
 	categoryHandler := handler.NewCategoryHandler(categoryStore, roomStore, roleStore, globalHub)
-	avatarHandler := handler.NewAvatarHandler(userStore, avatarDir)
+	avatarHandler := handler.NewAvatarHandler(userStore, fileStorage)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
 	linkPreviewHandler := handler.NewLinkPreviewHandler()
@@ -135,7 +153,9 @@ func main() {
 		r.With(authmw.RequireAuth(userStore, userStore)).Post("/token-exchange", authHandler.TokenExchange)
 	})
 
-	r.Get("/api/avatars/*", avatarHandler.ServeStatic())
+	if ls, ok := fileStorage.(*storage.Local); ok {
+		r.Get("/api/files/*", handler.ServeFiles("/api/files/", ls.BaseDir()))
+	}
 
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(userStore, userStore))

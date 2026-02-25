@@ -10,16 +10,19 @@ import (
 )
 
 type SQLiteUserStore struct {
-	db *sql.DB
+	db         *sql.DB
+	resolveURL func(string) string
 }
 
-func NewSQLiteUserStore(db *sql.DB) *SQLiteUserStore {
-	return &SQLiteUserStore{db: db}
+// NewSQLiteUserStore creates a user store. resolveURL converts an avatar
+// storage key (e.g. "avatars/user_1.png") into a public URL.
+func NewSQLiteUserStore(db *sql.DB, resolveURL func(string) string) *SQLiteUserStore {
+	return &SQLiteUserStore{db: db, resolveURL: resolveURL}
 }
 
-func avatarURL(path sql.NullString) string {
+func (s *SQLiteUserStore) avatarURL(path sql.NullString) string {
 	if path.Valid && path.String != "" {
-		return "/api/avatars/" + path.String
+		return s.resolveURL(path.String)
 	}
 	return ""
 }
@@ -67,7 +70,7 @@ func (s *SQLiteUserStore) GetByUsername(username string) (*model.User, string, e
 		u.LastSeenAt = &lastSeen.Time
 	}
 	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = avatarURL(ap)
+	u.AvatarURL = s.avatarURL(ap)
 	return u, hash, nil
 }
 
@@ -89,7 +92,7 @@ func (s *SQLiteUserStore) GetByID(id string) (*model.User, error) {
 		u.LastSeenAt = &lastSeen.Time
 	}
 	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = avatarURL(ap)
+	u.AvatarURL = s.avatarURL(ap)
 	return u, nil
 }
 
@@ -125,7 +128,7 @@ func (s *SQLiteUserStore) GetByIDs(ids []string) ([]*model.User, error) {
 			u.LastSeenAt = &lastSeen.Time
 		}
 		if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = avatarURL(ap)
+	u.AvatarURL = s.avatarURL(ap)
 		users = append(users, u)
 	}
 	if users == nil {
@@ -165,7 +168,7 @@ func (s *SQLiteUserStore) GetSession(token string) (*model.User, error) {
 		u.LastSeenAt = &lastSeen.Time
 	}
 	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = avatarURL(ap)
+	u.AvatarURL = s.avatarURL(ap)
 	return u, nil
 }
 
@@ -204,7 +207,7 @@ func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
 			u.LastSeenAt = &lastSeen.Time
 		}
 		if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = avatarURL(ap)
+	u.AvatarURL = s.avatarURL(ap)
 		users = append(users, u)
 	}
 	return users, rows.Err()

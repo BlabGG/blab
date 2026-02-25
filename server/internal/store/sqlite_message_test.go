@@ -6,7 +6,7 @@ import (
 
 func TestMessageCreate(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 	ms := NewSQLiteMessageStore(db)
 	rs := NewSQLiteRoomStore(db)
 
@@ -30,7 +30,7 @@ func TestMessageCreate(t *testing.T) {
 
 func TestMessageListPagination(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 	ms := NewSQLiteMessageStore(db)
 	rs := NewSQLiteRoomStore(db)
 
@@ -67,7 +67,7 @@ func TestMessageListPagination(t *testing.T) {
 
 func TestMessageLatestIDs(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db)
+	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
 	ms := NewSQLiteMessageStore(db)
 	rs := NewSQLiteRoomStore(db)
 
