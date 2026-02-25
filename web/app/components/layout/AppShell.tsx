@@ -169,7 +169,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     }
   }, [api, navigate, params.serverId, user]);
 
-  const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
+  const assignableCategories = categories.filter((c) => !c.isSystem);
 
   if (!user) return null;
 
