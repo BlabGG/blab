@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import { seedAuth, loginViaUI, APP_URL, API_BASE } from '../helpers/auth';
 import { createRoom, sendMessage, getAdminToken, grantSuperAdmin, listCategories, createCategory, updateCategory, createRole, addRoleMember } from '../helpers/api';
 import path from 'path';
 
 // Clean helper to create a user with an exact name
-async function createNamedUser(request, username, password = 'testpass123') {
+async function createNamedUser(request: APIRequestContext, username: string, password = 'testpass123') {
   const res = await request.post(`${API_BASE}/api/auth/signup`, {
     data: { username, password, rememberMe: true },
   });
@@ -21,7 +22,7 @@ async function createNamedUser(request, username, password = 'testpass123') {
   return { ...data, password, username };
 }
 
-async function setNameplate(request, token, nameplate) {
+async function setNameplate(request: APIRequestContext, token: string, nameplate: string) {
   await request.put(`${API_BASE}/api/users/me/nameplate`, {
     headers: { Authorization: `Bearer ${token}` },
     data: { nameplate },
@@ -32,6 +33,7 @@ const SNAPSHOT_OPTS = { animations: 'disabled' as const };
 
 test.describe('Landing Page Screenshots', () => {
   test.use({ viewport: { width: 1200, height: 800 } });
+  test.skip(!process.env.LIVEKIT_URL, 'Landing screenshots require LiveKit for voice channel setup');
 
   test('generate screenshots', async ({ page, request }) => {
     test.setTimeout(120000); // Give it enough time
