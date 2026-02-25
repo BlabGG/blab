@@ -35,10 +35,10 @@ package-desktop:
 
 # E2E Testing
 e2e:
-	cd e2e && npx playwright test
+	npm run -w e2e test
 
 e2e-ui:
-	cd e2e && npx playwright test --ui
+	npm run -w e2e test:ui
 
 # Setup
 install:
