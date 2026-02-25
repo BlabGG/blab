@@ -15,7 +15,15 @@ export default defineConfig({
   retries: CI ? 2 : 1,
   reporter: CI ? 'html' : 'list',
   timeout: 30_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    toHaveScreenshot: {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.05,
+      pathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}{ext}',
+      stylePath: './tests/screenshot.css',
+    },
+  },
 
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
