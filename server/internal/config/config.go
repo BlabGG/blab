@@ -16,6 +16,13 @@ type Config struct {
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
 
+	DatabaseType  string // "sqlite" (default) or "mysql"
+	MySQLHost     string
+	MySQLPort     string
+	MySQLUser     string
+	MySQLPassword string
+	MySQLDatabase string
+
 	StorageType string // "local" (default) or "s3"
 	S3Bucket    string
 	S3Region    string
@@ -37,6 +44,13 @@ func Load() *Config {
 		DatabasePath:    getEnv("DATABASE_PATH", "blab.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
+
+		DatabaseType:  getEnv("DATABASE_TYPE", "sqlite"),
+		MySQLHost:     getEnv("MYSQL_HOST", "localhost"),
+		MySQLPort:     getEnv("MYSQL_PORT", "3306"),
+		MySQLUser:     getEnv("MYSQL_USER", ""),
+		MySQLPassword: getEnv("MYSQL_PASSWORD", ""),
+		MySQLDatabase: getEnv("MYSQL_DATABASE", "blab"),
 
 		StorageType: getEnv("STORAGE_TYPE", "local"),
 		S3Bucket:    getEnv("S3_BUCKET", ""),

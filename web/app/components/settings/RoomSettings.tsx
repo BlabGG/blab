@@ -55,7 +55,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
   };
 
   // Only show non-system categories for channel assignment
-  const assignableCategories = categories.filter((c) => !c.isSystem || c.id !== "cat_dm");
+  const assignableCategories = categories.filter((c) => !c.isSystem);
 
   return (
     <div style={styles.container}>

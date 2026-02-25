@@ -14,6 +14,20 @@ services:
     depends_on:
       - livekit
 
+  # Uncomment to use MySQL instead of SQLite:
+  # mysql:
+  #   image: mysql:8.0
+  #   restart: unless-stopped
+  #   environment:
+  #     MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+  #     MYSQL_DATABASE: ${MYSQL_DATABASE:-blab}
+  #     MYSQL_USER: ${MYSQL_USER}
+  #     MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+  #   volumes:
+  #     - mysql-data:/var/lib/mysql
+  #   ports:
+  #     - "3306:3306"
+
   livekit:
     image: livekit/livekit-server:latest
     restart: unless-stopped
@@ -47,3 +61,4 @@ volumes:
   blab-web:
   caddy-data:
   caddy-config:
+  # mysql-data:
