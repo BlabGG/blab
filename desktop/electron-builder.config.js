@@ -48,7 +48,7 @@ module.exports = {
   },
   publish: {
     provider: "s3",
-    bucket: "banter-desktop-updates-654582602674",
+    bucket: "blab-desktop-updates-654582602674",
     region: "us-east-1",
     path: "desktop-updates/prod",
     channel: "latest",
