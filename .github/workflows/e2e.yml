@@ -21,7 +21,71 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - run: npm exec -w e2e playwright install --with-deps chromium
+      - name: Ensure e2e system dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          run_as_root() {
+            if command -v sudo >/dev/null 2>&1; then
+              sudo "$@"
+            else
+              "$@"
+            fi
+          }
+
+          if command -v sqlite3 >/dev/null 2>&1; then
+            echo "sqlite3 already installed"
+            exit 0
+          fi
+
+          if command -v apt-get >/dev/null 2>&1; then
+            run_as_root apt-get update
+            run_as_root apt-get install -y sqlite3 libnspr4 libnss3
+          elif command -v dnf >/dev/null 2>&1; then
+            run_as_root dnf install -y sqlite nspr nss
+          elif command -v yum >/dev/null 2>&1; then
+            run_as_root yum install -y sqlite nspr nss
+          elif command -v apk >/dev/null 2>&1; then
+            run_as_root apk add --no-cache sqlite sqlite-libs nss
+          elif command -v zypper >/dev/null 2>&1; then
+            run_as_root zypper --non-interactive install sqlite3 mozilla-nspr mozilla-nss
+          else
+            echo "::error::No supported package manager found to install sqlite3"
+            exit 1
+          fi
+
+      - name: Install Playwright browser + Linux deps
+        run: npm exec -w e2e -- playwright install --with-deps chromium
+
+      - name: Verify runner has required e2e dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! command -v sqlite3 >/dev/null 2>&1; then
+            echo "::error::sqlite3 is missing on the runner"
+            exit 1
+          fi
+
+          shopt -s globstar nullglob
+          chrome_path=""
+          for candidate in "$HOME"/.cache/ms-playwright/**/chrome-headless-shell; do
+            chrome_path="$candidate"
+            break
+          done
+
+          if [ -z "$chrome_path" ]; then
+            echo "::error::Playwright chromium binary was not installed"
+            exit 1
+          fi
+
+          if command -v ldd >/dev/null 2>&1 && ldd "$chrome_path" | rg -q "not found"; then
+            echo "::error::Playwright chromium has missing shared libraries"
+            ldd "$chrome_path"
+            exit 1
+          fi
+
       - run: npm run -w e2e test
       - uses: actions/upload-artifact@v4
         if: always()
