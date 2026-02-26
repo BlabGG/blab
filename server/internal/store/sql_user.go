@@ -39,8 +39,8 @@ func (s *userStore) Create(username, passwordHash string) (*model.User, error) {
 		query = "INSERT INTO users (server_id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)"
 		args = []interface{}{s.d.ServerID, username, passwordHash, now, now}
 	} else {
-		query = "INSERT INTO users (id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)"
-		args = []interface{}{id, username, passwordHash, now, now}
+		query = "INSERT INTO users (id, server_id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)"
+		args = []interface{}{id, s.d.ServerID, username, passwordHash, now, now}
 	}
 	res, err := s.d.Exec(query, args...)
 	if err != nil {
@@ -137,16 +137,10 @@ func (s *userStore) GetByIDs(ids []string) ([]*model.User, error) {
 }
 
 func (s *userStore) CreateSession(userID string, token string, expiresAt time.Time) error {
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "INSERT INTO sessions (server_id, token, user_id, expires_at) VALUES (?, ?, ?, ?)"
-		args = []interface{}{s.d.ServerID, token, userID, expiresAt}
-	} else {
-		query = "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)"
-		args = []interface{}{token, userID, expiresAt}
-	}
-	_, err := s.d.Exec(query, args...)
+	_, err := s.d.Exec(
+		"INSERT INTO sessions (server_id, token, user_id, expires_at) VALUES (?, ?, ?, ?)",
+		s.d.ServerID, token, userID, expiresAt,
+	)
 	if err != nil {
 		return fmt.Errorf("insert session: %w", err)
 	}

@@ -26,8 +26,8 @@ func (s *messageStore) Create(roomID, userID, content string) (*model.Message, e
 		query = "INSERT INTO messages (server_id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?)"
 		args = []interface{}{s.d.ServerID, roomID, userID, content, now}
 	} else {
-		query = "INSERT INTO messages (id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?)"
-		args = []interface{}{id, roomID, userID, content, now}
+		query = "INSERT INTO messages (id, server_id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+		args = []interface{}{id, s.d.ServerID, roomID, userID, content, now}
 	}
 	res, err := s.d.Exec(query, args...)
 	if err != nil {

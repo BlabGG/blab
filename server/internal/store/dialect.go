@@ -22,12 +22,12 @@ const (
 type DB struct {
 	*sql.DB
 	Dialect  Dialect
-	ServerID int64 // used only for MySQL multi-tenancy
+	ServerID int64
 }
 
 // NewSQLiteDB returns a DB configured for SQLite (single-server mode).
 func NewSQLiteDB(db *sql.DB) *DB {
-	return &DB{DB: db, Dialect: DialectSQLite}
+	return &DB{DB: db, Dialect: DialectSQLite, ServerID: 1}
 }
 
 // NewMySQLDB returns a DB configured for MySQL with the given server ID.
@@ -72,40 +72,26 @@ func (d *DB) idFromResult(res sql.Result, pregenID string) string {
 
 // --- Query helpers ---
 
-// serverFilter returns ("server_id = ? AND ", [serverID]) for MySQL,
-// or ("", nil) for SQLite. Use it to prepend server filtering to WHERE clauses
-// on single-table queries. For JOIN queries, use serverFilterFor instead.
+// serverFilter returns ("server_id = ? AND ", [serverID]) for use in WHERE clauses.
+// For JOIN queries where server_id would be ambiguous, use serverFilterFor instead.
 func (d *DB) serverFilter() (string, []interface{}) {
-	if d.multi() {
-		return "server_id = ? AND ", []interface{}{d.ServerID}
-	}
-	return "", nil
+	return "server_id = ? AND ", []interface{}{d.ServerID}
 }
 
 // serverFilterFor is like serverFilter but qualifies the column with a table alias.
-// Use this in JOIN queries where server_id would be ambiguous.
 func (d *DB) serverFilterFor(alias string) (string, []interface{}) {
-	if d.multi() {
-		return alias + ".server_id = ? AND ", []interface{}{d.ServerID}
-	}
-	return "", nil
+	return alias + ".server_id = ? AND ", []interface{}{d.ServerID}
 }
 
-// serverWhere returns "WHERE server_id = ?" or "" with appropriate args.
+// serverWhere returns "WHERE server_id = ?" with appropriate args.
 // Use when the server filter is the only WHERE condition.
 func (d *DB) serverWhere() (string, []interface{}) {
-	if d.multi() {
-		return "WHERE server_id = ?", []interface{}{d.ServerID}
-	}
-	return "", nil
+	return "WHERE server_id = ?", []interface{}{d.ServerID}
 }
 
-// prependServerID prepends the server ID to an args slice for MySQL.
+// prependServerID prepends the server ID to an args slice.
 func (d *DB) prependServerID(args ...interface{}) []interface{} {
-	if d.multi() {
-		return append([]interface{}{d.ServerID}, args...)
-	}
-	return args
+	return append([]interface{}{d.ServerID}, args...)
 }
 
 // insertIgnore returns "INSERT OR IGNORE" (SQLite) or "INSERT IGNORE" (MySQL).
