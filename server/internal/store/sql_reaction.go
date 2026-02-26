@@ -25,14 +25,10 @@ func (s *reactionStore) Toggle(messageID, userID, emoji string) (bool, error) {
 	if n > 0 {
 		return false, nil
 	}
-	insArgs := s.d.prependServerID(messageID, userID, emoji)
-	var query string
-	if s.d.multi() {
-		query = "INSERT INTO reactions (server_id, message_id, user_id, emoji) VALUES (?, ?, ?, ?)"
-	} else {
-		query = "INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)"
-	}
-	_, err = s.d.Exec(query, insArgs...)
+	_, err = s.d.Exec(
+		"INSERT INTO reactions (server_id, message_id, user_id, emoji) VALUES (?, ?, ?, ?)",
+		s.d.ServerID, messageID, userID, emoji,
+	)
 	if err != nil {
 		return false, fmt.Errorf("insert reaction: %w", err)
 	}

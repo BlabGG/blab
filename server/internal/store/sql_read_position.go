@@ -7,18 +7,9 @@ type readPositionStore struct{ d *DB }
 func NewReadPositionStore(d *DB) ReadPositionStore { return &readPositionStore{d: d} }
 
 func (s *readPositionStore) Set(userID, roomID, lastReadMsgID string, lastReadSeq int) error {
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?) " +
-			s.d.upsert(nil, []string{"last_read_msg_id", "last_read_seq"})
-		args = []interface{}{s.d.ServerID, userID, roomID, lastReadMsgID, lastReadSeq}
-	} else {
-		query = "INSERT INTO read_positions (user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?) " +
-			s.d.upsert([]string{"user_id", "room_id"}, []string{"last_read_msg_id", "last_read_seq"})
-		args = []interface{}{userID, roomID, lastReadMsgID, lastReadSeq}
-	}
-	_, err := s.d.Exec(query, args...)
+	query := "INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?) " +
+		s.d.upsert([]string{"user_id", "room_id"}, []string{"last_read_msg_id", "last_read_seq"})
+	_, err := s.d.Exec(query, s.d.ServerID, userID, roomID, lastReadMsgID, lastReadSeq)
 	if err != nil {
 		return fmt.Errorf("upsert read position: %w", err)
 	}

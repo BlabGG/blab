@@ -12,15 +12,10 @@ func NewServerSettingsStore(d *DB) ServerSettingsStore { return &serverSettingsS
 
 func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
 	var settings model.ServerSettings
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "SELECT server_name, system_channel_id FROM server_settings WHERE server_id = ?"
-		args = []interface{}{s.d.ServerID}
-	} else {
-		query = "SELECT server_name, system_channel_id FROM server_settings WHERE id = 1"
-	}
-	err := s.d.QueryRow(query, args...).Scan(&settings.ServerName, &settings.SystemChannelID)
+	err := s.d.QueryRow(
+		"SELECT server_name, system_channel_id FROM server_settings WHERE server_id = ?",
+		s.d.ServerID,
+	).Scan(&settings.ServerName, &settings.SystemChannelID)
 	if err != nil {
 		return nil, fmt.Errorf("get server settings: %w", err)
 	}
@@ -28,16 +23,10 @@ func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
 }
 
 func (s *serverSettingsStore) Update(settings *model.ServerSettings) error {
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "UPDATE server_settings SET server_name = ?, system_channel_id = ? WHERE server_id = ?"
-		args = []interface{}{settings.ServerName, settings.SystemChannelID, s.d.ServerID}
-	} else {
-		query = "UPDATE server_settings SET server_name = ?, system_channel_id = ? WHERE id = 1"
-		args = []interface{}{settings.ServerName, settings.SystemChannelID}
-	}
-	_, err := s.d.Exec(query, args...)
+	_, err := s.d.Exec(
+		"UPDATE server_settings SET server_name = ?, system_channel_id = ? WHERE server_id = ?",
+		settings.ServerName, settings.SystemChannelID, s.d.ServerID,
+	)
 	if err != nil {
 		return fmt.Errorf("update server settings: %w", err)
 	}

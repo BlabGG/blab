@@ -33,8 +33,8 @@ func (s *categoryStore) Create(name string) (*model.Category, error) {
 		query = "INSERT INTO categories (server_id, name, position, is_system, created_at) VALUES (?, ?, ?, 0, ?)"
 		args = []interface{}{s.d.ServerID, name, position, now}
 	} else {
-		query = "INSERT INTO categories (id, name, position, is_system, created_at) VALUES (?, ?, ?, 0, ?)"
-		args = []interface{}{id, name, position, now}
+		query = "INSERT INTO categories (id, server_id, name, position, is_system, created_at) VALUES (?, ?, ?, ?, 0, ?)"
+		args = []interface{}{id, s.d.ServerID, name, position, now}
 	}
 	res, err := s.d.Exec(query, args...)
 	if err != nil {
@@ -45,14 +45,8 @@ func (s *categoryStore) Create(name string) (*model.Category, error) {
 }
 
 func (s *categoryStore) List() ([]*model.Category, error) {
-	filt, args := s.d.serverFilter()
-	var query string
-	if s.d.multi() {
-		query = "SELECT id, name, position, is_system, created_at FROM categories WHERE " + filt[:len(filt)-5] + " ORDER BY position, created_at"
-	} else {
-		query = "SELECT id, name, position, is_system, created_at FROM categories ORDER BY position, created_at"
-	}
-	rows, err := s.d.Query(query, args...)
+	where, args := s.d.serverWhere()
+	rows, err := s.d.Query("SELECT id, name, position, is_system, created_at FROM categories "+where+" ORDER BY position, created_at", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list categories: %w", err)
 	}
@@ -155,27 +149,15 @@ func (s *categoryStore) Reorder(ids []string) error {
 	}
 	defer tx.Rollback()
 
-	var query string
-	if s.d.multi() {
-		query = "UPDATE categories SET position = ? WHERE server_id = ? AND id = ?"
-	} else {
-		query = "UPDATE categories SET position = ? WHERE id = ?"
-	}
-	stmt, err := tx.Prepare(query)
+	stmt, err := tx.Prepare("UPDATE categories SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, id := range ids {
-		var execErr error
-		if s.d.multi() {
-			_, execErr = stmt.Exec(i, s.d.ServerID, id)
-		} else {
-			_, execErr = stmt.Exec(i, id)
-		}
-		if execErr != nil {
-			return fmt.Errorf("update position for %s: %w", id, execErr)
+		if _, err := stmt.Exec(i, s.d.ServerID, id); err != nil {
+			return fmt.Errorf("update position for %s: %w", id, err)
 		}
 	}
 	return tx.Commit()

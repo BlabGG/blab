@@ -56,10 +56,10 @@ func (s *roleStore) Create(name, color, icon string, position int, displaySepara
 			boolToInt(perms.ManageChannels), boolToInt(perms.ManageServerSettings),
 			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), now}
 	} else {
-		query = `INSERT INTO roles (id, name, color, icon, position, display_separately, mentionable, is_system,
+		query = `INSERT INTO roles (id, server_id, name, color, icon, position, display_separately, mentionable, is_system,
 			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
-		args = []interface{}{id, name, color, icon, position, boolToInt(displaySeparately), boolToInt(mentionable),
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+		args = []interface{}{id, s.d.ServerID, name, color, icon, position, boolToInt(displaySeparately), boolToInt(mentionable),
 			boolToInt(perms.ManageChannels), boolToInt(perms.ManageServerSettings),
 			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), now}
 	}
@@ -174,26 +174,14 @@ func (s *roleStore) Reorder(ids []string) error {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer tx.Rollback()
-	var query string
-	if s.d.multi() {
-		query = "UPDATE roles SET position = ? WHERE server_id = ? AND id = ?"
-	} else {
-		query = "UPDATE roles SET position = ? WHERE id = ?"
-	}
-	stmt, err := tx.Prepare(query)
+	stmt, err := tx.Prepare("UPDATE roles SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare reorder: %w", err)
 	}
 	defer stmt.Close()
 	for i, id := range ids {
-		var execErr error
-		if s.d.multi() {
-			_, execErr = stmt.Exec(i, s.d.ServerID, id)
-		} else {
-			_, execErr = stmt.Exec(i, id)
-		}
-		if execErr != nil {
-			return fmt.Errorf("reorder role %s: %w", id, execErr)
+		if _, err := stmt.Exec(i, s.d.ServerID, id); err != nil {
+			return fmt.Errorf("reorder role %s: %w", id, err)
 		}
 	}
 	return tx.Commit()
@@ -213,16 +201,10 @@ func (s *roleStore) AddMember(roleID, userID string) error {
 	if isEveryone == 1 {
 		return errors.New("cannot add members to everyone role")
 	}
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = s.d.insertIgnore() + " INTO role_members (server_id, role_id, user_id) VALUES (?, ?, ?)"
-		args = []interface{}{s.d.ServerID, roleID, userID}
-	} else {
-		query = s.d.insertIgnore() + " INTO role_members (role_id, user_id) VALUES (?, ?)"
-		args = []interface{}{roleID, userID}
-	}
-	_, err = s.d.Exec(query, args...)
+	_, err = s.d.Exec(
+		s.d.insertIgnore()+" INTO role_members (server_id, role_id, user_id) VALUES (?, ?, ?)",
+		s.d.ServerID, roleID, userID,
+	)
 	if err != nil {
 		return fmt.Errorf("add role member: %w", err)
 	}
@@ -278,28 +260,14 @@ func (s *roleStore) GetMembers(roleID string) ([]string, error) {
 }
 
 func (s *roleStore) GetRolesForUser(userID string) ([]*model.UserRole, error) {
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = `SELECT r.id, r.name, r.color, r.icon, r.position
+	query := `SELECT r.id, r.name, r.color, r.icon, r.position
 		 FROM roles r JOIN role_members rm ON rm.role_id = r.id
 		 WHERE r.server_id = ? AND rm.user_id = ?
 		 UNION
 		 SELECT r.id, r.name, r.color, r.icon, r.position
 		 FROM roles r WHERE r.server_id = ? AND r.is_everyone = 1
 		 ORDER BY position ASC`
-		args = []interface{}{s.d.ServerID, userID, s.d.ServerID}
-	} else {
-		query = `SELECT r.id, r.name, r.color, r.icon, r.position
-		 FROM roles r JOIN role_members rm ON rm.role_id = r.id
-		 WHERE rm.user_id = ?
-		 UNION
-		 SELECT r.id, r.name, r.color, r.icon, r.position
-		 FROM roles r WHERE r.is_everyone = 1
-		 ORDER BY position ASC`
-		args = []interface{}{userID}
-	}
-	rows, err := s.d.Query(query, args...)
+	rows, err := s.d.Query(query, s.d.ServerID, userID, s.d.ServerID)
 	if err != nil {
 		return nil, fmt.Errorf("get roles for user: %w", err)
 	}
@@ -323,23 +291,16 @@ func (s *roleStore) GetRolesForUsers(userIDs []string) (map[string][]*model.User
 		return map[string][]*model.UserRole{}, nil
 	}
 	placeholders := make([]string, len(userIDs))
-	var args []interface{}
-	if s.d.multi() {
-		args = append(args, s.d.ServerID)
-	}
+	args := []interface{}{s.d.ServerID}
 	for i, id := range userIDs {
 		placeholders[i] = "?"
 		args = append(args, id)
 	}
-	serverFilt := ""
-	if s.d.multi() {
-		serverFilt = "r.server_id = ? AND "
-	}
 	query := fmt.Sprintf(
 		`SELECT rm.user_id, r.id, r.name, r.color, r.icon, r.position
 		 FROM roles r JOIN role_members rm ON rm.role_id = r.id
-		 WHERE %srm.user_id IN (%s) ORDER BY r.position ASC`,
-		serverFilt, strings.Join(placeholders, ","),
+		 WHERE r.server_id = ? AND rm.user_id IN (%s) ORDER BY r.position ASC`,
+		strings.Join(placeholders, ","),
 	)
 	rows, err := s.d.Query(query, args...)
 	if err != nil {
@@ -360,14 +321,10 @@ func (s *roleStore) GetRolesForUsers(userIDs []string) (map[string][]*model.User
 	}
 
 	// Append everyone roles to all users.
-	where, evArgs := s.d.serverWhere()
-	evQuery := "SELECT id, name, color, icon, position FROM roles " + where
-	if where != "" {
-		evQuery += " AND is_everyone = 1 ORDER BY position ASC"
-	} else {
-		evQuery += " WHERE is_everyone = 1 ORDER BY position ASC"
-	}
-	evRows, err := s.d.Query(evQuery, evArgs...)
+	evRows, err := s.d.Query(
+		"SELECT id, name, color, icon, position FROM roles WHERE server_id = ? AND is_everyone = 1 ORDER BY position ASC",
+		s.d.ServerID,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("get everyone roles: %w", err)
 	}
@@ -403,20 +360,13 @@ func (s *roleStore) UserHasPermission(userID string, permission string) (bool, e
 	default:
 		return false, fmt.Errorf("unknown permission: %s", permission)
 	}
-	serverFilt := ""
-	var args []interface{}
-	if s.d.multi() {
-		serverFilt = "r.server_id = ? AND "
-		args = []interface{}{userID, s.d.ServerID}
-	} else {
-		args = []interface{}{userID}
-	}
 	query := fmt.Sprintf(
 		`SELECT COUNT(*) FROM roles r
 		 LEFT JOIN role_members rm ON rm.role_id = r.id AND rm.user_id = ?
-		 WHERE %s(rm.user_id IS NOT NULL OR r.is_everyone = 1) AND r.%s = 1`,
-		serverFilt, col,
+		 WHERE r.server_id = ? AND (rm.user_id IS NOT NULL OR r.is_everyone = 1) AND r.%s = 1`,
+		col,
 	)
+	args := []interface{}{userID, s.d.ServerID}
 	var count int
 	err := s.d.QueryRow(query, args...).Scan(&count)
 	if err != nil {
