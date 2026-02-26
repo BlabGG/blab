@@ -78,7 +78,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	eventsHandler := handler.NewEventsHandler(deps.GlobalHub)
 	voiceStatusHandler := handler.NewVoiceStatusHandler(deps.GlobalHub, deps.DB.Room)
 	tokenHandler := handler.NewTokenHandler(deps.LK)
-	authHandler := handler.NewAuthHandler(deps.DB.User, sessionStore, deps.DB.ServerSettings, deps.DB.Message, deps.DB.Role, deps.GlobalHub, deps.RoomHub)
+	authHandler := handler.NewAuthHandler(deps.DB.User, sessionStore, deps.DB.ServerSettings, deps.DB.Message, deps.DB.Role, deps.DB.ReadPosition, deps.DB.Room, deps.GlobalHub, deps.RoomHub)
 	serverSettingsHandler := handler.NewServerSettingsHandler(deps.DB.ServerSettings, deps.DB.Role, deps.GlobalHub)
 	roleHandler := handler.NewRoleHandler(deps.DB.Role, deps.GlobalHub)
 	categoryHandler := handler.NewCategoryHandler(deps.DB.Category, deps.DB.Room, deps.DB.Role, deps.GlobalHub)
