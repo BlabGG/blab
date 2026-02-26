@@ -47,8 +47,8 @@ func SeedServer(db *sql.DB, serverID int64) error {
 
 	// server_settings row
 	_, err = tx.Exec(
-		`INSERT INTO server_settings (server_id, server_name, system_channel_id) VALUES (?, 'Blab', '')`,
-		serverID,
+		`INSERT INTO server_settings (id, server_id, server_name, system_channel_id) VALUES (?, ?, 'Blab', '')`,
+		serverID, serverID,
 	)
 	if err != nil {
 		return fmt.Errorf("insert server_settings: %w", err)
