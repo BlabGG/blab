@@ -205,7 +205,7 @@ func main() {
 	serverSettingsHandler := handler.NewServerSettingsHandler(serverSettingsStore, roleStore, globalHub)
 	roleHandler := handler.NewRoleHandler(roleStore, globalHub)
 	categoryHandler := handler.NewCategoryHandler(categoryStore, roomStore, roleStore, globalHub)
-	avatarHandler := handler.NewAvatarHandler(userStore, fileStorage)
+	avatarHandler := handler.NewAvatarHandler(userStore, fileStorage, globalHub)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
 	linkPreviewHandler := handler.NewLinkPreviewHandler(linkCache)
