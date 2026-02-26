@@ -1,0 +1,14 @@
+ALTER TABLE users DROP COLUMN server_id;
+ALTER TABLE sessions DROP COLUMN server_id;
+ALTER TABLE rooms DROP COLUMN server_id;
+ALTER TABLE categories DROP COLUMN server_id;
+ALTER TABLE messages DROP COLUMN server_id;
+ALTER TABLE conversation_members DROP COLUMN server_id;
+ALTER TABLE volume_prefs DROP COLUMN server_id;
+ALTER TABLE read_positions DROP COLUMN server_id;
+ALTER TABLE mentions DROP COLUMN server_id;
+ALTER TABLE reactions DROP COLUMN server_id;
+ALTER TABLE roles DROP COLUMN server_id;
+ALTER TABLE role_members DROP COLUMN server_id;
+ALTER TABLE server_settings DROP COLUMN server_id;
+ALTER TABLE push_subscriptions DROP COLUMN server_id;
