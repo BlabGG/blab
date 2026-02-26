@@ -23,12 +23,12 @@ type Payload struct {
 
 type Sender struct {
 	subscriptions store.PushSubscriptionStore
-	globalHub     *hub.GlobalHub
+	globalHub     hub.GlobalBroadcaster
 	vapidPubKey   string
 	vapidPrivKey  string
 }
 
-func NewSender(subs store.PushSubscriptionStore, gh *hub.GlobalHub, pubKey, privKey string) *Sender {
+func NewSender(subs store.PushSubscriptionStore, gh hub.GlobalBroadcaster, pubKey, privKey string) *Sender {
 	return &Sender{
 		subscriptions: subs,
 		globalHub:     gh,

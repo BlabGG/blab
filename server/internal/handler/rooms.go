@@ -21,10 +21,10 @@ type RoomHandler struct {
 	users     store.UserStore
 	roles     store.RoleStore
 	lk        *lkservice.Service
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewRoomHandler(s store.RoomStore, us store.UserStore, roles store.RoleStore, lk *lkservice.Service, g *hub.GlobalHub) *RoomHandler {
+func NewRoomHandler(s store.RoomStore, us store.UserStore, roles store.RoleStore, lk *lkservice.Service, g hub.GlobalBroadcaster) *RoomHandler {
 	return &RoomHandler{store: s, users: us, roles: roles, lk: lk, globalHub: g}
 }
 

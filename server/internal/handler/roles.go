@@ -14,10 +14,10 @@ import (
 
 type RoleHandler struct {
 	roles     store.RoleStore
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewRoleHandler(roles store.RoleStore, globalHub *hub.GlobalHub) *RoleHandler {
+func NewRoleHandler(roles store.RoleStore, globalHub hub.GlobalBroadcaster) *RoleHandler {
 	return &RoleHandler{roles: roles, globalHub: globalHub}
 }
 

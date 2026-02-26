@@ -12,11 +12,11 @@ import (
 )
 
 type VoiceStatusHandler struct {
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 	rooms     store.RoomStore
 }
 
-func NewVoiceStatusHandler(g *hub.GlobalHub, rooms store.RoomStore) *VoiceStatusHandler {
+func NewVoiceStatusHandler(g hub.GlobalBroadcaster, rooms store.RoomStore) *VoiceStatusHandler {
 	return &VoiceStatusHandler{globalHub: g, rooms: rooms}
 }
 

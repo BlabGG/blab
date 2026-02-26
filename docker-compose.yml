@@ -17,6 +17,8 @@ services:
       LIVEKIT_API_KEY: devkey
       LIVEKIT_API_SECRET: devsecret
       LIVEKIT_WS_URL: ws://localhost:7880
+      PUBSUB_TYPE: redis
+      REDIS_URL: redis://redis:6379
     volumes:
       - ./server:/app
       - go-mod-cache:/go/pkg/mod
@@ -24,6 +26,8 @@ services:
       - server-uploads:/app/uploads
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       livekit:
         condition: service_started
@@ -45,6 +49,18 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   livekit:
     image: livekit/livekit-server:latest
     environment:
@@ -57,6 +73,7 @@ services:
 
 volumes:
   mysql-data:
+  redis-data:
   go-mod-cache:
   go-build-cache:
   server-uploads:

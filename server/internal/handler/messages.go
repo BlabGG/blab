@@ -32,12 +32,12 @@ type MessageHandler struct {
 	reactions     store.ReactionStore
 	conversations store.ConversationStore
 	roles         store.RoleStore
-	hub           *hub.Hub
-	globalHub     *hub.GlobalHub
+	hub           hub.RoomBroadcaster
+	globalHub     hub.GlobalBroadcaster
 	pushSender    *push.Sender
 }
 
-func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h *hub.Hub, g *hub.GlobalHub, ps *push.Sender) *MessageHandler {
+func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender) *MessageHandler {
 	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps}
 }
 
