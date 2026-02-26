@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -17,6 +18,23 @@ import (
 	"github.com/dlett/blab/server/internal/storage"
 	"github.com/dlett/blab/server/internal/store"
 	"github.com/dlett/blab/server/pkg/lkservice"
+)
+
+const (
+	// lastSeenDebounceInterval controls how often a user's last-seen timestamp
+	// is updated (at most once per interval per user).
+	lastSeenDebounceInterval = 1 * time.Minute
+
+	// sessionCleanupInterval controls how often expired sessions are purged.
+	sessionCleanupInterval = 1 * time.Hour
+
+	// Rate limiter settings: (requests-per-second, burst).
+	authRateLimit    = 5
+	authRateBurst    = 10
+	apiRateLimit     = 20
+	apiRateBurst     = 40
+	messageRateLimit = 5
+	messageRateBurst = 10
 )
 
 // Config holds settings that do not map to an external dependency.
@@ -68,7 +86,7 @@ type CleanupFunc func()
 func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	sessionStore := store.NewCachedSessionStore(deps.DB.Session, deps.SessionCache)
 
-	lastSeenDebouncer := authmw.NewLastSeenDebouncer(deps.DB.User, 1*time.Minute)
+	lastSeenDebouncer := authmw.NewLastSeenDebouncer(deps.DB.User, lastSeenDebounceInterval)
 
 	pushSender := push.NewSender(deps.DB.PushSubscription, deps.GlobalHub, deps.Config.VAPIDPublicKey, deps.Config.VAPIDPrivateKey)
 	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
@@ -91,7 +109,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	// Start session cleanup ticker.
 	sessionDone := make(chan struct{})
 	go func() {
-		ticker := time.NewTicker(1 * time.Hour)
+		ticker := time.NewTicker(sessionCleanupInterval)
 		defer ticker.Stop()
 		for {
 			select {
@@ -101,10 +119,9 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 				if deps.DB.DeleteExpiredSessions != nil {
 					n, err := deps.DB.DeleteExpiredSessions()
 					if err != nil {
-						// logged at call site
-						_ = err
+						slog.Warn("session cleanup failed", "error", err)
 					} else if n > 0 {
-						_ = n
+						slog.Info("expired sessions cleaned up", "count", n)
 					}
 				}
 			}
@@ -144,9 +161,9 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	noop := func(next http.Handler) http.Handler { return next }
 	authLimit, apiLimit, msgLimit := noop, noop, noop
 	if deps.Config.RateLimitEnabled {
-		authLimit = authmw.NewRateLimiter(5, 10).Handler
-		apiLimit = authmw.NewRateLimiter(20, 40).Handler
-		msgLimit = authmw.NewRateLimiter(5, 10).Handler
+		authLimit = authmw.NewRateLimiter(authRateLimit, authRateBurst).Handler
+		apiLimit = authmw.NewRateLimiter(apiRateLimit, apiRateBurst).Handler
+		msgLimit = authmw.NewRateLimiter(messageRateLimit, messageRateBurst).Handler
 	}
 
 	r.Route("/api/auth", func(r chi.Router) {

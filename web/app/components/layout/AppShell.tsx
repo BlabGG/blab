@@ -1,22 +1,22 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useParams, useLocation } from "react-router";
-import { ChevronDownIcon, Bars3Icon } from "@heroicons/react/24/outline";
+import { Bars3Icon } from "@heroicons/react/24/outline";
 import type { Category, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
 import { useUIStore } from "../../stores/uiStore";
 import { useVoiceStore } from "../../stores/voiceStore";
 import { isElectron } from "../../platform";
-import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { haptic } from "../../utils/haptic";
 import { logError } from "../../utils/logger";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../../styles/shared";
 import useSwipeDrawer from "../../hooks/useSwipeDrawer";
 import { useTabTitle } from "../../hooks/useTabTitle";
 import ServerList from "./ServerList";
+import ServerMenu from "./ServerMenu";
+import UserPanel from "./UserPanel";
 import RoomList from "../rooms/RoomList";
 import MemberList from "./MemberList";
-import Avatar from "../shared/Avatar";
 import AvatarUploadModal from "../shared/AvatarUploadModal";
 import CreateCategoryModal from "../shared/CreateCategoryModal";
 import CreateRoomForm from "../shared/CreateRoomForm";
@@ -78,9 +78,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 
   const leaveVoice = useVoiceStore((s) => s.leaveVoice);
 
-  const [showServerMenu, setShowServerMenu] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const serverMenuRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
 
   // Derive current room ID from URL
@@ -101,8 +99,6 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const isStandalone = useIsStandalone();
   const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
   const safeTop = isElectron ? "0px" : "env(safe-area-inset-top)";
-
-  const userDisplay = user ? getUserDisplayRole(user) : {};
 
   const leftSwipe = useSwipeDrawer(layoutRef, {
     side: "left",
@@ -131,16 +127,6 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     if (membersWide) closeMembers();
   }, [membersWide]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (serverMenuRef.current && !serverMenuRef.current.contains(e.target as Node)) {
-        setShowServerMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
   const navigateToRoom = useCallback((room: { id: string; type: string }) => {
     if (room.type === "dm") {
       navigate(`/servers/${params.serverId}/dms/${room.id}`);
@@ -151,16 +137,6 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 
   const handleOpenSettings = useCallback((room: { id: string }) => {
     navigate(`/servers/${params.serverId}/channels/${room.id}/settings`);
-  }, [navigate, params.serverId]);
-
-  const handleOpenServerSettings = useCallback(() => {
-    setShowServerMenu(false);
-    navigate(`/servers/${params.serverId}/settings`);
-  }, [navigate, params.serverId]);
-
-  const handleOpenRolesSettings = useCallback(() => {
-    setShowServerMenu(false);
-    navigate(`/servers/${params.serverId}/settings/roles`);
   }, [navigate, params.serverId]);
 
   const handleSendMessage = useCallback(async (target: User) => {
@@ -181,44 +157,14 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 
   const sidebarContent = (
     <>
-      <div style={styles.brand} ref={serverMenuRef}>
-        <button
-          className="ui-list-item"
-          onClick={() => setShowServerMenu((v) => !v)}
-          style={styles.brandBtn}
-        >
-          <h1 style={styles.logo}>{serverName}</h1>
-          <ChevronDownIcon style={{
-            width: 16, height: 16, color: "var(--text-secondary)",
-            transition: "transform var(--motion-fast) var(--ease-standard)",
-            transform: showServerMenu ? "rotate(180deg)" : "rotate(0deg)",
-          }} />
-        </button>
-        {showServerMenu && (
-          <div style={styles.serverMenu}>
-            {permissions.manageServerSettings && (
-              <button className="ui-list-item" onClick={handleOpenServerSettings} style={styles.serverMenuItem}>
-                Server Settings
-              </button>
-            )}
-            {permissions.manageRoles && (
-              <button className="ui-list-item" onClick={handleOpenRolesSettings} style={styles.serverMenuItem}>
-                Roles
-              </button>
-            )}
-            {permissions.manageChannels && (
-              <button className="ui-list-item" onClick={() => { setShowServerMenu(false); setShowCreateCategory(true); }} style={styles.serverMenuItem}>
-                Create Category
-              </button>
-            )}
-            {permissions.manageChannels && (
-              <button className="ui-list-item" onClick={() => { setShowServerMenu(false); setShowCreateChannel(true); }} style={styles.serverMenuItem}>
-                Create Channel
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <ServerMenu
+        serverName={serverName}
+        permissions={permissions}
+        onServerSettings={() => navigate(`/servers/${params.serverId}/settings`)}
+        onRolesSettings={() => navigate(`/servers/${params.serverId}/settings/roles`)}
+        onCreateCategory={() => setShowCreateCategory(true)}
+        onCreateChannel={() => setShowCreateChannel(true)}
+      />
       <RoomList
         currentRoomId={currentRoomId}
         onSelectRoom={navigateToRoom}
@@ -227,19 +173,12 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         onOpenCategorySettings={setEditingCategory}
         api={api}
       />
-      <div style={styles.userPanel}>
-        <button onClick={() => setShowAvatarModal(true)} style={styles.avatarBtn} title="Change avatar">
-          <Avatar user={user} size={32} />
-        </button>
-        <button
-          onClick={() => navigate(`/servers/${params.serverId}/user-settings`)}
-          style={{ ...styles.usernameBtn, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}
-          title="User Settings"
-        >
-          {userDisplay.icon ? `${userDisplay.icon} ` : ""}{user.username}
-        </button>
-        <button onClick={onLogout} style={styles.logoutBtn}>Logout</button>
-      </div>
+      <UserPanel
+        user={user}
+        onAvatarClick={() => setShowAvatarModal(true)}
+        onSettingsClick={() => navigate(`/servers/${params.serverId}/user-settings`)}
+        onLogout={onLogout}
+      />
     </>
   );
 
@@ -397,16 +336,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 const styles: Record<string, React.CSSProperties> = {
   layout: { display: "flex", flex: 1, width: "100%", minWidth: 0, height: "100%", position: "relative", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" },
   sidebar: { width: "var(--left-sidebar-width)", background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
-  brand: { height: "var(--panel-header-height)", padding: 0, borderBottom: "1px solid var(--border)", position: "relative", display: "flex", alignItems: "center" },
-  brandBtn: { display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", minHeight: "var(--panel-header-height)", padding: "0 var(--space-4)", borderRadius: 0, cursor: "pointer", width: "100%" },
-  logo: { fontSize: "var(--font-size-lg)", fontWeight: 650, color: "var(--text-strong)", margin: 0, lineHeight: "var(--line-height-tight)" },
-  serverMenu: { position: "absolute", top: "calc(100% + var(--space-1))", left: "var(--space-2)", right: "var(--space-2)", background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", overflow: "hidden", zIndex: 10, boxShadow: "var(--shadow-2)" },
-  serverMenuItem: { width: "100%", padding: "10px var(--space-3)", fontSize: "var(--font-size-md)", color: "var(--text-normal)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
   main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
-  userPanel: { display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--surface-1)" },
-  avatarBtn: { background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: "50%", flexShrink: 0 },
-  usernameBtn: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", background: "none", border: "none", textAlign: "left", cursor: "pointer", padding: 0 },
-  logoutBtn: { background: "var(--surface-3)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "5px 10px", fontSize: "var(--font-size-xs)", fontWeight: 600, flexShrink: 0 },
   rightSidebar: { width: "var(--right-sidebar-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
   backdrop: sharedBackdrop,
   drawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: "var(--drawer-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform var(--motion-slow) var(--ease-standard)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
