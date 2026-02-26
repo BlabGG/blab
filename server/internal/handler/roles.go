@@ -6,10 +6,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"blab/server/internal/hub"
-	authmw "blab/server/internal/middleware"
-	"blab/server/internal/model"
-	"blab/server/internal/store"
+	"github.com/dlett/blab/server/internal/hub"
+	authmw "github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/store"
 )
 
 type RoleHandler struct {

@@ -9,27 +9,28 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const roomChannelPrefix = "blab:room:"
-
 // RedisRoomBroadcaster wraps a local Hub and publishes room events to Redis
 // so that all server instances receive every broadcast.
 type RedisRoomBroadcaster struct {
-	local  *Hub
-	rdb    *redis.Client
-	ctx    context.Context
-	cancel context.CancelFunc
+	local         *Hub
+	rdb           *redis.Client
+	channelPrefix string
+	ctx           context.Context
+	cancel        context.CancelFunc
 }
 
-// NewRedisRoom creates a RedisRoomBroadcaster. It starts a background
-// goroutine that subscribes to blab:room:* and fans messages out to local
-// connections.
-func NewRedisRoom(rdb *redis.Client) *RedisRoomBroadcaster {
+// NewRedisRoom creates a RedisRoomBroadcaster. keyPrefix is prepended to
+// channel names (e.g. "blab:" → channels "blab:room:<id>"). It starts a
+// background goroutine that subscribes to {prefix}room:* and fans messages
+// out to local connections.
+func NewRedisRoom(rdb *redis.Client, keyPrefix string) *RedisRoomBroadcaster {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &RedisRoomBroadcaster{
-		local:  New(),
-		rdb:    rdb,
-		ctx:    ctx,
-		cancel: cancel,
+		local:         New(),
+		rdb:           rdb,
+		channelPrefix: keyPrefix + "room:",
+		ctx:           ctx,
+		cancel:        cancel,
 	}
 	go r.subscribeLoop()
 	return r
@@ -48,7 +49,7 @@ func (r *RedisRoomBroadcaster) BroadcastEvent(roomID string, event RoomEvent) {
 	if err != nil {
 		return
 	}
-	if err := r.rdb.Publish(r.ctx, roomChannelPrefix+roomID, data).Err(); err != nil {
+	if err := r.rdb.Publish(r.ctx, r.channelPrefix+roomID, data).Err(); err != nil {
 		slog.Warn("redis room publish", "room_id", roomID, "error", err)
 		// Fall back to local broadcast so the originating instance still works.
 		r.local.BroadcastEvent(roomID, event)
@@ -65,7 +66,7 @@ func (r *RedisRoomBroadcaster) Close() {
 }
 
 func (r *RedisRoomBroadcaster) subscribeLoop() {
-	pubsub := r.rdb.PSubscribe(r.ctx, roomChannelPrefix+"*")
+	pubsub := r.rdb.PSubscribe(r.ctx, r.channelPrefix+"*")
 	defer pubsub.Close()
 
 	ch := pubsub.Channel()
@@ -77,7 +78,7 @@ func (r *RedisRoomBroadcaster) subscribeLoop() {
 			if !ok {
 				return
 			}
-			roomID := strings.TrimPrefix(msg.Channel, roomChannelPrefix)
+			roomID := strings.TrimPrefix(msg.Channel, r.channelPrefix)
 			var event RoomEvent
 			if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
 				slog.Warn("redis room unmarshal", "error", err)

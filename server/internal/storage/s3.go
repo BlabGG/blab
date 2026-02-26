@@ -12,9 +12,10 @@ import (
 
 // S3 stores files in an S3-compatible object store.
 type S3 struct {
-	client  *s3.Client
-	bucket  string
-	baseURL string // public base URL for objects
+	client    *s3.Client
+	bucket    string
+	keyPrefix string // prepended to all object keys
+	baseURL   string // public base URL for objects
 }
 
 // S3Config holds the configuration needed to create an S3 adapter.
@@ -25,6 +26,7 @@ type S3Config struct {
 	SecretKey string
 	Endpoint  string // optional, for S3-compatible services
 	CDNUrl    string // optional, custom base URL
+	KeyPrefix string // optional, prepended to all object keys (e.g. "myteam/")
 }
 
 // NewS3 creates an S3 storage adapter.
@@ -50,13 +52,13 @@ func NewS3(cfg S3Config) *S3 {
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
 
-	return &S3{client: client, bucket: cfg.Bucket, baseURL: baseURL}
+	return &S3{client: client, bucket: cfg.Bucket, keyPrefix: cfg.KeyPrefix, baseURL: baseURL}
 }
 
 func (s *S3) Save(ctx context.Context, key string, data []byte, contentType string) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(s.bucket),
-		Key:         aws.String(key),
+		Key:         aws.String(s.keyPrefix + key),
 		Body:        bytes.NewReader(data),
 		ContentType: aws.String(contentType),
 	})
@@ -66,11 +68,11 @@ func (s *S3) Save(ctx context.Context, key string, data []byte, contentType stri
 func (s *S3) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
-		Key:    aws.String(key),
+		Key:    aws.String(s.keyPrefix + key),
 	})
 	return err
 }
 
 func (s *S3) URL(key string) string {
-	return s.baseURL + "/" + key
+	return s.baseURL + "/" + s.keyPrefix + key
 }

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 type MySQLConversationStore struct {
