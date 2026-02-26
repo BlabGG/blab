@@ -3,6 +3,7 @@ import type { Route } from "./+types/servers.$serverId.user-settings";
 import UserSettingsPanel from "../components/settings/UserSettingsPanel";
 import { useServerStore } from "../stores/serverStore";
 import type { ScopedApi } from "../services/api/client";
+import type { User } from "../types";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return { serverId: params.serverId };
@@ -17,7 +18,7 @@ export default function UserSettingsRoute(_props: Route.ComponentProps) {
     navigate(`/servers/${params.serverId}`);
   };
 
-  const handleUpdated = (user: any) => {
+  const handleUpdated = (user: User) => {
     useServerStore.getState().setUser(user);
   };
 

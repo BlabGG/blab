@@ -5,6 +5,9 @@ import { RoomWebSocket } from "../services/websocket/RoomWebSocket";
 import { haptic } from "../utils/haptic";
 import { logError } from "../utils/logger";
 
+/** Number of messages fetched per page — must match the server's page size. */
+const MESSAGES_PAGE_SIZE = 50;
+
 interface Options {
   roomId: string;
   api: ScopedApi;
@@ -32,7 +35,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
           onMarkRead(roomId, data[0].id);
           api.markRoomRead(roomId, data[0].id).catch(() => {});
         }
-        setHasMore(data.length === 50);
+        setHasMore(data.length === MESSAGES_PAGE_SIZE);
       } catch (e) {
         if (!controller.signal.aborted) logError("Messages.load", e);
       }
@@ -80,7 +83,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
         setMessages((prev) => [...older, ...prev]);
         shouldScroll.current = false;
       }
-      setHasMore(data.length === 50);
+      setHasMore(data.length === MESSAGES_PAGE_SIZE);
     } catch (e) {
       logError("Messages.loadOlder", e);
     }
