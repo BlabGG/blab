@@ -24,6 +24,9 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/mattn/go-sqlite3"
 
+	"github.com/redis/go-redis/v9"
+
+	"blab/server/internal/cache"
 	"blab/server/internal/config"
 	"blab/server/internal/handler"
 	"blab/server/internal/hub"
@@ -158,8 +161,38 @@ func main() {
 		}
 	}()
 
-	chatHub := hub.New()
-	globalHub := hub.NewGlobal()
+	// Initialise pub/sub and cache backends.
+	var (
+		chatHub    hub.RoomBroadcaster
+		globalHub  hub.GlobalBroadcaster
+		linkCache  cache.Cache
+		closeHubs  func() // called on shutdown for Redis subscriber goroutines
+	)
+	switch cfg.PubSubType {
+	case "redis":
+		opts, err := redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			log.Fatalf("parse REDIS_URL: %v", err)
+		}
+		rdb := redis.NewClient(opts)
+		if err := rdb.Ping(context.Background()).Err(); err != nil {
+			log.Fatalf("redis ping: %v", err)
+		}
+		rr := hub.NewRedisRoom(rdb)
+		rg := hub.NewRedisGlobal(rdb)
+		chatHub = rr
+		globalHub = rg
+		linkCache = cache.NewRedis(rdb, "blab:linkpreview:")
+		closeHubs = func() { rr.Close(); rg.Close(); rdb.Close() }
+		log.Println("Using Redis pub/sub backend")
+	default:
+		chatHub = hub.New()
+		globalHub = hub.NewGlobal()
+		linkCache = cache.NewMemory(1000)
+		closeHubs = func() {}
+		log.Println("Using in-memory pub/sub backend")
+	}
+
 	pushSender := push.NewSender(pushSubscriptionStore, globalHub, cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey)
 	roomHandler := handler.NewRoomHandler(roomStore, userStore, roleStore, lk, globalHub)
 	messageHandler := handler.NewMessageHandler(roomStore, messageStore, userStore, mentionStore, reactionStore, conversationStore, roleStore, chatHub, globalHub, pushSender)
@@ -175,7 +208,7 @@ func main() {
 	avatarHandler := handler.NewAvatarHandler(userStore, fileStorage)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(volumePrefsStore)
 	readPositionHandler := handler.NewReadPositionHandler(readPositionStore, roomStore, messageStore, conversationStore)
-	linkPreviewHandler := handler.NewLinkPreviewHandler()
+	linkPreviewHandler := handler.NewLinkPreviewHandler(linkCache)
 	pushHandler := handler.NewPushHandler(pushSubscriptionStore, cfg.VAPIDPublicKey)
 
 	r := chi.NewRouter()
@@ -306,6 +339,8 @@ func main() {
 
 	<-done
 	log.Println("Shutting down...")
+
+	closeHubs()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

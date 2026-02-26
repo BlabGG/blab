@@ -9,10 +9,10 @@ import (
 )
 
 type EventsHandler struct {
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewEventsHandler(g *hub.GlobalHub) *EventsHandler {
+func NewEventsHandler(g hub.GlobalBroadcaster) *EventsHandler {
 	return &EventsHandler{globalHub: g}
 }
 

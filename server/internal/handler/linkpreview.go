@@ -2,28 +2,22 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/net/html"
+
+	"blab/server/internal/cache"
 )
 
-const maxCacheEntries = 1000
-
 type LinkPreviewHandler struct {
-	mu    sync.RWMutex
-	cache map[string]cacheEntry
-}
-
-type cacheEntry struct {
-	data      linkPreviewData
-	expiresAt time.Time
+	cache cache.Cache
 }
 
 type linkPreviewData struct {
@@ -32,27 +26,8 @@ type linkPreviewData struct {
 	Image       string `json:"image"`
 }
 
-func NewLinkPreviewHandler() *LinkPreviewHandler {
-	h := &LinkPreviewHandler{
-		cache: make(map[string]cacheEntry),
-	}
-	go h.evictLoop()
-	return h
-}
-
-func (h *LinkPreviewHandler) evictLoop() {
-	ticker := time.NewTicker(10 * time.Minute)
-	defer ticker.Stop()
-	for range ticker.C {
-		now := time.Now()
-		h.mu.Lock()
-		for k, v := range h.cache {
-			if now.After(v.expiresAt) {
-				delete(h.cache, k)
-			}
-		}
-		h.mu.Unlock()
-	}
+func NewLinkPreviewHandler(c cache.Cache) *LinkPreviewHandler {
+	return &LinkPreviewHandler{cache: c}
 }
 
 func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) {
@@ -69,11 +44,9 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Check cache
-	h.mu.RLock()
-	entry, ok := h.cache[rawURL]
-	h.mu.RUnlock()
-	if ok && time.Now().Before(entry.expiresAt) {
-		writeJSON(w, http.StatusOK, entry.data)
+	if data, ok := h.cache.Get(rawURL); ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(data)
 		return
 	}
 
@@ -91,21 +64,9 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Cache the result
-	h.mu.Lock()
-	if len(h.cache) >= maxCacheEntries {
-		// Evict the entry with the earliest expiresAt
-		var oldestKey string
-		var oldestTime time.Time
-		for k, v := range h.cache {
-			if oldestKey == "" || v.expiresAt.Before(oldestTime) {
-				oldestKey = k
-				oldestTime = v.expiresAt
-			}
-		}
-		delete(h.cache, oldestKey)
+	if encoded, err := json.Marshal(data); err == nil {
+		h.cache.Set(rawURL, encoded, 1*time.Hour)
 	}
-	h.cache[rawURL] = cacheEntry{data: data, expiresAt: time.Now().Add(1 * time.Hour)}
-	h.mu.Unlock()
 
 	writeJSON(w, http.StatusOK, data)
 }

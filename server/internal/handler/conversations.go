@@ -16,10 +16,10 @@ type ConversationHandler struct {
 	convStore store.ConversationStore
 	roomStore store.RoomStore
 	userStore store.UserStore
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewConversationHandler(cs store.ConversationStore, rs store.RoomStore, us store.UserStore, g *hub.GlobalHub) *ConversationHandler {
+func NewConversationHandler(cs store.ConversationStore, rs store.RoomStore, us store.UserStore, g hub.GlobalBroadcaster) *ConversationHandler {
 	return &ConversationHandler{convStore: cs, roomStore: rs, userStore: us, globalHub: g}
 }
 

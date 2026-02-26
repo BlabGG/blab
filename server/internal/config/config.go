@@ -23,6 +23,9 @@ type Config struct {
 	MySQLPassword string
 	MySQLDatabase string
 
+	PubSubType string // "memory" (default) or "redis"
+	RedisURL   string // e.g. "redis://localhost:6379"
+
 	StorageType string // "local" (default) or "s3"
 	S3Bucket    string
 	S3Region    string
@@ -51,6 +54,9 @@ func Load() *Config {
 		MySQLUser:     getEnv("MYSQL_USER", ""),
 		MySQLPassword: getEnv("MYSQL_PASSWORD", ""),
 		MySQLDatabase: getEnv("MYSQL_DATABASE", "blab"),
+
+		PubSubType: getEnv("PUBSUB_TYPE", "memory"),
+		RedisURL:   getEnv("REDIS_URL", ""),
 
 		StorageType: getEnv("STORAGE_TYPE", "local"),
 		S3Bucket:    getEnv("S3_BUCKET", ""),
