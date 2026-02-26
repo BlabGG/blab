@@ -3,7 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"strings"
 
 	"github.com/redis/go-redis/v9"
@@ -49,7 +49,7 @@ func (r *RedisRoomBroadcaster) BroadcastEvent(roomID string, event RoomEvent) {
 		return
 	}
 	if err := r.rdb.Publish(r.ctx, roomChannelPrefix+roomID, data).Err(); err != nil {
-		log.Printf("redis room publish %s: %v", roomID, err)
+		slog.Warn("redis room publish", "room_id", roomID, "error", err)
 		// Fall back to local broadcast so the originating instance still works.
 		r.local.BroadcastEvent(roomID, event)
 	}
@@ -80,7 +80,7 @@ func (r *RedisRoomBroadcaster) subscribeLoop() {
 			roomID := strings.TrimPrefix(msg.Channel, roomChannelPrefix)
 			var event RoomEvent
 			if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
-				log.Printf("redis room unmarshal: %v", err)
+				slog.Warn("redis room unmarshal", "error", err)
 				continue
 			}
 			r.local.BroadcastEvent(roomID, event)

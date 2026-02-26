@@ -3,16 +3,18 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"blab/server/internal/hub"
 	authmw "blab/server/internal/middleware"
+	"blab/server/internal/model"
 	"blab/server/internal/push"
 	"blab/server/internal/store"
 )
@@ -82,7 +84,7 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		reactionMap, err := h.reactions.ListForMessages(msgIDs)
 		if err != nil {
-			log.Printf("list reactions: %v", err)
+			slog.Warn("list reactions", "error", err)
 		} else {
 			for _, m := range messages {
 				if r, ok := reactionMap[m.ID]; ok {
@@ -146,9 +148,22 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse @mentions from content
+	// Broadcast to room immediately (no mention data needed for room WS).
+	go h.hub.Broadcast(roomID, msg)
+
+	// Process mentions, global broadcast, and push notifications in the background
+	// to keep the HTTP response fast.
+	go h.processMessageBackground(msg, req.Content, roomID, room, user)
+
+	writeJSON(w, http.StatusCreated, msg)
+}
+
+// processMessageBackground resolves @user and @role mentions, sends the global
+// event broadcast (with mention data), and dispatches push notifications. It
+// runs outside the HTTP request path so the client gets a fast response.
+func (h *MessageHandler) processMessageBackground(msg *model.Message, content, roomID string, room *model.Room, user *model.User) {
 	var mentionedUserIDs []string
-	matches := mentionRegex.FindAllStringSubmatch(req.Content, -1)
+	matches := mentionRegex.FindAllStringSubmatch(content, -1)
 	if len(matches) > 0 {
 		msgSeq := extractMsgSeq(msg.ID)
 		seen := make(map[string]bool)
@@ -163,18 +178,18 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if err := h.mentions.Create(msg.ID, mentioned.ID, roomID, msgSeq); err != nil {
-				log.Printf("create mention: %v", err)
+				slog.Warn("create mention", "error", err)
 			}
 			mentionedUserIDs = append(mentionedUserIDs, mentioned.ID)
 		}
 	}
-	// Also check for @RoleName mentions
+	// Check for @RoleName mentions
 	allRoles, _ := h.roles.List()
 	for _, role := range allRoles {
 		if !role.Mentionable {
 			continue
 		}
-		if strings.Contains(req.Content, "@"+role.Name) {
+		if strings.Contains(content, "@"+role.Name) {
 			roleMembers, err := h.roles.GetMembers(role.ID)
 			if err != nil {
 				continue
@@ -195,23 +210,19 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				if err := h.mentions.Create(msg.ID, memberID, roomID, msgSeqForRole); err != nil {
-					log.Printf("create role mention: %v", err)
+					slog.Warn("create role mention", "error", err)
 				}
 				mentionedUserIDs = append(mentionedUserIDs, memberID)
 			}
 		}
 	}
 
-	msg.Mentions = mentionedUserIDs
-
-	go h.hub.Broadcast(roomID, msg)
-
-	truncated := req.Content
+	truncated := content
 	if len(truncated) > 100 {
 		truncated = truncated[:100] + "..."
 	}
 
-	go h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{
+	h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{
 		"roomId":   roomID,
 		"msgId":    msg.ID,
 		"userId":   user.ID,
@@ -219,57 +230,48 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		"mentions": mentionedUserIDs,
 	}})
 
-	// Send push notifications
+	// Send push notifications.
 	if h.pushSender != nil {
-		go func() {
-			truncated := req.Content
-			if len(truncated) > 100 {
-				truncated = truncated[:100] + "..."
+		if room.Type == "dm" {
+			memberIDs, err := h.conversations.GetMembers(roomID)
+			if err != nil {
+				return
 			}
-
-			if room.Type == "dm" {
-				memberIDs, err := h.conversations.GetMembers(roomID)
-				if err != nil {
-					return
-				}
-				var targets []string
-				for _, id := range memberIDs {
-					if id != user.ID {
-						targets = append(targets, id)
-					}
-				}
-				if len(targets) > 0 {
-					h.pushSender.SendToUsers(targets, push.Payload{
-						Type:   "dm",
-						Title:  "Message from " + user.Username,
-						Body:   truncated,
-						RoomID: roomID,
-						Tag:    "dm-" + roomID,
-						URL:    "/dm/" + roomID,
-					})
-				}
-			} else if len(mentionedUserIDs) > 0 {
-				var targets []string
-				for _, id := range mentionedUserIDs {
-					if id != user.ID {
-						targets = append(targets, id)
-					}
-				}
-				if len(targets) > 0 {
-					h.pushSender.SendToUsers(targets, push.Payload{
-						Type:   "mention",
-						Title:  "Mentioned in #" + room.Name,
-						Body:   truncated,
-						RoomID: roomID,
-						Tag:    "mention-" + roomID,
-						URL:    "/channels/" + room.Name,
-					})
+			var targets []string
+			for _, id := range memberIDs {
+				if id != user.ID {
+					targets = append(targets, id)
 				}
 			}
-		}()
+			if len(targets) > 0 {
+				h.pushSender.SendToUsers(targets, push.Payload{
+					Type:   "dm",
+					Title:  "Message from " + user.Username,
+					Body:   truncated,
+					RoomID: roomID,
+					Tag:    "dm-" + roomID,
+					URL:    "/dm/" + roomID,
+				})
+			}
+		} else if len(mentionedUserIDs) > 0 {
+			var targets []string
+			for _, id := range mentionedUserIDs {
+				if id != user.ID {
+					targets = append(targets, id)
+				}
+			}
+			if len(targets) > 0 {
+				h.pushSender.SendToUsers(targets, push.Payload{
+					Type:   "mention",
+					Title:  "Mentioned in #" + room.Name,
+					Body:   truncated,
+					RoomID: roomID,
+					Tag:    "mention-" + roomID,
+					URL:    "/channels/" + room.Name,
+				})
+			}
+		}
 	}
-
-	writeJSON(w, http.StatusCreated, msg)
 }
 
 func (h *MessageHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) {
@@ -363,14 +365,27 @@ func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Requ
 
 	ws, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("websocket upgrade: %v", err)
+		slog.Error("room websocket upgrade", "error", err)
 		return
 	}
+
+	wsSetReadDeadline(ws)
 
 	conn := hub.WrapConn(ws)
 	h.hub.Subscribe(roomID, conn)
 
-	// Read pump: blocks until client disconnects or error.
+	// Ping ticker: sends pings to detect dead connections.
+	go func() {
+		ticker := time.NewTicker(wsPingPeriod)
+		defer ticker.Stop()
+		for range ticker.C {
+			if err := conn.WritePing(); err != nil {
+				return
+			}
+		}
+	}()
+
+	// Read pump: blocks until client disconnects or read deadline expires.
 	go func() {
 		defer func() {
 			h.hub.Unsubscribe(roomID, conn)

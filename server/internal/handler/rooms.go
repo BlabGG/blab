@@ -3,7 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -80,7 +80,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	if req.Type == "voice" {
 		if _, err := h.lk.CreateRoom(r.Context(), req.Name); err != nil {
-			log.Printf("livekit CreateRoom(%q): %v", req.Name, err)
+			slog.Error("livekit create room", "name", req.Name, "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to create livekit room: "+err.Error())
 			return
 		}
@@ -88,7 +88,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	room, err := h.store.Create(req.Name, req.Type, req.CategoryID)
 	if err != nil {
-		log.Printf("store CreateRoom(%q, %q, %q): %v", req.Name, req.Type, req.CategoryID, err)
+		slog.Error("store create room", "name", req.Name, "type", req.Type, "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to create room: "+err.Error())
 		return
 	}

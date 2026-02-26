@@ -2,9 +2,9 @@ package push
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
-	"sync"
+	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
@@ -26,6 +26,7 @@ type Sender struct {
 	globalHub     hub.GlobalBroadcaster
 	vapidPubKey   string
 	vapidPrivKey  string
+	httpClient    *http.Client
 }
 
 func NewSender(subs store.PushSubscriptionStore, gh hub.GlobalBroadcaster, pubKey, privKey string) *Sender {
@@ -34,6 +35,7 @@ func NewSender(subs store.PushSubscriptionStore, gh hub.GlobalBroadcaster, pubKe
 		globalHub:     gh,
 		vapidPubKey:   pubKey,
 		vapidPrivKey:  privKey,
+		httpClient:    &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -46,7 +48,7 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 	// the notification based on whether the app is focused.
 	subs, err := s.subscriptions.ListForUsers(userIDs)
 	if err != nil {
-		log.Printf("push: list subscriptions: %v", err)
+		slog.Warn("push: list subscriptions", "error", err)
 		return
 	}
 	if len(subs) == 0 {
@@ -55,15 +57,12 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 
 	data, err := json.Marshal(payload)
 	if err != nil {
-		log.Printf("push: marshal payload: %v", err)
+		slog.Warn("push: marshal payload", "error", err)
 		return
 	}
 
-	var wg sync.WaitGroup
 	for _, sub := range subs {
-		wg.Add(1)
 		go func(sub store.PushSubscription) {
-			defer wg.Done()
 			resp, err := webpush.SendNotification(data, &webpush.Subscription{
 				Endpoint: sub.Endpoint,
 				Keys: webpush.Keys{
@@ -74,9 +73,10 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 				VAPIDPublicKey:  s.vapidPubKey,
 				VAPIDPrivateKey: s.vapidPrivKey,
 				Subscriber:      "mailto:support@blab.gg",
+				HTTPClient:      s.httpClient,
 			})
 			if err != nil {
-				log.Printf("push: send to %s: %v", sub.Endpoint, err)
+				slog.Warn("push: send", "endpoint", sub.Endpoint, "error", err)
 				return
 			}
 			defer resp.Body.Close()
@@ -85,5 +85,4 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 			}
 		}(sub)
 	}
-	wg.Wait()
 }
