@@ -40,7 +40,7 @@ export default defineConfig({
 
   webServer: [
     {
-      command: `mkdir -p ${path.dirname(dbPath)} && DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} CGO_ENABLED=1 go run ./cmd/server`,
+      command: `mkdir -p ${path.dirname(dbPath)} && DATABASE_PATH=${dbPath} PORT=${SERVER_PORT} RATE_LIMIT=false CGO_ENABLED=1 go run ./cmd/server`,
       cwd: '../server',
       port: SERVER_PORT,
       reuseExistingServer: !CI,
