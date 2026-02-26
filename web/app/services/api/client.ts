@@ -116,6 +116,22 @@ export class ServerApiClient {
     }
     return res.json();
   }
+
+  static async createHostedServer(
+    hostingApiUrl: string, subdomain: string, name: string,
+  ): Promise<{ url: string; name: string }> {
+    const base = hostingApiUrl.replace(/\/+$/, "");
+    const res = await fetch(`${base}/api/servers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subdomain, name }),
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`API error ${res.status}: ${body}`);
+    }
+    return res.json();
+  }
 }
 
 // ─── Scoped API functions ───

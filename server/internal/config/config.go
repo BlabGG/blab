@@ -23,8 +23,9 @@ type Config struct {
 	MySQLPassword string
 	MySQLDatabase string
 
-	PubSubType string // "memory" (default) or "redis"
-	RedisURL   string // e.g. "redis://localhost:6379"
+	PubSubType     string // "memory" (default) or "redis"
+	RedisURL       string // e.g. "redis://localhost:6379"
+	RedisKeyPrefix string // prefix for all Redis keys, default "blab:"
 
 	LogLevel         string // "debug", "info", "warn", "error"
 	RateLimitEnabled bool
@@ -36,6 +37,9 @@ type Config struct {
 	S3SecretKey string
 	S3Endpoint  string // optional, for S3-compatible services (MinIO, R2, etc.)
 	S3CDNUrl    string // optional, custom base URL for public access
+	S3KeyPrefix string // optional, prefix for all S3 object keys
+
+	LiveKitRoomPrefix string // optional, prefix for LiveKit room names
 }
 
 func Load() *Config {
@@ -61,8 +65,9 @@ func Load() *Config {
 		LogLevel:         getEnv("LOG_LEVEL", "info"),
 		RateLimitEnabled: getEnv("RATE_LIMIT", "true") == "true",
 
-		PubSubType: getEnv("PUBSUB_TYPE", "memory"),
-		RedisURL:   getEnv("REDIS_URL", ""),
+		PubSubType:     getEnv("PUBSUB_TYPE", "memory"),
+		RedisURL:       getEnv("REDIS_URL", ""),
+		RedisKeyPrefix: getEnv("REDIS_KEY_PREFIX", "blab:"),
 
 		StorageType: getEnv("STORAGE_TYPE", "local"),
 		S3Bucket:    getEnv("S3_BUCKET", ""),
@@ -71,6 +76,9 @@ func Load() *Config {
 		S3SecretKey: getEnv("S3_SECRET_KEY", ""),
 		S3Endpoint:  getEnv("S3_ENDPOINT", ""),
 		S3CDNUrl:    getEnv("S3_CDN_URL", ""),
+		S3KeyPrefix: getEnv("S3_KEY_PREFIX", ""),
+
+		LiveKitRoomPrefix: getEnv("LIVEKIT_ROOM_PREFIX", ""),
 	}
 }
 

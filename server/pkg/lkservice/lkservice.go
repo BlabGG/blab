@@ -10,18 +10,20 @@ import (
 )
 
 type Service struct {
-	apiKey    string
-	apiSecret string
-	wsURL     string
+	apiKey     string
+	apiSecret  string
+	wsURL      string
+	roomPrefix string
 	roomClient *lksdk.RoomServiceClient
 }
 
-func New(host, apiKey, apiSecret, wsURL string) *Service {
+func New(host, apiKey, apiSecret, wsURL, roomPrefix string) *Service {
 	roomClient := lksdk.NewRoomServiceClient(host, apiKey, apiSecret)
 	return &Service{
 		apiKey:     apiKey,
 		apiSecret:  apiSecret,
 		wsURL:      wsURL,
+		roomPrefix: roomPrefix,
 		roomClient: roomClient,
 	}
 }
@@ -34,7 +36,7 @@ func (s *Service) CreateToken(roomName, identity string) (string, error) {
 	at := auth.NewAccessToken(s.apiKey, s.apiSecret)
 	grant := &auth.VideoGrant{
 		RoomJoin: true,
-		Room:     roomName,
+		Room:     s.roomPrefix + roomName,
 	}
 	at.SetVideoGrant(grant).
 		SetIdentity(identity).
@@ -45,20 +47,20 @@ func (s *Service) CreateToken(roomName, identity string) (string, error) {
 
 func (s *Service) CreateRoom(ctx context.Context, name string) (*livekit.Room, error) {
 	return s.roomClient.CreateRoom(ctx, &livekit.CreateRoomRequest{
-		Name: name,
+		Name: s.roomPrefix + name,
 	})
 }
 
 func (s *Service) DeleteRoom(ctx context.Context, name string) error {
 	_, err := s.roomClient.DeleteRoom(ctx, &livekit.DeleteRoomRequest{
-		Room: name,
+		Room: s.roomPrefix + name,
 	})
 	return err
 }
 
 func (s *Service) ListParticipants(ctx context.Context, roomName string) ([]*livekit.ParticipantInfo, error) {
 	res, err := s.roomClient.ListParticipants(ctx, &livekit.ListParticipantsRequest{
-		Room: roomName,
+		Room: s.roomPrefix + roomName,
 	})
 	if err != nil {
 		return nil, err

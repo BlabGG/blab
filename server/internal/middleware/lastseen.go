@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"blab/server/internal/store"
+	"github.com/dlett/blab/server/internal/store"
 )
 
 // LastSeenDebouncer wraps a UserStore and ensures TouchLastSeen is called

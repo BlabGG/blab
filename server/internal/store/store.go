@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 var ErrNotFound = errors.New("not found")

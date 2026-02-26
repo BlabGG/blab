@@ -6,6 +6,8 @@ import { useMultiServerStore } from "../../stores/multiServerStore";
 import { encodeServerUrl } from "../../utils/serverUrl";
 import { modalCard, primaryButton, secondaryButton } from "../../styles/shared";
 
+const HOSTING_API_URL = import.meta.env.VITE_HOSTING_API_URL as string | undefined;
+
 interface Props {
   onClose: () => void;
   isInitial?: boolean;
@@ -28,11 +30,20 @@ function isSafeInternalPath(path: string): boolean {
   return true;
 }
 
+function isValidSubdomain(value: string): boolean {
+  if (value.length < 3 || value.length > 63) return false;
+  if (/^-|-$/.test(value)) return false;
+  return /^[a-z0-9-]+$/.test(value);
+}
+
 export default function AddServerModal({ onClose, isInitial, initialServerUrl, returnPath }: Props) {
   const addServer = useMultiServerStore((s) => s.addServer);
   const navigate = useNavigate();
   const hasKnownServer = !!initialServerUrl;
-  const [step, setStep] = useState<"url" | "auth">(hasKnownServer ? "auth" : "url");
+  const showHosting = !!HOSTING_API_URL;
+  const [step, setStep] = useState<"choose" | "url" | "create" | "auth">(
+    hasKnownServer ? "auth" : showHosting ? "choose" : "url",
+  );
   const [serverUrl, setServerUrl] = useState(initialServerUrl ?? "");
   const [serverName, setServerName] = useState(initialServerUrl ? getDefaultServerName(initialServerUrl) : "");
   const [error, setError] = useState("");
@@ -42,6 +53,10 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+
+  // Create server state
+  const [subdomain, setSubdomain] = useState("");
+  const [newServerName, setNewServerName] = useState("");
 
   const safeReturnPath = useMemo(() => {
     if (!returnPath) return undefined;
@@ -132,17 +147,107 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
     }
   };
 
+  const handleCreateServer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const trimmed = subdomain.trim().toLowerCase();
+    if (!isValidSubdomain(trimmed)) {
+      setError("Subdomain must be 3-63 characters, lowercase letters, numbers, and hyphens only. No leading or trailing hyphens.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await ServerApiClient.createHostedServer(
+        HOSTING_API_URL!,
+        trimmed,
+        newServerName.trim() || trimmed,
+      );
+      // Navigate to the new server's URL for normal signup
+      setServerUrl(result.url);
+      setServerName(result.name);
+      setStep("auth");
+      setMode("signup");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create server");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const valid =
     username.trim().length >= 1 &&
     username.trim().length <= 32 &&
     password.length >= 6;
 
+  const createValid =
+    subdomain.trim().length >= 3 &&
+    isValidSubdomain(subdomain.trim().toLowerCase());
+
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-        {step === "url" ? (
+        {step === "choose" ? (
+          <div style={styles.form}>
+            <h2 style={styles.title}>Get Started</h2>
+            <p style={styles.subtitle}>Create a new server or join an existing one</p>
+            <button
+              type="button"
+              onClick={() => { setStep("create"); setError(""); }}
+              style={styles.button}
+            >
+              Create a Server
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStep("url"); setError(""); }}
+              style={styles.outlineButton}
+            >
+              Join a Server
+            </button>
+            {!isInitial && (
+              <button type="button" onClick={onClose} style={styles.cancelBtn}>
+                Cancel
+              </button>
+            )}
+          </div>
+        ) : step === "create" ? (
+          <form onSubmit={handleCreateServer} style={styles.form}>
+            <h2 style={styles.title}>Create a Server</h2>
+            <p style={styles.subtitle}>Choose a subdomain for your server</p>
+            <div>
+              <input
+                type="text"
+                value={newServerName}
+                onChange={(e) => setNewServerName(e.target.value)}
+                placeholder="Server name"
+                style={styles.input}
+              />
+            </div>
+            <div>
+              <div style={styles.subdomainRow}>
+                <input
+                  type="text"
+                  value={subdomain}
+                  onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                  placeholder="my-team"
+                  autoFocus
+                  maxLength={63}
+                  style={{ ...styles.input, flex: 1 }}
+                />
+                <span style={styles.subdomainSuffix}>.blab.app</span>
+              </div>
+            </div>
+            {error && <p style={styles.error}>{error}</p>}
+            <button type="submit" disabled={!createValid || loading} style={styles.button}>
+              {loading ? "Creating..." : "Create Server"}
+            </button>
+            <button type="button" onClick={() => { setStep("choose"); setError(""); }} style={styles.cancelBtn}>
+              Back
+            </button>
+          </form>
+        ) : step === "url" ? (
           <form onSubmit={handleProbe} style={styles.form}>
-            <h2 style={styles.title}>Add a Server</h2>
+            <h2 style={styles.title}>Join a Server</h2>
             <p style={styles.subtitle}>Enter the URL of a Blab server</p>
             <input
               type="text"
@@ -156,11 +261,15 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
             <button type="submit" disabled={!serverUrl.trim() || loading} style={styles.button}>
               {loading ? "Connecting..." : "Connect"}
             </button>
-            {!isInitial && (
+            {showHosting ? (
+              <button type="button" onClick={() => { setStep("choose"); setError(""); }} style={styles.cancelBtn}>
+                Back
+              </button>
+            ) : !isInitial ? (
               <button type="button" onClick={onClose} style={styles.cancelBtn}>
                 Cancel
               </button>
-            )}
+            ) : null}
           </form>
         ) : (
           <form onSubmit={handleAuth} style={styles.form}>
@@ -214,7 +323,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
               )}
             </p>
             {!hasKnownServer && (
-              <button type="button" onClick={() => { setStep("url"); setError(""); }} style={styles.cancelBtn}>
+              <button type="button" onClick={() => { setStep(showHosting ? "choose" : "url"); setError(""); }} style={styles.cancelBtn}>
                 Back
               </button>
             )}
@@ -250,7 +359,10 @@ const styles: Record<string, React.CSSProperties> = {
   remember: { display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--font-size-md)", color: "var(--text-muted)", cursor: "pointer" },
   error: { color: "var(--danger)", fontSize: "var(--font-size-sm)", textAlign: "center" },
   button: { ...primaryButton, padding: "11px 20px", fontSize: 15 },
+  outlineButton: { ...secondaryButton, padding: "11px 20px", fontSize: 15, textAlign: "center" },
   cancelBtn: { ...secondaryButton, background: "none", border: "none", color: "var(--text-muted)", textAlign: "center" },
   toggle: { textAlign: "center", fontSize: "var(--font-size-sm)", color: "var(--text-muted)" },
   link: { background: "none", color: "var(--accent)", padding: 0, fontSize: "var(--font-size-sm)", textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
+  subdomainRow: { display: "flex", alignItems: "center", gap: 6 },
+  subdomainSuffix: { color: "var(--text-muted)", fontSize: "var(--font-size-md)", whiteSpace: "nowrap" },
 };
