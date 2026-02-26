@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SavedServer } from "../../types";
 import { ServerApiClient } from "../../services/api/client";
@@ -7,6 +7,29 @@ import { encodeServerUrl } from "../../utils/serverUrl";
 import { modalCard, primaryButton, secondaryButton } from "../../styles/shared";
 
 const HOSTING_API_URL = import.meta.env.VITE_HOSTING_API_URL as string | undefined;
+const HOSTING_ENABLED_ENV = import.meta.env.VITE_HOSTING_ENABLED as string | undefined;
+const HOSTING_BASE_DOMAIN = (import.meta.env.VITE_HOSTING_BASE_DOMAIN as string | undefined) || "blab.gg";
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+const reservedSubdomains = new Set([
+  "www",
+  "api",
+  "admin",
+  "mail",
+  "ftp",
+  "smtp",
+  "pop",
+  "imap",
+  "app",
+  "dashboard",
+  "status",
+  "help",
+  "support",
+  "billing",
+  "docs",
+  "blog",
+]);
 
 interface Props {
   onClose: () => void;
@@ -36,11 +59,47 @@ function isValidSubdomain(value: string): boolean {
   return /^[a-z0-9-]+$/.test(value);
 }
 
+function slugifySubdomain(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-\s]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63);
+}
+
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function parseCreateError(error: unknown): string {
+  if (!(error instanceof Error)) return "Failed to create server";
+  const match = error.message.match(/API error \d+:\s*(.*)$/s);
+  const body = match?.[1]?.trim();
+  if (!body) return error.message;
+
+  try {
+    const payload = JSON.parse(body) as { error?: string };
+    if (typeof payload.error === "string" && payload.error.length > 0) {
+      return payload.error;
+    }
+  } catch {
+    // Show raw body if it is not JSON.
+  }
+
+  return body;
+}
+
 export default function AddServerModal({ onClose, isInitial, initialServerUrl, returnPath }: Props) {
   const addServer = useMultiServerStore((s) => s.addServer);
   const navigate = useNavigate();
   const hasKnownServer = !!initialServerUrl;
-  const showHosting = !!HOSTING_API_URL;
+  const showHosting =
+    HOSTING_ENABLED_ENV === "true" ||
+    (HOSTING_ENABLED_ENV !== "false" && !!HOSTING_API_URL);
+  const requiresTurnstile = !!TURNSTILE_SITE_KEY;
   const [step, setStep] = useState<"choose" | "url" | "create" | "auth">(
     hasKnownServer ? "auth" : showHosting ? "choose" : "url",
   );
@@ -55,8 +114,15 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
   const [rememberMe, setRememberMe] = useState(false);
 
   // Create server state
+  const [createEmail, setCreateEmail] = useState("");
   const [subdomain, setSubdomain] = useState("");
   const [newServerName, setNewServerName] = useState("");
+  const [createAdminUsername, setCreateAdminUsername] = useState("");
+  const [createAdminPassword, setCreateAdminPassword] = useState("");
+  const [subdomainEdited, setSubdomainEdited] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileElementRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetRef = useRef<string | number | null>(null);
 
   const safeReturnPath = useMemo(() => {
     if (!returnPath) return undefined;
@@ -87,6 +153,58 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
     };
   }, [hasKnownServer, initialServerUrl]);
 
+  useEffect(() => {
+    if (step !== "create" || !requiresTurnstile) {
+      return;
+    }
+
+    const renderTurnstile = () => {
+      const api = (window as typeof window & { turnstile?: any }).turnstile;
+      if (!api || !turnstileElementRef.current) {
+        return;
+      }
+
+      if (turnstileWidgetRef.current != null) {
+        api.reset(turnstileWidgetRef.current);
+        return;
+      }
+
+      turnstileWidgetRef.current = api.render(turnstileElementRef.current, {
+        sitekey: TURNSTILE_SITE_KEY!,
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      "script[data-turnstile-script='true']",
+    );
+    if ((window as typeof window & { turnstile?: any }).turnstile) {
+      renderTurnstile();
+      return;
+    }
+
+    if (existing) {
+      existing.addEventListener("load", renderTurnstile, { once: true });
+      return () => {
+        existing.removeEventListener("load", renderTurnstile);
+      };
+    }
+
+    const script = document.createElement("script");
+    script.src = TURNSTILE_SCRIPT;
+    script.async = true;
+    script.defer = true;
+    script.dataset.turnstileScript = "true";
+    script.addEventListener("load", renderTurnstile, { once: true });
+    document.head.append(script);
+
+    return () => {
+      script.removeEventListener("load", renderTurnstile);
+    };
+  }, [requiresTurnstile, step]);
+
   const handleProbe = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -101,6 +219,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
       setServerUrl(url);
       setServerName(info.name);
       setStep("auth");
+      setMode("login");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect to server");
     } finally {
@@ -150,25 +269,70 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
   const handleCreateServer = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!HOSTING_API_URL) {
+      setError("Hosting is unavailable right now.");
+      return;
+    }
+
+    const normalizedEmail = createEmail.trim().toLowerCase();
+    const normalizedName = newServerName.trim();
     const trimmed = subdomain.trim().toLowerCase();
+    const normalizedAdminUsername = createAdminUsername.trim();
+
+    if (!isValidEmail(normalizedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (normalizedName.length < 1 || normalizedName.length > 255) {
+      setError("Server name must be between 1 and 255 characters.");
+      return;
+    }
     if (!isValidSubdomain(trimmed)) {
       setError("Subdomain must be 3-63 characters, lowercase letters, numbers, and hyphens only. No leading or trailing hyphens.");
       return;
     }
+    if (reservedSubdomains.has(trimmed)) {
+      setError("That subdomain is reserved.");
+      return;
+    }
+    if (normalizedAdminUsername.length < 1 || normalizedAdminUsername.length > 32) {
+      setError("Admin username must be between 1 and 32 characters.");
+      return;
+    }
+    if (createAdminPassword.length < 6) {
+      setError("Admin password must be at least 6 characters.");
+      return;
+    }
+    if (requiresTurnstile && !turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
+
     setLoading(true);
     try {
       const result = await ServerApiClient.createHostedServer(
-        HOSTING_API_URL!,
-        trimmed,
-        newServerName.trim() || trimmed,
+        HOSTING_API_URL,
+        {
+          email: normalizedEmail,
+          name: normalizedName,
+          subdomain: trimmed,
+          adminUsername: normalizedAdminUsername,
+          adminPassword: createAdminPassword,
+          turnstileToken: requiresTurnstile ? turnstileToken : undefined,
+        },
       );
-      // Navigate to the new server's URL for normal signup
+
       setServerUrl(result.url);
       setServerName(result.name);
+      setUsername(normalizedAdminUsername);
+      setPassword(createAdminPassword);
+      setRememberMe(true);
       setStep("auth");
-      setMode("signup");
+      setMode("login");
+      setTurnstileToken("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create server");
+      setError(parseCreateError(err));
     } finally {
       setLoading(false);
     }
@@ -180,8 +344,16 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
     password.length >= 6;
 
   const createValid =
+    isValidEmail(createEmail.trim().toLowerCase()) &&
+    newServerName.trim().length > 0 &&
+    newServerName.trim().length <= 255 &&
     subdomain.trim().length >= 3 &&
-    isValidSubdomain(subdomain.trim().toLowerCase());
+    isValidSubdomain(subdomain.trim().toLowerCase()) &&
+    !reservedSubdomains.has(subdomain.trim().toLowerCase()) &&
+    createAdminUsername.trim().length >= 1 &&
+    createAdminUsername.trim().length <= 32 &&
+    createAdminPassword.length >= 6 &&
+    (!requiresTurnstile || turnstileToken.length > 0);
 
   return (
     <div style={styles.overlay} onClick={onClose}>
@@ -189,20 +361,26 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
         {step === "choose" ? (
           <div style={styles.form}>
             <h2 style={styles.title}>Get Started</h2>
-            <p style={styles.subtitle}>Create a new server or join an existing one</p>
+            <p style={styles.subtitle}>Join an existing server or create a hosted one.</p>
             <button
               type="button"
-              onClick={() => { setStep("create"); setError(""); }}
+              onClick={() => {
+                setStep("url");
+                setError("");
+              }}
               style={styles.button}
             >
-              Create a Server
+              Join Existing Server
             </button>
             <button
               type="button"
-              onClick={() => { setStep("url"); setError(""); }}
+              onClick={() => {
+                setStep("create");
+                setError("");
+              }}
               style={styles.outlineButton}
             >
-              Join a Server
+              Create with Blab Hosting
             </button>
             {!isInitial && (
               <button type="button" onClick={onClose} style={styles.cancelBtn}>
@@ -212,13 +390,29 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
           </div>
         ) : step === "create" ? (
           <form onSubmit={handleCreateServer} style={styles.form}>
-            <h2 style={styles.title}>Create a Server</h2>
-            <p style={styles.subtitle}>Choose a subdomain for your server</p>
+            <h2 style={styles.title}>Create with Blab Hosting</h2>
+            <p style={styles.subtitle}>Set up your server and super admin account.</p>
+            <div>
+              <input
+                type="email"
+                value={createEmail}
+                onChange={(e) => setCreateEmail(e.target.value)}
+                placeholder="Email"
+                autoComplete="email"
+                style={styles.input}
+              />
+            </div>
             <div>
               <input
                 type="text"
                 value={newServerName}
-                onChange={(e) => setNewServerName(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setNewServerName(value);
+                  if (!subdomainEdited) {
+                    setSubdomain(slugifySubdomain(value));
+                  }
+                }}
                 placeholder="Server name"
                 style={styles.input}
               />
@@ -228,20 +422,53 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                 <input
                   type="text"
                   value={subdomain}
-                  onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                  onChange={(e) => {
+                    setSubdomainEdited(true);
+                    setSubdomain(slugifySubdomain(e.target.value));
+                  }}
                   placeholder="my-team"
-                  autoFocus
+                  autoComplete="off"
                   maxLength={63}
                   style={{ ...styles.input, flex: 1 }}
                 />
-                <span style={styles.subdomainSuffix}>.blab.app</span>
+                <span style={styles.subdomainSuffix}>.{HOSTING_BASE_DOMAIN}</span>
               </div>
             </div>
+            <div>
+              <input
+                type="text"
+                value={createAdminUsername}
+                onChange={(e) => setCreateAdminUsername(e.target.value)}
+                placeholder="Initial super admin username"
+                autoComplete="username"
+                maxLength={32}
+                style={styles.input}
+              />
+            </div>
+            <div>
+              <input
+                type="password"
+                value={createAdminPassword}
+                onChange={(e) => setCreateAdminPassword(e.target.value)}
+                placeholder="Initial super admin password"
+                autoComplete="new-password"
+                style={styles.input}
+              />
+            </div>
+            {requiresTurnstile ? <div ref={turnstileElementRef} style={styles.turnstile} /> : null}
             {error && <p style={styles.error}>{error}</p>}
             <button type="submit" disabled={!createValid || loading} style={styles.button}>
               {loading ? "Creating..." : "Create Server"}
             </button>
-            <button type="button" onClick={() => { setStep("choose"); setError(""); }} style={styles.cancelBtn}>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("choose");
+                setError("");
+                setTurnstileToken("");
+              }}
+              style={styles.cancelBtn}
+            >
               Back
             </button>
           </form>
@@ -365,4 +592,5 @@ const styles: Record<string, React.CSSProperties> = {
   link: { background: "none", color: "var(--accent)", padding: 0, fontSize: "var(--font-size-sm)", textDecoration: "underline", cursor: "pointer", border: "none", borderRadius: 0 },
   subdomainRow: { display: "flex", alignItems: "center", gap: 6 },
   subdomainSuffix: { color: "var(--text-muted)", fontSize: "var(--font-size-md)", whiteSpace: "nowrap" },
+  turnstile: { display: "flex", justifyContent: "center", minHeight: 65 },
 };
