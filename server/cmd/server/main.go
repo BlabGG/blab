@@ -43,8 +43,25 @@ var migrationsFS embed.FS
 //go:embed mysql_migrations
 var mysqlMigrationsFS embed.FS
 
+func parseLogLevel(s string) slog.Level {
+	switch s {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
 func main() {
 	cfg := config.Load()
+
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+		Level: parseLogLevel(cfg.LogLevel),
+	})))
 
 	var db *sql.DB
 	var err error
