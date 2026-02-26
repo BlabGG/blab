@@ -11,19 +11,20 @@ import (
 )
 
 type MySQLMessageStore struct {
-	db *sql.DB
+	db       *sql.DB
+	serverID int64
 }
 
-func NewMySQLMessageStore(db *sql.DB) *MySQLMessageStore {
-	return &MySQLMessageStore{db: db}
+func NewMySQLMessageStore(db *sql.DB, serverID int64) *MySQLMessageStore {
+	return &MySQLMessageStore{db: db, serverID: serverID}
 }
 
 func (s *MySQLMessageStore) Create(roomID, userID, content string) (*model.Message, error) {
 	now := time.Now()
 
 	res, err := s.db.Exec(
-		"INSERT INTO messages (room_id, user_id, content, created_at) VALUES (?, ?, ?, ?)",
-		roomID, userID, content, now,
+		"INSERT INTO messages (server_id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?)",
+		s.serverID, roomID, userID, content, now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("insert message: %w", err)
@@ -33,7 +34,7 @@ func (s *MySQLMessageStore) Create(roomID, userID, content string) (*model.Messa
 	id := strconv.FormatInt(autoID, 10)
 
 	var username string
-	err = s.db.QueryRow("SELECT username FROM users WHERE id = ?", userID).Scan(&username)
+	err = s.db.QueryRow("SELECT username FROM users WHERE server_id = ? AND id = ?", s.serverID, userID).Scan(&username)
 	if err != nil {
 		return nil, fmt.Errorf("get username: %w", err)
 	}
@@ -57,23 +58,23 @@ func (s *MySQLMessageStore) List(roomID string, before string, limit int) ([]*mo
 			`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 			 FROM messages m
 			 JOIN users u ON u.id = m.user_id
-			 WHERE m.room_id = ?
+			 WHERE m.server_id = ? AND m.room_id = ?
 			 ORDER BY m.created_at DESC, m.id DESC
 			 LIMIT ?`,
-			roomID, limit,
+			s.serverID, roomID, limit,
 		)
 	} else {
 		rows, err = s.db.Query(
 			`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 			 FROM messages m
 			 JOIN users u ON u.id = m.user_id
-			 WHERE m.room_id = ?
+			 WHERE m.server_id = ? AND m.room_id = ?
 			   AND (m.created_at < (SELECT created_at FROM messages WHERE id = ?)
 			        OR (m.created_at = (SELECT created_at FROM messages WHERE id = ?)
 			            AND m.id < (SELECT id FROM messages WHERE id = ?)))
 			 ORDER BY m.created_at DESC, m.id DESC
 			 LIMIT ?`,
-			roomID, before, before, before, limit,
+			s.serverID, roomID, before, before, before, limit,
 		)
 	}
 	if err != nil {
@@ -104,7 +105,7 @@ func (s *MySQLMessageStore) Get(id string) (*model.Message, error) {
 		`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 		 FROM messages m
 		 JOIN users u ON u.id = m.user_id
-		 WHERE m.id = ?`, id,
+		 WHERE m.server_id = ? AND m.id = ?`, s.serverID, id,
 	).Scan(&msg.ID, &msg.RoomID, &msg.UserID, &msg.Username, &msg.Content, &msg.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -116,7 +117,7 @@ func (s *MySQLMessageStore) Get(id string) (*model.Message, error) {
 }
 
 func (s *MySQLMessageStore) Delete(id string) error {
-	res, err := s.db.Exec("DELETE FROM messages WHERE id = ?", id)
+	res, err := s.db.Exec("DELETE FROM messages WHERE server_id = ? AND id = ?", s.serverID, id)
 	if err != nil {
 		return fmt.Errorf("delete message: %w", err)
 	}
@@ -133,18 +134,19 @@ func (s *MySQLMessageStore) LatestIDs(roomIDs []string) (map[string]string, erro
 	}
 
 	placeholders := make([]string, len(roomIDs))
-	args := make([]interface{}, len(roomIDs))
+	args := make([]interface{}, 0, len(roomIDs)+1)
+	args = append(args, s.serverID)
 	for i, id := range roomIDs {
 		placeholders[i] = "?"
-		args[i] = id
+		args = append(args, id)
 	}
 
 	query := fmt.Sprintf(
 		`SELECT room_id, id FROM messages
-		 WHERE id IN (
-		   SELECT MAX(id) FROM messages WHERE room_id IN (%s) GROUP BY room_id
+		 WHERE server_id = ? AND id IN (
+		   SELECT MAX(id) FROM messages WHERE server_id = %d AND room_id IN (%s) GROUP BY room_id
 		 )`,
-		strings.Join(placeholders, ","),
+		s.serverID, strings.Join(placeholders, ","),
 	)
 
 	rows, err := s.db.Query(query, args...)

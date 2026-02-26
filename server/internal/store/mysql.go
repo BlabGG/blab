@@ -10,18 +10,19 @@ import (
 )
 
 type MySQLRoomStore struct {
-	db *sql.DB
+	db       *sql.DB
+	serverID int64
 }
 
-func NewMySQLRoomStore(db *sql.DB) *MySQLRoomStore {
-	return &MySQLRoomStore{db: db}
+func NewMySQLRoomStore(db *sql.DB, serverID int64) *MySQLRoomStore {
+	return &MySQLRoomStore{db: db, serverID: serverID}
 }
 
 func (s *MySQLRoomStore) Create(name string, roomType string, categoryID string) (*model.Room, error) {
 	now := time.Now()
 
 	var position int
-	err := s.db.QueryRow("SELECT COALESCE(MAX(position), 0) + 1 FROM rooms").Scan(&position)
+	err := s.db.QueryRow("SELECT COALESCE(MAX(position), 0) + 1 FROM rooms WHERE server_id = ?", s.serverID).Scan(&position)
 	if err != nil {
 		return nil, fmt.Errorf("get max position: %w", err)
 	}
@@ -31,7 +32,7 @@ func (s *MySQLRoomStore) Create(name string, roomType string, categoryID string)
 		catIDArg = categoryID
 	}
 
-	res, err := s.db.Exec("INSERT INTO rooms (name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?)", name, roomType, position, catIDArg, now)
+	res, err := s.db.Exec("INSERT INTO rooms (server_id, name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", s.serverID, name, roomType, position, catIDArg, now)
 	if err != nil {
 		return nil, fmt.Errorf("insert room: %w", err)
 	}
@@ -43,7 +44,7 @@ func (s *MySQLRoomStore) Create(name string, roomType string, categoryID string)
 }
 
 func (s *MySQLRoomStore) List() ([]*model.Room, error) {
-	rows, err := s.db.Query("SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE type != 'dm' ORDER BY position, created_at")
+	rows, err := s.db.Query("SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE server_id = ? AND type != 'dm' ORDER BY position, created_at", s.serverID)
 	if err != nil {
 		return nil, fmt.Errorf("query rooms: %w", err)
 	}
@@ -68,7 +69,7 @@ func (s *MySQLRoomStore) List() ([]*model.Room, error) {
 
 func (s *MySQLRoomStore) Get(id string) (*model.Room, error) {
 	r := &model.Room{}
-	err := s.db.QueryRow("SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE id = ?", id).
+	err := s.db.QueryRow("SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE server_id = ? AND id = ?", s.serverID, id).
 		Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.AudioQuality, &r.CategoryID, &r.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -83,9 +84,9 @@ func (s *MySQLRoomStore) Update(id, name, audioQuality, categoryID string) (*mod
 	var res sql.Result
 	var err error
 	if categoryID != "" {
-		res, err = s.db.Exec("UPDATE rooms SET name = ?, audio_quality = ?, category_id = ? WHERE id = ?", name, audioQuality, categoryID, id)
+		res, err = s.db.Exec("UPDATE rooms SET name = ?, audio_quality = ?, category_id = ? WHERE server_id = ? AND id = ?", name, audioQuality, categoryID, s.serverID, id)
 	} else {
-		res, err = s.db.Exec("UPDATE rooms SET name = ?, audio_quality = ? WHERE id = ?", name, audioQuality, id)
+		res, err = s.db.Exec("UPDATE rooms SET name = ?, audio_quality = ? WHERE server_id = ? AND id = ?", name, audioQuality, s.serverID, id)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update room: %w", err)
@@ -101,7 +102,7 @@ func (s *MySQLRoomStore) Update(id, name, audioQuality, categoryID string) (*mod
 }
 
 func (s *MySQLRoomStore) Delete(id string) error {
-	res, err := s.db.Exec("DELETE FROM rooms WHERE id = ?", id)
+	res, err := s.db.Exec("DELETE FROM rooms WHERE server_id = ? AND id = ?", s.serverID, id)
 	if err != nil {
 		return fmt.Errorf("delete room: %w", err)
 	}
@@ -122,14 +123,14 @@ func (s *MySQLRoomStore) Reorder(ids []string) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare("UPDATE rooms SET position = ? WHERE id = ?")
+	stmt, err := tx.Prepare("UPDATE rooms SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, id := range ids {
-		if _, err := stmt.Exec(i, id); err != nil {
+		if _, err := stmt.Exec(i, s.serverID, id); err != nil {
 			return fmt.Errorf("update position for %s: %w", id, err)
 		}
 	}

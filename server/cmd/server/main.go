@@ -116,21 +116,22 @@ func main() {
 	var stores app.StoreSet
 	switch cfg.DatabaseType {
 	case "mysql":
-		mu := store.NewMySQLUserStore(db, fileStorage.URL)
+		sid := cfg.ServerID
+		mu := store.NewMySQLUserStore(db, fileStorage.URL, sid)
 		stores = app.StoreSet{
-			Room:                  store.NewMySQLRoomStore(db),
+			Room:                  store.NewMySQLRoomStore(db, sid),
 			User:                  mu,
 			Session:               mu,
-			Message:               store.NewMySQLMessageStore(db),
-			VolumePrefs:           store.NewMySQLVolumePrefsStore(db),
-			ReadPosition:          store.NewMySQLReadPositionStore(db),
-			Mention:               store.NewMySQLMentionStore(db),
-			Reaction:              store.NewMySQLReactionStore(db),
-			Conversation:          store.NewMySQLConversationStore(db),
-			ServerSettings:        store.NewMySQLServerSettingsStore(db),
-			PushSubscription:      store.NewMySQLPushSubscriptionStore(db),
-			Role:                  store.NewMySQLRoleStore(db),
-			Category:              store.NewMySQLCategoryStore(db),
+			Message:               store.NewMySQLMessageStore(db, sid),
+			VolumePrefs:           store.NewMySQLVolumePrefsStore(db, sid),
+			ReadPosition:          store.NewMySQLReadPositionStore(db, sid),
+			Mention:               store.NewMySQLMentionStore(db, sid),
+			Reaction:              store.NewMySQLReactionStore(db, sid),
+			Conversation:          store.NewMySQLConversationStore(db, sid),
+			ServerSettings:        store.NewMySQLServerSettingsStore(db, sid),
+			PushSubscription:      store.NewMySQLPushSubscriptionStore(db, sid),
+			Role:                  store.NewMySQLRoleStore(db, sid),
+			Category:              store.NewMySQLCategoryStore(db, sid),
 			DeleteExpiredSessions: mu.DeleteExpiredSessions,
 		}
 	default:
