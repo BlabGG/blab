@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -24,12 +25,14 @@ type AuthHandler struct {
 	serverSettings store.ServerSettingsStore
 	messages       store.MessageStore
 	roles          store.RoleStore
+	readPositions  store.ReadPositionStore
+	rooms          store.RoomStore
 	globalHub      hub.GlobalBroadcaster
 	chatHub        hub.RoomBroadcaster
 }
 
-func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, roles store.RoleStore, globalHub hub.GlobalBroadcaster, chatHub hub.RoomBroadcaster) *AuthHandler {
-	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, roles: roles, globalHub: globalHub, chatHub: chatHub}
+func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, roles store.RoleStore, readPositions store.ReadPositionStore, rooms store.RoomStore, globalHub hub.GlobalBroadcaster, chatHub hub.RoomBroadcaster) *AuthHandler {
+	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, roles: roles, readPositions: readPositions, rooms: rooms, globalHub: globalHub, chatHub: chatHub}
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +86,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	token := h.startSession(w, user.ID, req.RememberMe)
 
 	go h.sendWelcomeMessage(user.ID, req.Username)
+	go h.initReadPositions(user.ID)
 
 	writeJSON(w, http.StatusCreated, map[string]interface{}{"user": user, "token": token})
 }
@@ -251,6 +255,37 @@ func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
 		"roomId": settings.SystemChannelID,
 		"msgId":  msg.ID,
 	}})
+}
+
+func (h *AuthHandler) initReadPositions(userID string) {
+	rooms, err := h.rooms.List()
+	if err != nil {
+		slog.Warn("init read positions: list rooms", "error", err)
+		return
+	}
+
+	var textRoomIDs []string
+	for _, room := range rooms {
+		if room.Type == "text" {
+			textRoomIDs = append(textRoomIDs, room.ID)
+		}
+	}
+	if len(textRoomIDs) == 0 {
+		return
+	}
+
+	latestIDs, err := h.messages.LatestIDs(textRoomIDs)
+	if err != nil {
+		slog.Warn("init read positions: get latest IDs", "error", err)
+		return
+	}
+
+	for roomID, msgID := range latestIDs {
+		seq, _ := strconv.Atoi(strings.TrimPrefix(msgID, "msg_"))
+		if err := h.readPositions.Set(userID, roomID, msgID, seq); err != nil {
+			slog.Warn("init read positions: set", "roomID", roomID, "error", err)
+		}
+	}
 }
 
 func (h *AuthHandler) UpdateNameplate(w http.ResponseWriter, r *http.Request) {
