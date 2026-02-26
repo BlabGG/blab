@@ -1,0 +1,104 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+
+	"github.com/redis/go-redis/v9"
+)
+
+const (
+	globalChannel    = "blab:global"
+	presenceKey      = "blab:presence"
+)
+
+// RedisGlobalBroadcaster wraps a local GlobalHub and publishes global events
+// to Redis so that all server instances receive every broadcast.
+type RedisGlobalBroadcaster struct {
+	local  *GlobalHub
+	rdb    *redis.Client
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+// NewRedisGlobal creates a RedisGlobalBroadcaster. It starts a background
+// goroutine that subscribes to blab:global and fans messages out to local
+// connections.
+func NewRedisGlobal(rdb *redis.Client) *RedisGlobalBroadcaster {
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &RedisGlobalBroadcaster{
+		local:  NewGlobal(),
+		rdb:    rdb,
+		ctx:    ctx,
+		cancel: cancel,
+	}
+	go r.subscribeLoop()
+	return r
+}
+
+func (r *RedisGlobalBroadcaster) Add(c *Conn, userID string) {
+	r.local.Add(c, userID)
+	if userID != "" {
+		r.rdb.SAdd(r.ctx, presenceKey, userID)
+	}
+}
+
+func (r *RedisGlobalBroadcaster) Remove(c *Conn) {
+	userID := r.local.UserIDFor(c)
+	r.local.Remove(c)
+	// Only remove from the Redis presence set if the user has no more local
+	// connections (other instances may still have connections for this user).
+	if userID != "" && !r.local.IsOnline(userID) {
+		r.rdb.SRem(r.ctx, presenceKey, userID)
+	}
+}
+
+func (r *RedisGlobalBroadcaster) IsOnline(userID string) bool {
+	ok, err := r.rdb.SIsMember(r.ctx, presenceKey, userID).Result()
+	if err != nil {
+		// Fall back to local on Redis error.
+		return r.local.IsOnline(userID)
+	}
+	return ok
+}
+
+func (r *RedisGlobalBroadcaster) Broadcast(event Event) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return
+	}
+	if err := r.rdb.Publish(r.ctx, globalChannel, data).Err(); err != nil {
+		log.Printf("redis global publish: %v", err)
+		// Fall back to local broadcast.
+		r.local.Broadcast(event)
+	}
+}
+
+// Close cancels the subscriber goroutine.
+func (r *RedisGlobalBroadcaster) Close() {
+	r.cancel()
+}
+
+func (r *RedisGlobalBroadcaster) subscribeLoop() {
+	pubsub := r.rdb.Subscribe(r.ctx, globalChannel)
+	defer pubsub.Close()
+
+	ch := pubsub.Channel()
+	for {
+		select {
+		case <-r.ctx.Done():
+			return
+		case msg, ok := <-ch:
+			if !ok {
+				return
+			}
+			var event Event
+			if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
+				log.Printf("redis global unmarshal: %v", err)
+				continue
+			}
+			r.local.Broadcast(event)
+		}
+	}
+}

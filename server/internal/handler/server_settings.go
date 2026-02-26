@@ -13,10 +13,10 @@ import (
 type ServerSettingsHandler struct {
 	store     store.ServerSettingsStore
 	roles     store.RoleStore
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewServerSettingsHandler(s store.ServerSettingsStore, roles store.RoleStore, g *hub.GlobalHub) *ServerSettingsHandler {
+func NewServerSettingsHandler(s store.ServerSettingsStore, roles store.RoleStore, g hub.GlobalBroadcaster) *ServerSettingsHandler {
 	return &ServerSettingsHandler{store: s, roles: roles, globalHub: g}
 }
 
