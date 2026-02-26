@@ -3,6 +3,7 @@ package config
 import (
 	"bufio"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -40,6 +41,8 @@ type Config struct {
 	S3KeyPrefix string // optional, prefix for all S3 object keys
 
 	LiveKitRoomPrefix string // optional, prefix for LiveKit room names
+
+	ServerID int64 // server_id for shared-database multi-tenancy, default 1
 }
 
 func Load() *Config {
@@ -79,7 +82,18 @@ func Load() *Config {
 		S3KeyPrefix: getEnv("S3_KEY_PREFIX", ""),
 
 		LiveKitRoomPrefix: getEnv("LIVEKIT_ROOM_PREFIX", ""),
+
+		ServerID: getEnvInt64("SERVER_ID", 1),
 	}
+}
+
+func getEnvInt64(key string, fallback int64) int64 {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return n
+		}
+	}
+	return fallback
 }
 
 func getEnv(key, fallback string) string {

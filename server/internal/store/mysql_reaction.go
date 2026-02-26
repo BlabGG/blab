@@ -9,17 +9,18 @@ import (
 )
 
 type MySQLReactionStore struct {
-	db *sql.DB
+	db       *sql.DB
+	serverID int64
 }
 
-func NewMySQLReactionStore(db *sql.DB) *MySQLReactionStore {
-	return &MySQLReactionStore{db: db}
+func NewMySQLReactionStore(db *sql.DB, serverID int64) *MySQLReactionStore {
+	return &MySQLReactionStore{db: db, serverID: serverID}
 }
 
 func (s *MySQLReactionStore) Toggle(messageID, userID, emoji string) (bool, error) {
 	res, err := s.db.Exec(
-		`DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?`,
-		messageID, userID, emoji,
+		`DELETE FROM reactions WHERE server_id = ? AND message_id = ? AND user_id = ? AND emoji = ?`,
+		s.serverID, messageID, userID, emoji,
 	)
 	if err != nil {
 		return false, fmt.Errorf("delete reaction: %w", err)
@@ -29,8 +30,8 @@ func (s *MySQLReactionStore) Toggle(messageID, userID, emoji string) (bool, erro
 		return false, nil
 	}
 	_, err = s.db.Exec(
-		`INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)`,
-		messageID, userID, emoji,
+		`INSERT INTO reactions (server_id, message_id, user_id, emoji) VALUES (?, ?, ?, ?)`,
+		s.serverID, messageID, userID, emoji,
 	)
 	if err != nil {
 		return false, fmt.Errorf("insert reaction: %w", err)
@@ -44,14 +45,15 @@ func (s *MySQLReactionStore) ListForMessages(messageIDs []string) (map[string][]
 	}
 
 	placeholders := make([]string, len(messageIDs))
-	args := make([]interface{}, len(messageIDs))
+	args := make([]interface{}, 0, len(messageIDs)+1)
+	args = append(args, s.serverID)
 	for i, id := range messageIDs {
 		placeholders[i] = "?"
-		args[i] = id
+		args = append(args, id)
 	}
 
 	query := `SELECT message_id, emoji, user_id FROM reactions
-		WHERE message_id IN (` + strings.Join(placeholders, ",") + `)
+		WHERE server_id = ? AND message_id IN (` + strings.Join(placeholders, ",") + `)
 		ORDER BY message_id, emoji, created_at`
 
 	rows, err := s.db.Query(query, args...)
