@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"blab/server/internal/cache"
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/cache"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 const sessionCacheTTL = 5 * time.Minute

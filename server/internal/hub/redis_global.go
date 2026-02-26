@@ -8,30 +8,30 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const (
-	globalChannel    = "blab:global"
-	presenceKey      = "blab:presence"
-)
-
 // RedisGlobalBroadcaster wraps a local GlobalHub and publishes global events
 // to Redis so that all server instances receive every broadcast.
 type RedisGlobalBroadcaster struct {
-	local  *GlobalHub
-	rdb    *redis.Client
-	ctx    context.Context
-	cancel context.CancelFunc
+	local         *GlobalHub
+	rdb           *redis.Client
+	globalChannel string
+	presenceKey   string
+	ctx           context.Context
+	cancel        context.CancelFunc
 }
 
-// NewRedisGlobal creates a RedisGlobalBroadcaster. It starts a background
-// goroutine that subscribes to blab:global and fans messages out to local
-// connections.
-func NewRedisGlobal(rdb *redis.Client) *RedisGlobalBroadcaster {
+// NewRedisGlobal creates a RedisGlobalBroadcaster. keyPrefix is prepended to
+// channel/key names (e.g. "blab:" → channel "blab:global", key "blab:presence").
+// It starts a background goroutine that subscribes to the global channel and
+// fans messages out to local connections.
+func NewRedisGlobal(rdb *redis.Client, keyPrefix string) *RedisGlobalBroadcaster {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &RedisGlobalBroadcaster{
-		local:  NewGlobal(),
-		rdb:    rdb,
-		ctx:    ctx,
-		cancel: cancel,
+		local:         NewGlobal(),
+		rdb:           rdb,
+		globalChannel: keyPrefix + "global",
+		presenceKey:   keyPrefix + "presence",
+		ctx:           ctx,
+		cancel:        cancel,
 	}
 	go r.subscribeLoop()
 	return r
@@ -40,7 +40,7 @@ func NewRedisGlobal(rdb *redis.Client) *RedisGlobalBroadcaster {
 func (r *RedisGlobalBroadcaster) Add(c *Conn, userID string) {
 	r.local.Add(c, userID)
 	if userID != "" {
-		r.rdb.SAdd(r.ctx, presenceKey, userID)
+		r.rdb.SAdd(r.ctx, r.presenceKey, userID)
 	}
 }
 
@@ -50,12 +50,12 @@ func (r *RedisGlobalBroadcaster) Remove(c *Conn) {
 	// Only remove from the Redis presence set if the user has no more local
 	// connections (other instances may still have connections for this user).
 	if userID != "" && !r.local.IsOnline(userID) {
-		r.rdb.SRem(r.ctx, presenceKey, userID)
+		r.rdb.SRem(r.ctx, r.presenceKey, userID)
 	}
 }
 
 func (r *RedisGlobalBroadcaster) IsOnline(userID string) bool {
-	ok, err := r.rdb.SIsMember(r.ctx, presenceKey, userID).Result()
+	ok, err := r.rdb.SIsMember(r.ctx, r.presenceKey, userID).Result()
 	if err != nil {
 		// Fall back to local on Redis error.
 		return r.local.IsOnline(userID)
@@ -68,7 +68,7 @@ func (r *RedisGlobalBroadcaster) Broadcast(event Event) {
 	if err != nil {
 		return
 	}
-	if err := r.rdb.Publish(r.ctx, globalChannel, data).Err(); err != nil {
+	if err := r.rdb.Publish(r.ctx, r.globalChannel, data).Err(); err != nil {
 		slog.Warn("redis global publish", "error", err)
 		// Fall back to local broadcast.
 		r.local.Broadcast(event)
@@ -81,7 +81,7 @@ func (r *RedisGlobalBroadcaster) Close() {
 }
 
 func (r *RedisGlobalBroadcaster) subscribeLoop() {
-	pubsub := r.rdb.Subscribe(r.ctx, globalChannel)
+	pubsub := r.rdb.Subscribe(r.ctx, r.globalChannel)
 	defer pubsub.Close()
 
 	ch := pubsub.Channel()

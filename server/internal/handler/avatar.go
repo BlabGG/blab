@@ -14,10 +14,10 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	"blab/server/internal/hub"
-	"blab/server/internal/middleware"
-	"blab/server/internal/storage"
-	"blab/server/internal/store"
+	"github.com/dlett/blab/server/internal/hub"
+	"github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/internal/storage"
+	"github.com/dlett/blab/server/internal/store"
 )
 
 type AvatarHandler struct {

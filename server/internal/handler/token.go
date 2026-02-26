@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"blab/server/internal/middleware"
-	"blab/server/pkg/lkservice"
+	"github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/pkg/lkservice"
 )
 
 type TokenHandler struct {

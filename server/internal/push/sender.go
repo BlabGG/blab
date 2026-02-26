@@ -8,8 +8,8 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
-	"blab/server/internal/hub"
-	"blab/server/internal/store"
+	"github.com/dlett/blab/server/internal/hub"
+	"github.com/dlett/blab/server/internal/store"
 )
 
 type Payload struct {

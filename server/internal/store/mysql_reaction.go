@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 type MySQLReactionStore struct {
