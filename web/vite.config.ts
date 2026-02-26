@@ -53,7 +53,7 @@ export default defineConfig({
     }),
   ],
   server: {
-    allowedHosts: ['chat.dlett.io'],
+    allowedHosts: ['chat.dlett.io', 'app.blab.test', 'blab.test'],
     proxy: {
       '/api': {
         target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8081',
