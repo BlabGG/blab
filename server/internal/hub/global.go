@@ -64,6 +64,13 @@ func (g *GlobalHub) IsOnline(userID string) bool {
 	return len(g.userConns[userID]) > 0
 }
 
+// UserIDFor returns the user ID associated with the given connection.
+func (g *GlobalHub) UserIDFor(c *Conn) string {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.conns[c]
+}
+
 // Broadcast JSON-marshals the event once, snapshots connections under RLock,
 // then writes outside the lock. Dead connections are removed and closed.
 func (g *GlobalHub) Broadcast(event Event) {

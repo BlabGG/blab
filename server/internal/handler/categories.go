@@ -16,10 +16,10 @@ type CategoryHandler struct {
 	store     store.CategoryStore
 	rooms     store.RoomStore
 	roles     store.RoleStore
-	globalHub *hub.GlobalHub
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewCategoryHandler(s store.CategoryStore, rooms store.RoomStore, roles store.RoleStore, g *hub.GlobalHub) *CategoryHandler {
+func NewCategoryHandler(s store.CategoryStore, rooms store.RoomStore, roles store.RoleStore, g hub.GlobalBroadcaster) *CategoryHandler {
 	return &CategoryHandler{store: s, rooms: rooms, roles: roles, globalHub: g}
 }
 

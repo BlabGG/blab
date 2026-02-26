@@ -23,11 +23,11 @@ type AuthHandler struct {
 	serverSettings store.ServerSettingsStore
 	messages       store.MessageStore
 	roles          store.RoleStore
-	globalHub      *hub.GlobalHub
-	chatHub        *hub.Hub
+	globalHub      hub.GlobalBroadcaster
+	chatHub        hub.RoomBroadcaster
 }
 
-func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, roles store.RoleStore, globalHub *hub.GlobalHub, chatHub *hub.Hub) *AuthHandler {
+func NewAuthHandler(users store.UserStore, sessions store.SessionStore, serverSettings store.ServerSettingsStore, messages store.MessageStore, roles store.RoleStore, globalHub hub.GlobalBroadcaster, chatHub hub.RoomBroadcaster) *AuthHandler {
 	return &AuthHandler{users: users, sessions: sessions, serverSettings: serverSettings, messages: messages, roles: roles, globalHub: globalHub, chatHub: chatHub}
 }
 
