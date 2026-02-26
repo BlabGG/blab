@@ -118,13 +118,32 @@ export class ServerApiClient {
   }
 
   static async createHostedServer(
-    hostingApiUrl: string, subdomain: string, name: string,
-  ): Promise<{ url: string; name: string }> {
+    hostingApiUrl: string,
+    input: {
+      email: string;
+      name: string;
+      subdomain: string;
+      adminUsername: string;
+      adminPassword: string;
+      turnstileToken?: string;
+    },
+  ): Promise<{ url: string; name: string; subdomain: string }> {
     const base = hostingApiUrl.replace(/\/+$/, "");
+    const payload: Record<string, string> = {
+      email: input.email,
+      name: input.name,
+      subdomain: input.subdomain,
+      adminUsername: input.adminUsername,
+      adminPassword: input.adminPassword,
+    };
+    if (input.turnstileToken) {
+      payload.turnstileToken = input.turnstileToken;
+    }
+
     const res = await fetch(`${base}/api/servers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subdomain, name }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       const body = await res.text();
