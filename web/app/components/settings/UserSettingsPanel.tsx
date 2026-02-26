@@ -29,6 +29,7 @@ const NAMEPLATES = [
   { id: "hl2", label: "Half Life 2" },
   { id: "doom", label: "Doom" },
   { id: "diehard", label: "Die Hard" },
+  { id: "patagonia", label: "Patagonia" },
 ];
 
 export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
