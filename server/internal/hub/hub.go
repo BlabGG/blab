@@ -24,6 +24,13 @@ func (c *Conn) writeMessage(msgType int, data []byte) error {
 	return c.Conn.WriteMessage(msgType, data)
 }
 
+// WritePing sends a WebSocket ping control frame, serialized via the mutex.
+func (c *Conn) WritePing() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Conn.WriteMessage(websocket.PingMessage, nil)
+}
+
 // RoomEvent is the envelope for per-room WebSocket payloads.
 type RoomEvent struct {
 	Type    string      `json:"type"`

@@ -6,8 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -161,7 +162,23 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := h.users.ListAll()
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+
+	limit := 200 // default cap
+	offset := 0
+	if limitStr != "" {
+		if n, err := strconv.Atoi(limitStr); err == nil && n > 0 && n <= 200 {
+			limit = n
+		}
+	}
+	if offsetStr != "" {
+		if n, err := strconv.Atoi(offsetStr); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
+	users, total, err := h.users.ListPaginated(limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -180,6 +197,7 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	w.Header().Set("X-Total-Count", strconv.Itoa(total))
 	writeJSON(w, http.StatusOK, users)
 }
 
@@ -224,7 +242,7 @@ func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
 	content := fmt.Sprintf("Welcome to the server, %s!", username)
 	msg, err := h.messages.Create(settings.SystemChannelID, userID, content)
 	if err != nil {
-		log.Printf("send welcome message: %v", err)
+		slog.Warn("send welcome message", "error", err)
 		return
 	}
 

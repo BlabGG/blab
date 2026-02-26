@@ -6,7 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -54,21 +54,27 @@ func main() {
 			cfg.MySQLUser, cfg.MySQLPassword, cfg.MySQLHost, cfg.MySQLPort, cfg.MySQLDatabase)
 		db, err = sql.Open("mysql", dsn)
 		if err != nil {
-			log.Fatalf("open mysql: %v", err)
+			slog.Error("failed to open mysql", "error", err); os.Exit(1)
 		}
+		db.SetMaxOpenConns(25)
+		db.SetMaxIdleConns(10)
+		db.SetConnMaxLifetime(5 * time.Minute)
 		if err := runMySQLMigrations(db); err != nil {
-			log.Fatalf("mysql migrations: %v", err)
+			slog.Error("mysql migrations failed", "error", err); os.Exit(1)
 		}
-		log.Println("Using MySQL database backend")
+		slog.Info("database backend", "type", "mysql")
 	default:
 		db, err = sql.Open("sqlite3", cfg.DatabasePath+"?_journal_mode=WAL&_busy_timeout=5000")
 		if err != nil {
-			log.Fatalf("open database: %v", err)
+			slog.Error("failed to open database", "error", err); os.Exit(1)
 		}
+		db.SetMaxOpenConns(1)
+		db.SetMaxIdleConns(1)
+		db.SetConnMaxLifetime(0)
 		if err := runMigrations(db); err != nil {
-			log.Fatalf("run migrations: %v", err)
+			slog.Error("migrations failed", "error", err); os.Exit(1)
 		}
-		log.Println("Using SQLite database backend")
+		slog.Info("database backend", "type", "sqlite")
 	}
 	defer db.Close()
 
@@ -84,14 +90,14 @@ func main() {
 			Endpoint:  cfg.S3Endpoint,
 			CDNUrl:    cfg.S3CDNUrl,
 		})
-		log.Println("Using S3 storage backend")
+		slog.Info("storage backend", "type", "s3")
 	default:
 		uploadDir := filepath.Join("uploads")
 		if err := handler.EnsureDir(filepath.Join(uploadDir, "avatars")); err != nil {
-			log.Fatalf("create upload dir: %v", err)
+			slog.Error("failed to create upload dir", "error", err); os.Exit(1)
 		}
 		fileStorage = storage.NewLocal(uploadDir, "/api/files")
-		log.Println("Using local storage backend")
+		slog.Info("storage backend", "type", "local")
 	}
 
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL)
@@ -154,44 +160,51 @@ func main() {
 		for range ticker.C {
 			n, err := deleteExpiredSessions()
 			if err != nil {
-				log.Printf("cleanup expired sessions: %v", err)
+				slog.Warn("cleanup expired sessions", "error", err)
 			} else if n > 0 {
-				log.Printf("cleaned up %d expired sessions", n)
+				slog.Info("cleaned up expired sessions", "count", n)
 			}
 		}
 	}()
 
 	// Initialise pub/sub and cache backends.
 	var (
-		chatHub    hub.RoomBroadcaster
-		globalHub  hub.GlobalBroadcaster
-		linkCache  cache.Cache
-		closeHubs  func() // called on shutdown for Redis subscriber goroutines
+		chatHub      hub.RoomBroadcaster
+		globalHub    hub.GlobalBroadcaster
+		linkCache    cache.Cache
+		sessionCache cache.Cache
+		closeHubs    func() // called on shutdown for Redis subscriber goroutines
 	)
 	switch cfg.PubSubType {
 	case "redis":
 		opts, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
-			log.Fatalf("parse REDIS_URL: %v", err)
+			slog.Error("failed to parse REDIS_URL", "error", err); os.Exit(1)
 		}
 		rdb := redis.NewClient(opts)
 		if err := rdb.Ping(context.Background()).Err(); err != nil {
-			log.Fatalf("redis ping: %v", err)
+			slog.Error("redis ping failed", "error", err); os.Exit(1)
 		}
 		rr := hub.NewRedisRoom(rdb)
 		rg := hub.NewRedisGlobal(rdb)
 		chatHub = rr
 		globalHub = rg
 		linkCache = cache.NewRedis(rdb, "blab:linkpreview:")
+		sessionCache = cache.NewRedis(rdb, "blab:session:")
 		closeHubs = func() { rr.Close(); rg.Close(); rdb.Close() }
-		log.Println("Using Redis pub/sub backend")
+		slog.Info("pub/sub backend", "type", "redis")
 	default:
 		chatHub = hub.New()
 		globalHub = hub.NewGlobal()
 		linkCache = cache.NewMemory(1000)
+		sessionCache = cache.NewMemory(1000)
 		closeHubs = func() {}
-		log.Println("Using in-memory pub/sub backend")
+		slog.Info("pub/sub backend", "type", "memory")
 	}
+
+	sessionStore = store.NewCachedSessionStore(sessionStore, sessionCache)
+
+	lastSeenDebouncer := authmw.NewLastSeenDebouncer(userStore, 1*time.Minute)
 
 	pushSender := push.NewSender(pushSubscriptionStore, globalHub, cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey)
 	roomHandler := handler.NewRoomHandler(roomStore, userStore, roleStore, lk, globalHub)
@@ -213,7 +226,8 @@ func main() {
 
 	r := chi.NewRouter()
 
-	r.Use(middleware.Logger)
+	r.Use(authmw.RequestID)
+	r.Use(authmw.SlogLogger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc: func(r *http.Request, origin string) bool {
@@ -240,20 +254,28 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]string{"name": name})
 	})
 
+	// Rate limiters: auth endpoints are strict (5/s burst 10), general API is lenient (20/s burst 40).
+	authLimiter := authmw.NewRateLimiter(5, 10)
+	apiLimiter := authmw.NewRateLimiter(20, 40)
+
 	r.Route("/api/auth", func(r chi.Router) {
-		r.Post("/signup", authHandler.Signup)
-		r.Post("/login", authHandler.Login)
+		r.With(authLimiter.Handler).Post("/signup", authHandler.Signup)
+		r.With(authLimiter.Handler).Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
-		r.With(authmw.RequireAuth(sessionStore, userStore)).Get("/me", authHandler.Me)
-		r.With(authmw.RequireAuth(sessionStore, userStore)).Post("/token-exchange", authHandler.TokenExchange)
+		r.With(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Get("/me", authHandler.Me)
+		r.With(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Post("/token-exchange", authHandler.TokenExchange)
 	})
 
 	if ls, ok := fileStorage.(*storage.Local); ok {
 		r.Get("/api/files/*", handler.ServeFiles("/api/files/", ls.BaseDir()))
 	}
 
+	// Per-endpoint rate limiter for message sending (5/s burst 10).
+	msgLimiter := authmw.NewRateLimiter(5, 10)
+
 	r.Group(func(r chi.Router) {
-		r.Use(authmw.RequireAuth(sessionStore, userStore))
+		r.Use(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer)))
+		r.Use(apiLimiter.Handler)
 		r.Use(maxBodySize(1 << 20)) // 1MB default
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
@@ -270,7 +292,7 @@ func main() {
 			r.Delete("/{roomID}", roomHandler.Delete)
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", messageHandler.ListMessages)
-			r.Post("/{roomID}/messages", messageHandler.SendMessage)
+			r.With(msgLimiter.Handler).Post("/{roomID}/messages", messageHandler.SendMessage)
 			r.Put("/{roomID}/messages/{messageID}/reactions", messageHandler.ToggleReaction)
 			r.Delete("/{roomID}/messages/{messageID}", messageHandler.DeleteMessage)
 			r.Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)
@@ -331,21 +353,21 @@ func main() {
 	signal.Notify(done, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		log.Printf("Blab server starting on :%s", cfg.Port)
+		slog.Info("server starting", "port", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatal(err)
+			slog.Error("server failed", "error", err); os.Exit(1)
 		}
 	}()
 
 	<-done
-	log.Println("Shutting down...")
+	slog.Info("shutting down")
 
 	closeHubs()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Printf("shutdown error: %v", err)
+		slog.Error("shutdown error", "error", err)
 	}
 }
 

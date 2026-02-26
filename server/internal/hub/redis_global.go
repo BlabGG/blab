@@ -3,7 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -69,7 +69,7 @@ func (r *RedisGlobalBroadcaster) Broadcast(event Event) {
 		return
 	}
 	if err := r.rdb.Publish(r.ctx, globalChannel, data).Err(); err != nil {
-		log.Printf("redis global publish: %v", err)
+		slog.Warn("redis global publish", "error", err)
 		// Fall back to local broadcast.
 		r.local.Broadcast(event)
 	}
@@ -95,7 +95,7 @@ func (r *RedisGlobalBroadcaster) subscribeLoop() {
 			}
 			var event Event
 			if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
-				log.Printf("redis global unmarshal: %v", err)
+				slog.Warn("redis global unmarshal", "error", err)
 				continue
 			}
 			r.local.Broadcast(event)

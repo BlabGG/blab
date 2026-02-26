@@ -213,6 +213,37 @@ func (s *SQLiteUserStore) ListAll() ([]*model.User, error) {
 	return users, rows.Err()
 }
 
+func (s *SQLiteUserStore) ListPaginated(limit, offset int) ([]*model.User, int, error) {
+	var total int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM users").Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count users: %w", err)
+	}
+	rows, err := s.db.Query(
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users ORDER BY last_seen_at DESC LIMIT ? OFFSET ?",
+		limit, offset,
+	)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+	var users []*model.User
+	for rows.Next() {
+		u := &model.User{}
+		var lastSeen sql.NullTime
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
+			return nil, 0, fmt.Errorf("scan user: %w", err)
+		}
+		if lastSeen.Valid {
+			u.LastSeenAt = &lastSeen.Time
+		}
+		if np.Valid { u.Nameplate = np.String }
+		u.AvatarURL = s.avatarURL(ap)
+		users = append(users, u)
+	}
+	return users, total, rows.Err()
+}
+
 func (s *SQLiteUserStore) SetAvatarPath(userID, avatarPath string) error {
 	var val interface{}
 	if avatarPath != "" {
