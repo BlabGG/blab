@@ -113,45 +113,30 @@ func main() {
 	lk := lkservice.New(cfg.LiveKitHost, cfg.LiveKitAPIKey, cfg.LiveKitSecret, cfg.LiveKitWSURL, cfg.LiveKitRoomPrefix)
 
 	// Build store set.
-	var stores app.StoreSet
+	var d *store.DB
 	switch cfg.DatabaseType {
 	case "mysql":
-		sid := cfg.ServerID
-		mu := store.NewMySQLUserStore(db, fileStorage.URL, sid)
-		stores = app.StoreSet{
-			Room:                  store.NewMySQLRoomStore(db, sid),
-			User:                  mu,
-			Session:               mu,
-			Message:               store.NewMySQLMessageStore(db, sid),
-			VolumePrefs:           store.NewMySQLVolumePrefsStore(db, sid),
-			ReadPosition:          store.NewMySQLReadPositionStore(db, sid),
-			Mention:               store.NewMySQLMentionStore(db, sid),
-			Reaction:              store.NewMySQLReactionStore(db, sid),
-			Conversation:          store.NewMySQLConversationStore(db, sid),
-			ServerSettings:        store.NewMySQLServerSettingsStore(db, sid),
-			PushSubscription:      store.NewMySQLPushSubscriptionStore(db, sid),
-			Role:                  store.NewMySQLRoleStore(db, sid),
-			Category:              store.NewMySQLCategoryStore(db, sid),
-			DeleteExpiredSessions: mu.DeleteExpiredSessions,
-		}
+		d = store.NewMySQLDB(db, cfg.ServerID)
 	default:
-		su := store.NewSQLiteUserStore(db, fileStorage.URL)
-		stores = app.StoreSet{
-			Room:                  store.NewSQLiteRoomStore(db),
-			User:                  su,
-			Session:               su,
-			Message:               store.NewSQLiteMessageStore(db),
-			VolumePrefs:           store.NewSQLiteVolumePrefsStore(db),
-			ReadPosition:          store.NewSQLiteReadPositionStore(db),
-			Mention:               store.NewSQLiteMentionStore(db),
-			Reaction:              store.NewSQLiteReactionStore(db),
-			Conversation:          store.NewSQLiteConversationStore(db),
-			ServerSettings:        store.NewSQLiteServerSettingsStore(db),
-			PushSubscription:      store.NewSQLitePushSubscriptionStore(db),
-			Role:                  store.NewSQLiteRoleStore(db),
-			Category:              store.NewSQLiteCategoryStore(db),
-			DeleteExpiredSessions: su.DeleteExpiredSessions,
-		}
+		d = store.NewSQLiteDB(db)
+	}
+
+	u := store.NewUserStore(d, fileStorage.URL)
+	stores := app.StoreSet{
+		Room:                  store.NewRoomStore(d),
+		User:                  u,
+		Session:               u,
+		Message:               store.NewMessageStore(d),
+		VolumePrefs:           store.NewVolumePrefsStore(d),
+		ReadPosition:          store.NewReadPositionStore(d),
+		Mention:               store.NewMentionStore(d),
+		Reaction:              store.NewReactionStore(d),
+		Conversation:          store.NewConversationStore(d),
+		ServerSettings:        store.NewServerSettingsStore(d),
+		PushSubscription:      store.NewPushSubscriptionStore(d),
+		Role:                  store.NewRoleStore(d),
+		Category:              store.NewCategoryStore(d),
+		DeleteExpiredSessions: u.DeleteExpiredSessions,
 	}
 
 	// Initialise pub/sub and cache backends.

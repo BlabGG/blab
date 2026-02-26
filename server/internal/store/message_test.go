@@ -6,9 +6,9 @@ import (
 
 func TestMessageCreate(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
-	ms := NewSQLiteMessageStore(db)
-	rs := NewSQLiteRoomStore(db)
+	us := NewUserStore(db, func(k string) string { return "/" + k })
+	ms := NewMessageStore(db)
+	rs := NewRoomStore(db)
 
 	u, _ := us.Create("msguser", "hash")
 	room, _ := rs.Create("general", "text", "")
@@ -30,9 +30,9 @@ func TestMessageCreate(t *testing.T) {
 
 func TestMessageListPagination(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
-	ms := NewSQLiteMessageStore(db)
-	rs := NewSQLiteRoomStore(db)
+	us := NewUserStore(db, func(k string) string { return "/" + k })
+	ms := NewMessageStore(db)
+	rs := NewRoomStore(db)
 
 	u, _ := us.Create("pageuser", "hash")
 	room, _ := rs.Create("chat", "text", "")
@@ -67,9 +67,9 @@ func TestMessageListPagination(t *testing.T) {
 
 func TestMessageLatestIDs(t *testing.T) {
 	db := setupTestDB(t)
-	us := NewSQLiteUserStore(db, func(k string) string { return "/" + k })
-	ms := NewSQLiteMessageStore(db)
-	rs := NewSQLiteRoomStore(db)
+	us := NewUserStore(db, func(k string) string { return "/" + k })
+	ms := NewMessageStore(db)
+	rs := NewRoomStore(db)
 
 	u, _ := us.Create("latestuser", "hash")
 	room1, _ := rs.Create("room1", "text", "")
@@ -93,8 +93,8 @@ func TestMessageLatestIDs(t *testing.T) {
 
 func TestMessageListEmpty(t *testing.T) {
 	db := setupTestDB(t)
-	ms := NewSQLiteMessageStore(db)
-	rs := NewSQLiteRoomStore(db)
+	ms := NewMessageStore(db)
+	rs := NewRoomStore(db)
 
 	room, _ := rs.Create("empty", "text", "")
 	msgs, err := ms.List(room.ID, "", 50)

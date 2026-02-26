@@ -19,6 +19,18 @@ import (
 	"github.com/dlett/blab/server/internal/store"
 )
 
+const (
+	// messagesPageSize is the maximum number of messages returned per page.
+	messagesPageSize = 50
+
+	// mentionPreviewMaxLen is the maximum characters for a message preview
+	// included in mention notifications and global events.
+	mentionPreviewMaxLen = 100
+
+	// messageContentMaxLen is the maximum allowed length for message content.
+	messageContentMaxLen = 2000
+)
+
 func extractMsgSeq(id string) int {
 	n, _ := strconv.Atoi(strings.TrimPrefix(id, "msg_"))
 	return n
@@ -71,7 +83,7 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	before := r.URL.Query().Get("before")
-	messages, err := h.messages.List(roomID, before, 50)
+	messages, err := h.messages.List(roomID, before, messagesPageSize)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list messages")
 		return
@@ -131,7 +143,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if len(req.Content) == 0 || len(req.Content) > 2000 {
+	if len(req.Content) == 0 || len(req.Content) > messageContentMaxLen {
 		writeError(w, http.StatusBadRequest, "content must be 1-2000 characters")
 		return
 	}
@@ -218,8 +230,8 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 	}
 
 	truncated := content
-	if len(truncated) > 100 {
-		truncated = truncated[:100] + "..."
+	if len(truncated) > mentionPreviewMaxLen {
+		truncated = truncated[:mentionPreviewMaxLen] + "..."
 	}
 
 	h.globalHub.Broadcast(hub.Event{Type: "new_message", Payload: map[string]interface{}{

@@ -132,7 +132,7 @@ CREATE TABLE categories (
 ALTER TABLE rooms ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
 `
 
-func setupTestDB(t *testing.T) *sql.DB {
+func setupTestDB(t *testing.T) *DB {
 	t.Helper()
 	db, err := sql.Open("sqlite3", ":memory:")
 	if err != nil {
@@ -143,5 +143,5 @@ func setupTestDB(t *testing.T) *sql.DB {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return db
+	return NewSQLiteDB(db)
 }
