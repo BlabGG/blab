@@ -26,6 +26,8 @@ type Config struct {
 	PubSubType string // "memory" (default) or "redis"
 	RedisURL   string // e.g. "redis://localhost:6379"
 
+	RateLimitEnabled bool
+
 	StorageType string // "local" (default) or "s3"
 	S3Bucket    string
 	S3Region    string
@@ -54,6 +56,8 @@ func Load() *Config {
 		MySQLUser:     getEnv("MYSQL_USER", ""),
 		MySQLPassword: getEnv("MYSQL_PASSWORD", ""),
 		MySQLDatabase: getEnv("MYSQL_DATABASE", "blab"),
+
+		RateLimitEnabled: getEnv("RATE_LIMIT", "true") == "true",
 
 		PubSubType: getEnv("PUBSUB_TYPE", "memory"),
 		RedisURL:   getEnv("REDIS_URL", ""),

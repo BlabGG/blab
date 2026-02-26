@@ -87,6 +87,8 @@ jobs:
           fi
 
       - run: npm run -w e2e test
+        env:
+          RATE_LIMIT: "false"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
