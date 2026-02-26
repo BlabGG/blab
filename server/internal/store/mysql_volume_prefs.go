@@ -6,18 +6,19 @@ import (
 )
 
 type MySQLVolumePrefsStore struct {
-	db *sql.DB
+	db       *sql.DB
+	serverID int64
 }
 
-func NewMySQLVolumePrefsStore(db *sql.DB) *MySQLVolumePrefsStore {
-	return &MySQLVolumePrefsStore{db: db}
+func NewMySQLVolumePrefsStore(db *sql.DB, serverID int64) *MySQLVolumePrefsStore {
+	return &MySQLVolumePrefsStore{db: db, serverID: serverID}
 }
 
 func (s *MySQLVolumePrefsStore) Set(userID, targetUsername string, volume int) error {
 	if volume == 100 {
 		_, err := s.db.Exec(
-			"DELETE FROM volume_prefs WHERE user_id = ? AND target_username = ?",
-			userID, targetUsername,
+			"DELETE FROM volume_prefs WHERE server_id = ? AND user_id = ? AND target_username = ?",
+			s.serverID, userID, targetUsername,
 		)
 		if err != nil {
 			return fmt.Errorf("delete volume pref: %w", err)
@@ -26,10 +27,10 @@ func (s *MySQLVolumePrefsStore) Set(userID, targetUsername string, volume int) e
 	}
 
 	_, err := s.db.Exec(
-		`INSERT INTO volume_prefs (user_id, target_username, volume)
-		 VALUES (?, ?, ?)
+		`INSERT INTO volume_prefs (server_id, user_id, target_username, volume)
+		 VALUES (?, ?, ?, ?)
 		 ON DUPLICATE KEY UPDATE volume = VALUES(volume)`,
-		userID, targetUsername, volume,
+		s.serverID, userID, targetUsername, volume,
 	)
 	if err != nil {
 		return fmt.Errorf("upsert volume pref: %w", err)
@@ -39,8 +40,8 @@ func (s *MySQLVolumePrefsStore) Set(userID, targetUsername string, volume int) e
 
 func (s *MySQLVolumePrefsStore) List(userID string) ([]VolumePref, error) {
 	rows, err := s.db.Query(
-		"SELECT target_username, volume FROM volume_prefs WHERE user_id = ?",
-		userID,
+		"SELECT target_username, volume FROM volume_prefs WHERE server_id = ? AND user_id = ?",
+		s.serverID, userID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query volume prefs: %w", err)

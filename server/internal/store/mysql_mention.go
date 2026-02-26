@@ -6,17 +6,18 @@ import (
 )
 
 type MySQLMentionStore struct {
-	db *sql.DB
+	db       *sql.DB
+	serverID int64
 }
 
-func NewMySQLMentionStore(db *sql.DB) *MySQLMentionStore {
-	return &MySQLMentionStore{db: db}
+func NewMySQLMentionStore(db *sql.DB, serverID int64) *MySQLMentionStore {
+	return &MySQLMentionStore{db: db, serverID: serverID}
 }
 
 func (s *MySQLMentionStore) Create(messageID, userID, roomID string, messageSeq int) error {
 	_, err := s.db.Exec(
-		`INSERT IGNORE INTO mentions (message_id, user_id, room_id, message_seq) VALUES (?, ?, ?, ?)`,
-		messageID, userID, roomID, messageSeq,
+		`INSERT IGNORE INTO mentions (server_id, message_id, user_id, room_id, message_seq) VALUES (?, ?, ?, ?, ?)`,
+		s.serverID, messageID, userID, roomID, messageSeq,
 	)
 	if err != nil {
 		return fmt.Errorf("insert mention: %w", err)
@@ -28,11 +29,11 @@ func (s *MySQLMentionStore) CountUnreadByRoom(userID string) (map[string]int, er
 	rows, err := s.db.Query(
 		`SELECT m.room_id, COUNT(*) FROM mentions m
 		 LEFT JOIN read_positions rp ON rp.user_id = ? AND rp.room_id = m.room_id
-		 WHERE m.user_id = ?
+		 WHERE m.server_id = ? AND m.user_id = ?
 		   AND (rp.last_read_seq IS NULL OR rp.last_read_seq = 0
 		        OR m.message_seq > rp.last_read_seq)
 		 GROUP BY m.room_id`,
-		userID, userID,
+		userID, s.serverID, userID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("count unread mentions: %w", err)
