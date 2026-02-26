@@ -1,0 +1,292 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/dlett/blab/server/internal/model"
+)
+
+type userStore struct {
+	d          *DB
+	resolveURL func(string) string
+}
+
+// NewUserStore creates a unified user+session store.
+func NewUserStore(d *DB, resolveURL func(string) string) *userStore {
+	return &userStore{d: d, resolveURL: resolveURL}
+}
+
+func (s *userStore) avatarURL(path sql.NullString) string {
+	if path.Valid && path.String != "" {
+		return s.resolveURL(path.String)
+	}
+	return ""
+}
+
+func (s *userStore) Create(username, passwordHash string) (*model.User, error) {
+	id, err := s.d.nextID(s.d, "user_seq", "user")
+	if err != nil {
+		return nil, fmt.Errorf("next user id: %w", err)
+	}
+	now := time.Now()
+
+	var query string
+	var args []interface{}
+	if s.d.multi() {
+		query = "INSERT INTO users (server_id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)"
+		args = []interface{}{s.d.ServerID, username, passwordHash, now, now}
+	} else {
+		query = "INSERT INTO users (id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)"
+		args = []interface{}{id, username, passwordHash, now, now}
+	}
+	res, err := s.d.Exec(query, args...)
+	if err != nil {
+		if s.d.isUniqueViolation(err) {
+			return nil, ErrConflict
+		}
+		return nil, fmt.Errorf("insert user: %w", err)
+	}
+	finalID := s.d.idFromResult(res, id)
+	return &model.User{ID: finalID, Username: username, CreatedAt: now, LastSeenAt: &now}, nil
+}
+
+func (s *userStore) GetByUsername(username string) (*model.User, string, error) {
+	u := &model.User{}
+	var hash string
+	var lastSeen sql.NullTime
+	var ap, np sql.NullString
+	filt, args := s.d.serverFilter()
+	args = append(args, username)
+	err := s.d.QueryRow(
+		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE "+filt+"username = ?",
+		args...,
+	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen, &ap, &np)
+	if err == sql.ErrNoRows {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("query user: %w", err)
+	}
+	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+	if np.Valid { u.Nameplate = np.String }
+	u.AvatarURL = s.avatarURL(ap)
+	return u, hash, nil
+}
+
+func (s *userStore) GetByID(id string) (*model.User, error) {
+	u := &model.User{}
+	var lastSeen sql.NullTime
+	var ap, np sql.NullString
+	filt, args := s.d.serverFilter()
+	args = append(args, id)
+	err := s.d.QueryRow(
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE "+filt+"id = ?",
+		args...,
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query user: %w", err)
+	}
+	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+	if np.Valid { u.Nameplate = np.String }
+	u.AvatarURL = s.avatarURL(ap)
+	return u, nil
+}
+
+func (s *userStore) GetByIDs(ids []string) ([]*model.User, error) {
+	if len(ids) == 0 {
+		return []*model.User{}, nil
+	}
+	placeholders := make([]string, len(ids))
+	filt, args := s.d.serverFilter()
+	for i, id := range ids {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	query := fmt.Sprintf(
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE %sid IN (%s)",
+		filt, strings.Join(placeholders, ","),
+	)
+	rows, err := s.d.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query users by ids: %w", err)
+	}
+	defer rows.Close()
+	var users []*model.User
+	for rows.Next() {
+		u := &model.User{}
+		var lastSeen sql.NullTime
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+		if np.Valid { u.Nameplate = np.String }
+		u.AvatarURL = s.avatarURL(ap)
+		users = append(users, u)
+	}
+	if users == nil {
+		users = []*model.User{}
+	}
+	return users, rows.Err()
+}
+
+func (s *userStore) CreateSession(userID string, token string, expiresAt time.Time) error {
+	var query string
+	var args []interface{}
+	if s.d.multi() {
+		query = "INSERT INTO sessions (server_id, token, user_id, expires_at) VALUES (?, ?, ?, ?)"
+		args = []interface{}{s.d.ServerID, token, userID, expiresAt}
+	} else {
+		query = "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)"
+		args = []interface{}{token, userID, expiresAt}
+	}
+	_, err := s.d.Exec(query, args...)
+	if err != nil {
+		return fmt.Errorf("insert session: %w", err)
+	}
+	return nil
+}
+
+func (s *userStore) GetSession(token string) (*model.User, error) {
+	u := &model.User{}
+	var lastSeen sql.NullTime
+	var ap, np sql.NullString
+	filt, args := s.d.serverFilterFor("s")
+	args = append(args, token, time.Now())
+	err := s.d.QueryRow(
+		`SELECT u.id, u.username, u.created_at, u.last_seen_at, u.avatar_path, u.nameplate
+		 FROM sessions s JOIN users u ON s.user_id = u.id
+		 WHERE `+filt+`s.token = ? AND s.expires_at > ?`,
+		args...,
+	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query session: %w", err)
+	}
+	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+	if np.Valid { u.Nameplate = np.String }
+	u.AvatarURL = s.avatarURL(ap)
+	return u, nil
+}
+
+func (s *userStore) DeleteSession(token string) error {
+	filt, args := s.d.serverFilter()
+	args = append(args, token)
+	_, err := s.d.Exec("DELETE FROM sessions WHERE "+filt+"token = ?", args...)
+	if err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}
+
+func (s *userStore) TouchLastSeen(userID string) error {
+	filt, fArgs := s.d.serverFilter()
+	args := append([]interface{}{time.Now()}, fArgs...)
+	args = append(args, userID)
+	_, err := s.d.Exec("UPDATE users SET last_seen_at = ? WHERE "+filt+"id = ?", args...)
+	if err != nil {
+		return fmt.Errorf("touch last seen: %w", err)
+	}
+	return nil
+}
+
+func (s *userStore) ListAll() ([]*model.User, error) {
+	where, args := s.d.serverWhere()
+	rows, err := s.d.Query(
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users "+where+" ORDER BY last_seen_at DESC",
+		args...,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+	var users []*model.User
+	for rows.Next() {
+		u := &model.User{}
+		var lastSeen sql.NullTime
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+		if np.Valid { u.Nameplate = np.String }
+		u.AvatarURL = s.avatarURL(ap)
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+func (s *userStore) ListPaginated(limit, offset int) ([]*model.User, int, error) {
+	where, wArgs := s.d.serverWhere()
+	var total int
+	if err := s.d.QueryRow("SELECT COUNT(*) FROM users "+where, wArgs...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count users: %w", err)
+	}
+	args := append(wArgs, limit, offset)
+	rows, err := s.d.Query(
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users "+where+" ORDER BY last_seen_at DESC LIMIT ? OFFSET ?",
+		args...,
+	)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+	var users []*model.User
+	for rows.Next() {
+		u := &model.User{}
+		var lastSeen sql.NullTime
+		var ap, np sql.NullString
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
+			return nil, 0, fmt.Errorf("scan user: %w", err)
+		}
+		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
+		if np.Valid { u.Nameplate = np.String }
+		u.AvatarURL = s.avatarURL(ap)
+		users = append(users, u)
+	}
+	return users, total, rows.Err()
+}
+
+func (s *userStore) SetAvatarPath(userID, avatarPath string) error {
+	var val interface{}
+	if avatarPath != "" {
+		val = avatarPath
+	}
+	filt, fArgs := s.d.serverFilter()
+	args := append([]interface{}{val}, fArgs...)
+	args = append(args, userID)
+	_, err := s.d.Exec("UPDATE users SET avatar_path = ? WHERE "+filt+"id = ?", args...)
+	if err != nil {
+		return fmt.Errorf("set avatar path: %w", err)
+	}
+	return nil
+}
+
+func (s *userStore) SetNameplate(userID, nameplate string) error {
+	filt, fArgs := s.d.serverFilter()
+	args := append([]interface{}{nameplate}, fArgs...)
+	args = append(args, userID)
+	_, err := s.d.Exec("UPDATE users SET nameplate = ? WHERE "+filt+"id = ?", args...)
+	if err != nil {
+		return fmt.Errorf("set nameplate: %w", err)
+	}
+	return nil
+}
+
+func (s *userStore) DeleteExpiredSessions() (int64, error) {
+	filt, args := s.d.serverFilter()
+	args = append(args, time.Now())
+	res, err := s.d.Exec("DELETE FROM sessions WHERE "+filt+"expires_at <= ?", args...)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return res.RowsAffected()
+}

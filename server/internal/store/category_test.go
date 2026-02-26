@@ -6,7 +6,7 @@ import (
 
 func TestCategoryCreate(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	cat, err := s.Create("My Category")
 	if err != nil {
@@ -28,7 +28,7 @@ func TestCategoryCreate(t *testing.T) {
 
 func TestCategoryList(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	// Insert categories with explicit positions
 	db.Exec(`INSERT INTO category_seq (id, value) VALUES (1, 2) ON CONFLICT(id) DO UPDATE SET value = 2`)
@@ -53,7 +53,7 @@ func TestCategoryList(t *testing.T) {
 
 func TestCategoryListEmpty(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	cats, err := s.List()
 	if err != nil {
@@ -66,7 +66,7 @@ func TestCategoryListEmpty(t *testing.T) {
 
 func TestCategoryGetNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	_, err := s.Get("cat_nonexistent")
 	if err != ErrNotFound {
@@ -76,7 +76,7 @@ func TestCategoryGetNotFound(t *testing.T) {
 
 func TestCategoryUpdate(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	cat, _ := s.Create("Old Name")
 	updated, err := s.Update(cat.ID, "New Name")
@@ -93,7 +93,7 @@ func TestCategoryUpdate(t *testing.T) {
 
 func TestCategoryUpdateSystemCategory(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	// Insert a system category (like DMs) - it should still be renameable
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_dm', 'Direct Messages', 2, 1)`)
@@ -112,7 +112,7 @@ func TestCategoryUpdateSystemCategory(t *testing.T) {
 
 func TestCategoryDeleteEmpty(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	cat, _ := s.Create("To Delete")
 	err := s.Delete(cat.ID)
@@ -127,8 +127,8 @@ func TestCategoryDeleteEmpty(t *testing.T) {
 
 func TestCategoryDeleteWithRooms(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
-	rs := NewSQLiteRoomStore(db)
+	s := NewCategoryStore(db)
+	rs := NewRoomStore(db)
 
 	cat, _ := s.Create("Has Rooms")
 	_, err := rs.Create("general", "text", cat.ID)
@@ -147,7 +147,7 @@ func TestCategoryDeleteWithRooms(t *testing.T) {
 
 func TestCategoryDeleteSystem(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_dm', 'Direct Messages', 2, 1)`)
 
@@ -162,7 +162,7 @@ func TestCategoryDeleteSystem(t *testing.T) {
 
 func TestCategoryReorder(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
+	s := NewCategoryStore(db)
 
 	c1, _ := s.Create("A")
 	c2, _ := s.Create("B")
@@ -185,8 +185,8 @@ func TestCategoryReorder(t *testing.T) {
 
 func TestCategoryHasRooms(t *testing.T) {
 	db := setupTestDB(t)
-	s := NewSQLiteCategoryStore(db)
-	rs := NewSQLiteRoomStore(db)
+	s := NewCategoryStore(db)
+	rs := NewRoomStore(db)
 
 	cat, _ := s.Create("Test")
 
@@ -211,8 +211,8 @@ func TestCategoryHasRooms(t *testing.T) {
 
 func TestRoomCreateWithCategory(t *testing.T) {
 	db := setupTestDB(t)
-	cs := NewSQLiteCategoryStore(db)
-	rs := NewSQLiteRoomStore(db)
+	cs := NewCategoryStore(db)
+	rs := NewRoomStore(db)
 
 	cat, _ := cs.Create("Text Channels")
 	room, err := rs.Create("general", "text", cat.ID)
@@ -234,8 +234,8 @@ func TestRoomCreateWithCategory(t *testing.T) {
 
 func TestRoomUpdateCategory(t *testing.T) {
 	db := setupTestDB(t)
-	cs := NewSQLiteCategoryStore(db)
-	rs := NewSQLiteRoomStore(db)
+	cs := NewCategoryStore(db)
+	rs := NewRoomStore(db)
 
 	cat1, _ := cs.Create("Category 1")
 	cat2, _ := cs.Create("Category 2")
@@ -253,8 +253,8 @@ func TestRoomUpdateCategory(t *testing.T) {
 
 func TestRoomListIncludesCategoryID(t *testing.T) {
 	db := setupTestDB(t)
-	cs := NewSQLiteCategoryStore(db)
-	rs := NewSQLiteRoomStore(db)
+	cs := NewCategoryStore(db)
+	rs := NewRoomStore(db)
 
 	cat, _ := cs.Create("Text Channels")
 	rs.Create("general", "text", cat.ID)
