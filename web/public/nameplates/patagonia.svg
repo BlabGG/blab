@@ -1,0 +1,64 @@
+<svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Sky Gradient: Light and Airy -->
+    <linearGradient id="patagonia_sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a1c4fd" />
+      <stop offset="100%" stop-color="#c2e9fb" />
+    </linearGradient>
+
+    <!-- Mountain Gradient -->
+    <linearGradient id="mountain_fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2ebf0" />
+      <stop offset="100%" stop-color="#cfd9df" />
+    </linearGradient>
+    
+    <!-- Snow Cap Gradient -->
+    <linearGradient id="snow_cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f0f0f0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Sky Background -->
+  <rect width="600" height="100" fill="url(#patagonia_sky)" />
+
+  <!-- Clouds (Subtle animation) -->
+  <g opacity="0.6">
+    <animateTransform attributeName="transform" type="translate" from="600 0" to="-200 0" dur="60s" repeatCount="indefinite" />
+    <circle cx="50" cy="30" r="20" fill="#ffffff" filter="blur(5px)" />
+    <circle cx="80" cy="40" r="25" fill="#ffffff" filter="blur(5px)" />
+    <circle cx="110" cy="30" r="20" fill="#ffffff" filter="blur(5px)" />
+  </g>
+  <g opacity="0.4">
+    <animateTransform attributeName="transform" type="translate" from="600 0" to="-200 0" dur="45s" repeatCount="indefinite" />
+     <ellipse cx="400" cy="20" rx="40" ry="10" fill="#ffffff" filter="blur(8px)" />
+     <ellipse cx="450" cy="25" rx="50" ry="15" fill="#ffffff" filter="blur(8px)" />
+  </g>
+
+  <!-- Far Mountains (Hazy) -->
+  <path d="M0,100 L50,60 L100,90 L150,50 L200,80 L250,40 L300,75 L350,30 L400,70 L450,45 L500,80 L550,55 L600,90 L600,100 Z" fill="#9dbbd8" opacity="0.5" />
+
+  <!-- Mid Mountains -->
+  <path d="M-20,100 L80,40 L160,90 L240,30 L320,85 L400,20 L480,80 L560,35 L620,100 Z" fill="#7da4c7" opacity="0.7" />
+
+  <!-- Foreground Mountains (The iconic Fitz Roy style peaks) -->
+  <g transform="translate(0, 10)">
+      <!-- Main Peak Group -->
+      <path d="M350,100 L400,10 L420,40 L440,15 L460,50 L480,20 L530,100 Z" fill="#5a7ea3" />
+      <!-- Snow Caps on Main Peaks -->
+      <path d="M400,10 L410,28 L400,35 L390,28 Z" fill="url(#snow_cap)" />
+      <path d="M440,15 L448,30 L440,38 L432,30 Z" fill="url(#snow_cap)" />
+      <path d="M480,20 L490,35 L480,42 L470,35 Z" fill="url(#snow_cap)" />
+      
+      <!-- Side Peaks -->
+      <path d="M200,100 L280,40 L320,80 L350,100 Z" fill="#5a7ea3" />
+      <path d="M280,40 L290,55 L280,62 L270,55 Z" fill="url(#snow_cap)" />
+
+      <path d="M530,100 L560,50 L600,100 Z" fill="#5a7ea3" />
+      <path d="M560,50 L568,65 L560,70 L552,65 Z" fill="url(#snow_cap)" />
+  </g>
+  
+  <!-- Subtle Lake Reflection Hint at Bottom -->
+  <rect x="0" y="95" width="600" height="5" fill="#ffffff" opacity="0.2" />
+
+</svg>
