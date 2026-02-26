@@ -1,0 +1,254 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+
+	"github.com/dlett/blab/server/internal/cache"
+	"github.com/dlett/blab/server/internal/handler"
+	"github.com/dlett/blab/server/internal/hub"
+	authmw "github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/internal/push"
+	"github.com/dlett/blab/server/internal/storage"
+	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/lkservice"
+)
+
+// Config holds settings that do not map to an external dependency.
+type Config struct {
+	DatabaseType     string // "sqlite" or "mysql"
+	RateLimitEnabled bool
+	VAPIDPublicKey   string
+	VAPIDPrivateKey  string
+}
+
+// Deps contains all external dependencies needed to construct the blab HTTP handler.
+type Deps struct {
+	DB           StoreSet
+	Storage      storage.Storage
+	LK           *lkservice.Service
+	RoomHub      hub.RoomBroadcaster
+	GlobalHub    hub.GlobalBroadcaster
+	LinkCache    cache.Cache
+	SessionCache cache.Cache
+	Config       Config
+}
+
+// StoreSet groups all store implementations so callers can provide them as a unit.
+type StoreSet struct {
+	Room             store.RoomStore
+	User             store.UserStore
+	Session          store.SessionStore
+	Message          store.MessageStore
+	VolumePrefs      store.VolumePrefsStore
+	ReadPosition     store.ReadPositionStore
+	Mention          store.MentionStore
+	Reaction         store.ReactionStore
+	Conversation     store.ConversationStore
+	ServerSettings   store.ServerSettingsStore
+	PushSubscription store.PushSubscriptionStore
+	Role             store.RoleStore
+	Category         store.CategoryStore
+
+	// DeleteExpiredSessions is called periodically to clean up expired sessions.
+	DeleteExpiredSessions func() (int64, error)
+}
+
+// CleanupFunc should be called when the server is shutting down.
+type CleanupFunc func()
+
+// New wires up all handlers and returns the blab HTTP handler. The returned
+// CleanupFunc stops background goroutines (session cleanup ticker). The
+// caller is responsible for managing the HTTP server lifecycle.
+func New(deps Deps) (http.Handler, CleanupFunc, error) {
+	sessionStore := store.NewCachedSessionStore(deps.DB.Session, deps.SessionCache)
+
+	lastSeenDebouncer := authmw.NewLastSeenDebouncer(deps.DB.User, 1*time.Minute)
+
+	pushSender := push.NewSender(deps.DB.PushSubscription, deps.GlobalHub, deps.Config.VAPIDPublicKey, deps.Config.VAPIDPrivateKey)
+	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
+	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender)
+	conversationHandler := handler.NewConversationHandler(deps.DB.Conversation, deps.DB.Room, deps.DB.User, deps.GlobalHub)
+	mentionHandler := handler.NewMentionHandler(deps.DB.Mention)
+	eventsHandler := handler.NewEventsHandler(deps.GlobalHub)
+	voiceStatusHandler := handler.NewVoiceStatusHandler(deps.GlobalHub, deps.DB.Room)
+	tokenHandler := handler.NewTokenHandler(deps.LK)
+	authHandler := handler.NewAuthHandler(deps.DB.User, sessionStore, deps.DB.ServerSettings, deps.DB.Message, deps.DB.Role, deps.GlobalHub, deps.RoomHub)
+	serverSettingsHandler := handler.NewServerSettingsHandler(deps.DB.ServerSettings, deps.DB.Role, deps.GlobalHub)
+	roleHandler := handler.NewRoleHandler(deps.DB.Role, deps.GlobalHub)
+	categoryHandler := handler.NewCategoryHandler(deps.DB.Category, deps.DB.Room, deps.DB.Role, deps.GlobalHub)
+	avatarHandler := handler.NewAvatarHandler(deps.DB.User, deps.Storage, deps.GlobalHub)
+	volumePrefsHandler := handler.NewVolumePrefsHandler(deps.DB.VolumePrefs)
+	readPositionHandler := handler.NewReadPositionHandler(deps.DB.ReadPosition, deps.DB.Room, deps.DB.Message, deps.DB.Conversation)
+	linkPreviewHandler := handler.NewLinkPreviewHandler(deps.LinkCache)
+	pushHandler := handler.NewPushHandler(deps.DB.PushSubscription, deps.Config.VAPIDPublicKey)
+
+	// Start session cleanup ticker.
+	sessionDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(1 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-sessionDone:
+				return
+			case <-ticker.C:
+				if deps.DB.DeleteExpiredSessions != nil {
+					n, err := deps.DB.DeleteExpiredSessions()
+					if err != nil {
+						// logged at call site
+						_ = err
+					} else if n > 0 {
+						_ = n
+					}
+				}
+			}
+		}
+	}()
+
+	r := chi.NewRouter()
+
+	r.Use(authmw.RequestID)
+	r.Use(authmw.SlogLogger)
+	r.Use(chimw.Recoverer)
+	r.Use(cors.Handler(cors.Options{
+		AllowOriginFunc: func(r *http.Request, origin string) bool {
+			return true
+		},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization"},
+		AllowCredentials: true,
+		MaxAge:           300,
+	}))
+
+	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
+		settings, err := deps.DB.ServerSettings.Get()
+		name := "Blab"
+		if err == nil && settings.ServerName != "" {
+			name = settings.ServerName
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"name": name})
+	})
+
+	noop := func(next http.Handler) http.Handler { return next }
+	authLimit, apiLimit, msgLimit := noop, noop, noop
+	if deps.Config.RateLimitEnabled {
+		authLimit = authmw.NewRateLimiter(5, 10).Handler
+		apiLimit = authmw.NewRateLimiter(20, 40).Handler
+		msgLimit = authmw.NewRateLimiter(5, 10).Handler
+	}
+
+	r.Route("/api/auth", func(r chi.Router) {
+		r.With(authLimit).Post("/signup", authHandler.Signup)
+		r.With(authLimit).Post("/login", authHandler.Login)
+		r.Post("/logout", authHandler.Logout)
+		r.With(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Get("/me", authHandler.Me)
+		r.With(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Post("/token-exchange", authHandler.TokenExchange)
+	})
+
+	if ls, ok := deps.Storage.(*storage.Local); ok {
+		r.Get("/api/files/*", handler.ServeFiles("/api/files/", ls.BaseDir()))
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Use(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer)))
+		r.Use(apiLimit)
+		r.Use(maxBodySize(1 << 20)) // 1MB default
+
+		r.Get("/api/events", eventsHandler.HandleWebSocket)
+
+		r.With(maxBodySize(6<<20)).Post("/api/avatar", avatarHandler.Upload)
+		r.Delete("/api/avatar", avatarHandler.Delete)
+
+		r.Route("/api/rooms", func(r chi.Router) {
+			r.Get("/", roomHandler.List)
+			r.Post("/", roomHandler.Create)
+			r.Put("/order", roomHandler.Reorder)
+			r.Get("/{roomID}", roomHandler.Get)
+			r.Patch("/{roomID}", roomHandler.Update)
+			r.Delete("/{roomID}", roomHandler.Delete)
+			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
+			r.Get("/{roomID}/messages", messageHandler.ListMessages)
+			r.With(msgLimit).Post("/{roomID}/messages", messageHandler.SendMessage)
+			r.Put("/{roomID}/messages/{messageID}/reactions", messageHandler.ToggleReaction)
+			r.Delete("/{roomID}/messages/{messageID}", messageHandler.DeleteMessage)
+			r.Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)
+			r.Post("/{roomID}/voice-join", voiceStatusHandler.Join)
+			r.Post("/{roomID}/voice-leave", voiceStatusHandler.Leave)
+			r.Post("/{roomID}/voice-track-status", voiceStatusHandler.TrackStatus)
+			r.Put("/{roomID}/read-position", readPositionHandler.MarkRead)
+		})
+
+		r.Post("/api/token", tokenHandler.Create)
+		r.Get("/api/users", authHandler.ListUsers)
+		r.Put("/api/users/me/nameplate", authHandler.UpdateNameplate)
+
+		r.Get("/api/volume-prefs", volumePrefsHandler.List)
+		r.Put("/api/volume-prefs", volumePrefsHandler.Set)
+
+		r.Get("/api/conversations", conversationHandler.List)
+		r.Post("/api/conversations", conversationHandler.FindOrCreate)
+		r.Post("/api/conversations/{roomID}/members", conversationHandler.AddMembers)
+
+		r.Get("/api/read-positions", readPositionHandler.List)
+
+		r.Get("/api/mention-counts", mentionHandler.List)
+
+		r.Get("/api/link-preview", linkPreviewHandler.GetPreview)
+
+		r.Get("/api/server-settings", serverSettingsHandler.Get)
+		r.Patch("/api/server-settings", serverSettingsHandler.Update)
+
+		r.Route("/api/roles", func(r chi.Router) {
+			r.Get("/", roleHandler.List)
+			r.Post("/", roleHandler.Create)
+			r.Put("/order", roleHandler.Reorder)
+			r.Get("/{roleID}", roleHandler.Get)
+			r.Patch("/{roleID}", roleHandler.Update)
+			r.Delete("/{roleID}", roleHandler.Delete)
+			r.Get("/{roleID}/members", roleHandler.ListMembers)
+			r.Post("/{roleID}/members", roleHandler.AddMember)
+			r.Delete("/{roleID}/members/{userID}", roleHandler.RemoveMember)
+		})
+
+		r.Route("/api/categories", func(r chi.Router) {
+			r.Get("/", categoryHandler.List)
+			r.Post("/", categoryHandler.Create)
+			r.Put("/order", categoryHandler.Reorder)
+			r.Patch("/{categoryID}", categoryHandler.Update)
+			r.Delete("/{categoryID}", categoryHandler.Delete)
+		})
+
+		r.Get("/api/push/vapid-key", pushHandler.GetVAPIDKey)
+		r.Post("/api/push/subscribe", pushHandler.Subscribe)
+		r.Delete("/api/push/subscribe", pushHandler.Unsubscribe)
+	})
+
+	cleanup := func() {
+		close(sessionDone)
+	}
+
+	return r, cleanup, nil
+}
+
+func maxBodySize(maxBytes int64) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Body != nil {
+				r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

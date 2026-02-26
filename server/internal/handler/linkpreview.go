@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"blab/server/internal/cache"
+	"github.com/dlett/blab/server/internal/cache"
 )
 
 type LinkPreviewHandler struct {

@@ -1,4 +1,4 @@
-module blab/server
+module github.com/dlett/blab/server
 
 go 1.26.0
 

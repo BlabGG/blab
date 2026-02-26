@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 type MySQLUserStore struct {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"blab/server/internal/model"
+	"github.com/dlett/blab/server/internal/model"
 )
 
 type SQLiteCategoryStore struct {
