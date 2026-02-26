@@ -14,18 +14,20 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
+	"blab/server/internal/hub"
 	"blab/server/internal/middleware"
 	"blab/server/internal/storage"
 	"blab/server/internal/store"
 )
 
 type AvatarHandler struct {
-	users   store.UserStore
-	storage storage.Storage
+	users     store.UserStore
+	storage   storage.Storage
+	globalHub hub.GlobalBroadcaster
 }
 
-func NewAvatarHandler(users store.UserStore, storage storage.Storage) *AvatarHandler {
-	return &AvatarHandler{users: users, storage: storage}
+func NewAvatarHandler(users store.UserStore, storage storage.Storage, globalHub hub.GlobalBroadcaster) *AvatarHandler {
+	return &AvatarHandler{users: users, storage: storage, globalHub: globalHub}
 }
 
 var allowedTypes = map[string]bool{
@@ -113,6 +115,10 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, updated)
+	h.globalHub.Broadcast(hub.Event{
+		Type:    "user_updated",
+		Payload: updated,
+	})
 }
 
 func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +143,10 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, updated)
+	h.globalHub.Broadcast(hub.Event{
+		Type:    "user_updated",
+		Payload: updated,
+	})
 }
 
 // ServeFiles returns a handler that serves locally-stored files under the
