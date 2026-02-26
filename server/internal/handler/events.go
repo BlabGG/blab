@@ -1,8 +1,9 @@
 package handler
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"blab/server/internal/hub"
 	authmw "blab/server/internal/middleware"
@@ -19,9 +20,11 @@ func NewEventsHandler(g hub.GlobalBroadcaster) *EventsHandler {
 func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	ws, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("global events websocket upgrade: %v", err)
+		slog.Error("global events websocket upgrade", "error", err)
 		return
 	}
+
+	wsSetReadDeadline(ws)
 
 	conn := hub.WrapConn(ws)
 	userID := ""
@@ -30,7 +33,18 @@ func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) 
 	}
 	h.globalHub.Add(conn, userID)
 
-	// Read pump: blocks until client disconnects or error.
+	// Ping ticker: sends pings to detect dead connections.
+	go func() {
+		ticker := time.NewTicker(wsPingPeriod)
+		defer ticker.Stop()
+		for range ticker.C {
+			if err := conn.WritePing(); err != nil {
+				return
+			}
+		}
+	}()
+
+	// Read pump: blocks until client disconnects or read deadline expires.
 	go func() {
 		defer func() {
 			h.globalHub.Remove(conn)

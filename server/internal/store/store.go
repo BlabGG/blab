@@ -44,6 +44,7 @@ type UserStore interface {
 	GetByIDs(ids []string) ([]*model.User, error)
 	TouchLastSeen(userID string) error
 	ListAll() ([]*model.User, error)
+	ListPaginated(limit, offset int) ([]*model.User, int, error) // users, total, err
 	SetAvatarPath(userID, avatarPath string) error
 	SetNameplate(userID, nameplate string) error
 }

@@ -35,7 +35,11 @@ func ExtractToken(r *http.Request) string {
 	return ""
 }
 
-func RequireAuth(sessions store.SessionStore, users store.UserStore) func(http.Handler) http.Handler {
+func RequireAuth(sessions store.SessionStore, users store.UserStore, opts ...AuthOption) func(http.Handler) http.Handler {
+	cfg := authConfig{}
+	for _, o := range opts {
+		o(&cfg)
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token := ExtractToken(r)
@@ -50,12 +54,29 @@ func RequireAuth(sessions store.SessionStore, users store.UserStore) func(http.H
 				return
 			}
 
-			go users.TouchLastSeen(user.ID)
+			if cfg.lastSeen != nil {
+				go cfg.lastSeen.Touch(user.ID)
+			} else {
+				go users.TouchLastSeen(user.ID)
+			}
 
 			ctx := context.WithValue(r.Context(), userKey, user)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+type authConfig struct {
+	lastSeen *LastSeenDebouncer
+}
+
+// AuthOption configures RequireAuth behaviour.
+type AuthOption func(*authConfig)
+
+// WithLastSeenDebouncer uses the given debouncer instead of calling
+// TouchLastSeen on every request.
+func WithLastSeenDebouncer(d *LastSeenDebouncer) AuthOption {
+	return func(c *authConfig) { c.lastSeen = d }
 }
 
 func UserFromContext(ctx context.Context) *model.User {

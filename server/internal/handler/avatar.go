@@ -7,7 +7,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -97,13 +97,13 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	key := "avatars/" + user.ID + ".png"
 	if err := h.storage.Save(r.Context(), key, buf.Bytes(), "image/png"); err != nil {
-		log.Printf("avatar upload: storage save: %v", err)
+		slog.Error("avatar upload: storage save", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if err := h.users.SetAvatarPath(user.ID, key); err != nil {
-		log.Printf("avatar upload: set path: %v", err)
+		slog.Error("avatar upload: set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
