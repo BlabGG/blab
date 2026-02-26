@@ -255,12 +255,18 @@ func main() {
 	})
 
 	// Rate limiters: auth endpoints are strict (5/s burst 10), general API is lenient (20/s burst 40).
-	authLimiter := authmw.NewRateLimiter(5, 10)
-	apiLimiter := authmw.NewRateLimiter(20, 40)
+	// Disable with RATE_LIMIT=false for testing.
+	noop := func(next http.Handler) http.Handler { return next }
+	authLimit, apiLimit, msgLimit := noop, noop, noop
+	if cfg.RateLimitEnabled {
+		authLimit = authmw.NewRateLimiter(5, 10).Handler
+		apiLimit = authmw.NewRateLimiter(20, 40).Handler
+		msgLimit = authmw.NewRateLimiter(5, 10).Handler
+	}
 
 	r.Route("/api/auth", func(r chi.Router) {
-		r.With(authLimiter.Handler).Post("/signup", authHandler.Signup)
-		r.With(authLimiter.Handler).Post("/login", authHandler.Login)
+		r.With(authLimit).Post("/signup", authHandler.Signup)
+		r.With(authLimit).Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
 		r.With(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Get("/me", authHandler.Me)
 		r.With(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Post("/token-exchange", authHandler.TokenExchange)
@@ -270,12 +276,9 @@ func main() {
 		r.Get("/api/files/*", handler.ServeFiles("/api/files/", ls.BaseDir()))
 	}
 
-	// Per-endpoint rate limiter for message sending (5/s burst 10).
-	msgLimiter := authmw.NewRateLimiter(5, 10)
-
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(sessionStore, userStore, authmw.WithLastSeenDebouncer(lastSeenDebouncer)))
-		r.Use(apiLimiter.Handler)
+		r.Use(apiLimit)
 		r.Use(maxBodySize(1 << 20)) // 1MB default
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
@@ -292,7 +295,7 @@ func main() {
 			r.Delete("/{roomID}", roomHandler.Delete)
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", messageHandler.ListMessages)
-			r.With(msgLimiter.Handler).Post("/{roomID}/messages", messageHandler.SendMessage)
+			r.With(msgLimit).Post("/{roomID}/messages", messageHandler.SendMessage)
 			r.Put("/{roomID}/messages/{messageID}/reactions", messageHandler.ToggleReaction)
 			r.Delete("/{roomID}/messages/{messageID}", messageHandler.DeleteMessage)
 			r.Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)
