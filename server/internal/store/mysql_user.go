@@ -16,10 +16,11 @@ import (
 type MySQLUserStore struct {
 	db         *sql.DB
 	resolveURL func(string) string
+	serverID   int64
 }
 
-func NewMySQLUserStore(db *sql.DB, resolveURL func(string) string) *MySQLUserStore {
-	return &MySQLUserStore{db: db, resolveURL: resolveURL}
+func NewMySQLUserStore(db *sql.DB, resolveURL func(string) string, serverID int64) *MySQLUserStore {
+	return &MySQLUserStore{db: db, resolveURL: resolveURL, serverID: serverID}
 }
 
 func (s *MySQLUserStore) avatarURL(path sql.NullString) string {
@@ -38,8 +39,8 @@ func (s *MySQLUserStore) Create(username, passwordHash string) (*model.User, err
 	now := time.Now()
 
 	res, err := s.db.Exec(
-		"INSERT INTO users (username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
-		username, passwordHash, now, now,
+		"INSERT INTO users (server_id, username, password_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+		s.serverID, username, passwordHash, now, now,
 	)
 	if err != nil {
 		if isMySQLUniqueViolation(err) {
@@ -60,8 +61,8 @@ func (s *MySQLUserStore) GetByUsername(username string) (*model.User, string, er
 	var lastSeen sql.NullTime
 	var ap, np sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE username = ?",
-		username,
+		"SELECT id, username, password_hash, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE server_id = ? AND username = ?",
+		s.serverID, username,
 	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, "", ErrNotFound
@@ -82,8 +83,8 @@ func (s *MySQLUserStore) GetByID(id string) (*model.User, error) {
 	var lastSeen sql.NullTime
 	var ap, np sql.NullString
 	err := s.db.QueryRow(
-		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE id = ?",
-		id,
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE server_id = ? AND id = ?",
+		s.serverID, id,
 	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -104,13 +105,14 @@ func (s *MySQLUserStore) GetByIDs(ids []string) ([]*model.User, error) {
 		return []*model.User{}, nil
 	}
 	placeholders := make([]string, len(ids))
-	args := make([]interface{}, len(ids))
+	args := make([]interface{}, 0, len(ids)+1)
+	args = append(args, s.serverID)
 	for i, id := range ids {
 		placeholders[i] = "?"
-		args[i] = id
+		args = append(args, id)
 	}
 	query := fmt.Sprintf(
-		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE id IN (%s)",
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE server_id = ? AND id IN (%s)",
 		strings.Join(placeholders, ","),
 	)
 	rows, err := s.db.Query(query, args...)
@@ -142,8 +144,8 @@ func (s *MySQLUserStore) GetByIDs(ids []string) ([]*model.User, error) {
 
 func (s *MySQLUserStore) CreateSession(userID string, token string, expiresAt time.Time) error {
 	_, err := s.db.Exec(
-		"INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",
-		token, userID, expiresAt,
+		"INSERT INTO sessions (server_id, token, user_id, expires_at) VALUES (?, ?, ?, ?)",
+		s.serverID, token, userID, expiresAt,
 	)
 	if err != nil {
 		return fmt.Errorf("insert session: %w", err)
@@ -158,8 +160,8 @@ func (s *MySQLUserStore) GetSession(token string) (*model.User, error) {
 	err := s.db.QueryRow(
 		`SELECT u.id, u.username, u.created_at, u.last_seen_at, u.avatar_path, u.nameplate
 		 FROM sessions s JOIN users u ON s.user_id = u.id
-		 WHERE s.token = ? AND s.expires_at > ?`,
-		token, time.Now(),
+		 WHERE s.server_id = ? AND s.token = ? AND s.expires_at > ?`,
+		s.serverID, token, time.Now(),
 	).Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -176,7 +178,7 @@ func (s *MySQLUserStore) GetSession(token string) (*model.User, error) {
 }
 
 func (s *MySQLUserStore) DeleteSession(token string) error {
-	_, err := s.db.Exec("DELETE FROM sessions WHERE token = ?", token)
+	_, err := s.db.Exec("DELETE FROM sessions WHERE server_id = ? AND token = ?", s.serverID, token)
 	if err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
@@ -184,7 +186,7 @@ func (s *MySQLUserStore) DeleteSession(token string) error {
 }
 
 func (s *MySQLUserStore) TouchLastSeen(userID string) error {
-	_, err := s.db.Exec("UPDATE users SET last_seen_at = ? WHERE id = ?", time.Now(), userID)
+	_, err := s.db.Exec("UPDATE users SET last_seen_at = ? WHERE server_id = ? AND id = ?", time.Now(), s.serverID, userID)
 	if err != nil {
 		return fmt.Errorf("touch last seen: %w", err)
 	}
@@ -192,7 +194,7 @@ func (s *MySQLUserStore) TouchLastSeen(userID string) error {
 }
 
 func (s *MySQLUserStore) ListAll() ([]*model.User, error) {
-	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users ORDER BY last_seen_at DESC")
+	rows, err := s.db.Query("SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE server_id = ? ORDER BY last_seen_at DESC", s.serverID)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -218,12 +220,12 @@ func (s *MySQLUserStore) ListAll() ([]*model.User, error) {
 
 func (s *MySQLUserStore) ListPaginated(limit, offset int) ([]*model.User, int, error) {
 	var total int
-	if err := s.db.QueryRow("SELECT COUNT(*) FROM users").Scan(&total); err != nil {
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM users WHERE server_id = ?", s.serverID).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count users: %w", err)
 	}
 	rows, err := s.db.Query(
-		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users ORDER BY last_seen_at DESC LIMIT ? OFFSET ?",
-		limit, offset,
+		"SELECT id, username, created_at, last_seen_at, avatar_path, nameplate FROM users WHERE server_id = ? ORDER BY last_seen_at DESC LIMIT ? OFFSET ?",
+		s.serverID, limit, offset,
 	)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list users: %w", err)
@@ -252,7 +254,7 @@ func (s *MySQLUserStore) SetAvatarPath(userID, avatarPath string) error {
 	if avatarPath != "" {
 		val = avatarPath
 	}
-	_, err := s.db.Exec("UPDATE users SET avatar_path = ? WHERE id = ?", val, userID)
+	_, err := s.db.Exec("UPDATE users SET avatar_path = ? WHERE server_id = ? AND id = ?", val, s.serverID, userID)
 	if err != nil {
 		return fmt.Errorf("set avatar path: %w", err)
 	}
@@ -260,7 +262,7 @@ func (s *MySQLUserStore) SetAvatarPath(userID, avatarPath string) error {
 }
 
 func (s *MySQLUserStore) SetNameplate(userID, nameplate string) error {
-	_, err := s.db.Exec("UPDATE users SET nameplate = ? WHERE id = ?", nameplate, userID)
+	_, err := s.db.Exec("UPDATE users SET nameplate = ? WHERE server_id = ? AND id = ?", nameplate, s.serverID, userID)
 	if err != nil {
 		return fmt.Errorf("set nameplate: %w", err)
 	}
@@ -268,7 +270,7 @@ func (s *MySQLUserStore) SetNameplate(userID, nameplate string) error {
 }
 
 func (s *MySQLUserStore) DeleteExpiredSessions() (int64, error) {
-	res, err := s.db.Exec("DELETE FROM sessions WHERE expires_at <= ?", time.Now())
+	res, err := s.db.Exec("DELETE FROM sessions WHERE server_id = ? AND expires_at <= ?", s.serverID, time.Now())
 	if err != nil {
 		return 0, fmt.Errorf("delete expired sessions: %w", err)
 	}
