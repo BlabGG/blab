@@ -11,18 +11,9 @@ type pushSubscriptionStore struct{ d *DB }
 func NewPushSubscriptionStore(d *DB) PushSubscriptionStore { return &pushSubscriptionStore{d: d} }
 
 func (s *pushSubscriptionStore) Save(userID, endpoint, keyP256dh, keyAuth string) error {
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "INSERT INTO push_subscriptions (server_id, user_id, endpoint, key_p256dh, key_auth) VALUES (?, ?, ?, ?, ?) " +
-			s.d.upsert(nil, []string{"user_id", "key_p256dh", "key_auth"})
-		args = []interface{}{s.d.ServerID, userID, endpoint, keyP256dh, keyAuth}
-	} else {
-		query = "INSERT INTO push_subscriptions (user_id, endpoint, key_p256dh, key_auth) VALUES (?, ?, ?, ?) " +
-			s.d.upsert([]string{"endpoint"}, []string{"user_id", "key_p256dh", "key_auth"})
-		args = []interface{}{userID, endpoint, keyP256dh, keyAuth}
-	}
-	_, err := s.d.Exec(query, args...)
+	query := "INSERT INTO push_subscriptions (server_id, user_id, endpoint, key_p256dh, key_auth) VALUES (?, ?, ?, ?, ?) " +
+		s.d.upsert([]string{"endpoint"}, []string{"user_id", "key_p256dh", "key_auth"})
+	_, err := s.d.Exec(query, s.d.ServerID, userID, endpoint, keyP256dh, keyAuth)
 	return err
 }
 

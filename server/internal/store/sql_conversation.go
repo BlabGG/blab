@@ -27,28 +27,21 @@ func (s *conversationStore) FindOrCreate(memberIDs []string) (string, bool, erro
 
 	// Find existing conversation with exact member set.
 	placeholders := make([]string, len(sorted))
-	var args []interface{}
-	if s.d.multi() {
-		args = append(args, s.d.ServerID)
-	}
+	args := []interface{}{s.d.ServerID}
 	for i, id := range sorted {
 		placeholders[i] = "?"
 		args = append(args, id)
 	}
 	args = append(args, len(sorted))
 
-	serverFilt := ""
-	if s.d.multi() {
-		serverFilt = "cm.server_id = ? AND "
-	}
 	query := fmt.Sprintf(`
 		SELECT cm.room_id FROM conversation_members cm
 		JOIN rooms r ON r.id = cm.room_id AND r.type = 'dm'
-		WHERE %scm.user_id IN (%s)
+		WHERE cm.server_id = ? AND cm.user_id IN (%s)
 		GROUP BY cm.room_id
 		HAVING COUNT(*) = ?
 		AND COUNT(*) = (SELECT COUNT(*) FROM conversation_members cm2 WHERE cm2.room_id = cm.room_id)
-	`, serverFilt, strings.Join(placeholders, ","))
+	`, strings.Join(placeholders, ","))
 
 	var roomID string
 	err = tx.QueryRow(query, args...).Scan(&roomID)
@@ -75,8 +68,8 @@ func (s *conversationStore) FindOrCreate(memberIDs []string) (string, bool, erro
 		insertQuery = "INSERT INTO rooms (server_id, name, type, position, created_at) VALUES (?, '', 'dm', 0, ?)"
 		insertArgs = []interface{}{s.d.ServerID, now}
 	} else {
-		insertQuery = "INSERT INTO rooms (id, name, type, position, created_at) VALUES (?, '', 'dm', 0, ?)"
-		insertArgs = []interface{}{id, now}
+		insertQuery = "INSERT INTO rooms (id, server_id, name, type, position, created_at) VALUES (?, ?, '', 'dm', 0, ?)"
+		insertArgs = []interface{}{id, s.d.ServerID, now}
 	}
 	res, err := tx.Exec(insertQuery, insertArgs...)
 	if err != nil {
@@ -84,27 +77,15 @@ func (s *conversationStore) FindOrCreate(memberIDs []string) (string, bool, erro
 	}
 	roomID = s.d.idFromResult(res, id)
 
-	var memberStmt string
-	if s.d.multi() {
-		memberStmt = "INSERT INTO conversation_members (server_id, room_id, user_id) VALUES (?, ?, ?)"
-	} else {
-		memberStmt = "INSERT INTO conversation_members (room_id, user_id) VALUES (?, ?)"
-	}
-	stmt, err := tx.Prepare(memberStmt)
+	stmt, err := tx.Prepare("INSERT INTO conversation_members (server_id, room_id, user_id) VALUES (?, ?, ?)")
 	if err != nil {
 		return "", false, fmt.Errorf("prepare insert member: %w", err)
 	}
 	defer stmt.Close()
 
 	for _, uid := range sorted {
-		var execErr error
-		if s.d.multi() {
-			_, execErr = stmt.Exec(s.d.ServerID, roomID, uid)
-		} else {
-			_, execErr = stmt.Exec(roomID, uid)
-		}
-		if execErr != nil {
-			return "", false, fmt.Errorf("insert member %s: %w", uid, execErr)
+		if _, err := stmt.Exec(s.d.ServerID, roomID, uid); err != nil {
+			return "", false, fmt.Errorf("insert member %s: %w", uid, err)
 		}
 	}
 
@@ -115,29 +96,22 @@ func (s *conversationStore) FindOrCreate(memberIDs []string) (string, bool, erro
 }
 
 func (s *conversationStore) ListForUser(userID string) ([]*model.Room, error) {
-	var query string
-	var args []interface{}
+	var orderBy string
 	if s.d.multi() {
-		query = `
-			SELECT r.id, r.name, r.type, r.position, r.created_at
-			FROM rooms r
-			JOIN conversation_members cm ON cm.room_id = r.id
-			WHERE cm.server_id = ? AND cm.user_id = ? AND r.type = 'dm'
-			ORDER BY (SELECT MAX(m.created_at) FROM messages m WHERE m.room_id = r.id) IS NULL,
+		orderBy = `ORDER BY (SELECT MAX(m.created_at) FROM messages m WHERE m.room_id = r.id) IS NULL,
 			         (SELECT MAX(m.created_at) FROM messages m WHERE m.room_id = r.id) DESC,
 			         r.created_at DESC`
-		args = []interface{}{s.d.ServerID, userID}
 	} else {
-		query = `
-			SELECT r.id, r.name, r.type, r.position, r.created_at
-			FROM rooms r
-			JOIN conversation_members cm ON cm.room_id = r.id
-			WHERE cm.user_id = ? AND r.type = 'dm'
-			ORDER BY (SELECT MAX(m.created_at) FROM messages m WHERE m.room_id = r.id) DESC NULLS LAST,
+		orderBy = `ORDER BY (SELECT MAX(m.created_at) FROM messages m WHERE m.room_id = r.id) DESC NULLS LAST,
 			         r.created_at DESC`
-		args = []interface{}{userID}
 	}
-	rows, err := s.d.Query(query, args...)
+	query := `
+		SELECT r.id, r.name, r.type, r.position, r.created_at
+		FROM rooms r
+		JOIN conversation_members cm ON cm.room_id = r.id
+		WHERE cm.server_id = ? AND cm.user_id = ? AND r.type = 'dm'
+		` + orderBy
+	rows, err := s.d.Query(query, s.d.ServerID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query conversations: %w", err)
 	}
@@ -226,27 +200,15 @@ func (s *conversationStore) AddMembers(roomID string, userIDs []string) error {
 	}
 	defer tx.Rollback()
 
-	var query string
-	if s.d.multi() {
-		query = s.d.insertIgnore() + " INTO conversation_members (server_id, room_id, user_id) VALUES (?, ?, ?)"
-	} else {
-		query = s.d.insertIgnore() + " INTO conversation_members (room_id, user_id) VALUES (?, ?)"
-	}
-	stmt, err := tx.Prepare(query)
+	stmt, err := tx.Prepare(s.d.insertIgnore() + " INTO conversation_members (server_id, room_id, user_id) VALUES (?, ?, ?)")
 	if err != nil {
 		return fmt.Errorf("prepare insert member: %w", err)
 	}
 	defer stmt.Close()
 
 	for _, uid := range userIDs {
-		var execErr error
-		if s.d.multi() {
-			_, execErr = stmt.Exec(s.d.ServerID, roomID, uid)
-		} else {
-			_, execErr = stmt.Exec(roomID, uid)
-		}
-		if execErr != nil {
-			return fmt.Errorf("insert member %s: %w", uid, execErr)
+		if _, err := stmt.Exec(s.d.ServerID, roomID, uid); err != nil {
+			return fmt.Errorf("insert member %s: %w", uid, err)
 		}
 	}
 	return tx.Commit()

@@ -37,8 +37,8 @@ func (s *roomStore) Create(name string, roomType string, categoryID string) (*mo
 		query = "INSERT INTO rooms (server_id, name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?)"
 		args = []interface{}{s.d.ServerID, name, roomType, position, catIDArg, now}
 	} else {
-		query = "INSERT INTO rooms (id, name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-		args = []interface{}{id, name, roomType, position, catIDArg, now}
+		query = "INSERT INTO rooms (id, server_id, name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+		args = []interface{}{id, s.d.ServerID, name, roomType, position, catIDArg, now}
 	}
 	res, err := s.d.Exec(query, args...)
 	if err != nil {
@@ -143,27 +143,15 @@ func (s *roomStore) Reorder(ids []string) error {
 	}
 	defer tx.Rollback()
 
-	var query string
-	if s.d.multi() {
-		query = "UPDATE rooms SET position = ? WHERE server_id = ? AND id = ?"
-	} else {
-		query = "UPDATE rooms SET position = ? WHERE id = ?"
-	}
-	stmt, err := tx.Prepare(query)
+	stmt, err := tx.Prepare("UPDATE rooms SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, id := range ids {
-		var execErr error
-		if s.d.multi() {
-			_, execErr = stmt.Exec(i, s.d.ServerID, id)
-		} else {
-			_, execErr = stmt.Exec(i, id)
-		}
-		if execErr != nil {
-			return fmt.Errorf("update position for %s: %w", id, execErr)
+		if _, err := stmt.Exec(i, s.d.ServerID, id); err != nil {
+			return fmt.Errorf("update position for %s: %w", id, err)
 		}
 	}
 	return tx.Commit()

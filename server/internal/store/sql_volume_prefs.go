@@ -16,18 +16,9 @@ func (s *volumePrefsStore) Set(userID, targetUsername string, volume int) error 
 		}
 		return nil
 	}
-	var query string
-	var args []interface{}
-	if s.d.multi() {
-		query = "INSERT INTO volume_prefs (server_id, user_id, target_username, volume) VALUES (?, ?, ?, ?) " +
-			s.d.upsert(nil, []string{"volume"})
-		args = []interface{}{s.d.ServerID, userID, targetUsername, volume}
-	} else {
-		query = "INSERT INTO volume_prefs (user_id, target_username, volume) VALUES (?, ?, ?) " +
-			s.d.upsert([]string{"user_id", "target_username"}, []string{"volume"})
-		args = []interface{}{userID, targetUsername, volume}
-	}
-	_, err := s.d.Exec(query, args...)
+	query := "INSERT INTO volume_prefs (server_id, user_id, target_username, volume) VALUES (?, ?, ?, ?) " +
+		s.d.upsert([]string{"user_id", "target_username"}, []string{"volume"})
+	_, err := s.d.Exec(query, s.d.ServerID, userID, targetUsername, volume)
 	if err != nil {
 		return fmt.Errorf("upsert volume pref: %w", err)
 	}
