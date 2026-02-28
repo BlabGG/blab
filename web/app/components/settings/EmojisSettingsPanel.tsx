@@ -140,7 +140,7 @@ const styles: Record<string, React.CSSProperties> = {
   form: settingsForm,
   label: fieldLabel,
   input: {
-    padding: "9px 12px",
+    padding: "var(--space-2) var(--space-3)",
     fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
   },
@@ -191,7 +191,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   deleteBtn: {
     ...dangerButton,
-    padding: 4,
+    padding: "var(--space-1)",
     minWidth: 24,
     minHeight: 24,
     display: "inline-flex",
