@@ -161,6 +161,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         serverName={serverName}
         permissions={permissions}
         onServerSettings={() => navigate(`/servers/${params.serverId}/settings`)}
+        onEmojisSettings={() => navigate(`/servers/${params.serverId}/settings/emojis`)}
         onRolesSettings={() => navigate(`/servers/${params.serverId}/settings/roles`)}
         onCreateCategory={() => setShowCreateCategory(true)}
         onCreateChannel={() => setShowCreateChannel(true)}

@@ -14,12 +14,14 @@ type roleStore struct{ d *DB }
 
 func NewRoleStore(d *DB) RoleStore { return &roleStore{d: d} }
 
-func scanRole(row interface{ Scan(dest ...interface{}) error }) (*model.Role, error) {
+func scanRole(row interface {
+	Scan(dest ...interface{}) error
+}) (*model.Role, error) {
 	r := &model.Role{}
 	var displaySep, mention, system, everyone int
-	var permCh, permSS, permR, permM int
+	var permCh, permSS, permR, permM, permE int
 	err := row.Scan(&r.ID, &r.Name, &r.Color, &r.Icon, &r.Position, &displaySep, &mention, &system, &everyone,
-		&permCh, &permSS, &permR, &permM, &r.CreatedAt)
+		&permCh, &permSS, &permR, &permM, &permE, &r.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -32,12 +34,13 @@ func scanRole(row interface{ Scan(dest ...interface{}) error }) (*model.Role, er
 		ManageServerSettings: permSS == 1,
 		ManageRoles:          permR == 1,
 		ManageMessages:       permM == 1,
+		ManageEmojis:         permE == 1,
 	}
 	return r, nil
 }
 
 const roleColumns = `id, name, color, icon, position, display_separately, mentionable, is_system, is_everyone,
-	perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at`
+	perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis, created_at`
 
 func (s *roleStore) Create(name, color, icon string, position int, displaySeparately, mentionable bool, perms model.RolePermissions) (*model.Role, error) {
 	id, err := s.d.nextID(s.d, "role_seq", "role")
@@ -50,18 +53,18 @@ func (s *roleStore) Create(name, color, icon string, position int, displaySepara
 	var args []interface{}
 	if s.d.multi() {
 		query = `INSERT INTO roles (server_id, name, color, icon, position, display_separately, mentionable, is_system,
-			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`
 		args = []interface{}{s.d.ServerID, name, color, icon, position, boolToInt(displaySeparately), boolToInt(mentionable),
 			boolToInt(perms.ManageChannels), boolToInt(perms.ManageServerSettings),
-			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), now}
+			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), boolToInt(perms.ManageEmojis), now}
 	} else {
 		query = `INSERT INTO roles (id, server_id, name, color, icon, position, display_separately, mentionable, is_system,
-			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`
 		args = []interface{}{id, s.d.ServerID, name, color, icon, position, boolToInt(displaySeparately), boolToInt(mentionable),
 			boolToInt(perms.ManageChannels), boolToInt(perms.ManageServerSettings),
-			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), now}
+			boolToInt(perms.ManageRoles), boolToInt(perms.ManageMessages), boolToInt(perms.ManageEmojis), now}
 	}
 	res, err := s.d.Exec(query, args...)
 	if err != nil {
@@ -128,13 +131,13 @@ func (s *roleStore) Update(role *model.Role) error {
 		role.Name, role.Color, role.Icon, role.Position,
 		boolToInt(role.DisplaySeparately), boolToInt(role.Mentionable),
 		boolToInt(role.Permissions.ManageChannels), boolToInt(role.Permissions.ManageServerSettings),
-		boolToInt(role.Permissions.ManageRoles), boolToInt(role.Permissions.ManageMessages),
+		boolToInt(role.Permissions.ManageRoles), boolToInt(role.Permissions.ManageMessages), boolToInt(role.Permissions.ManageEmojis),
 	}
 	args = append(args, fArgs...)
 	args = append(args, role.ID)
 	_, err := s.d.Exec(
 		`UPDATE roles SET name=?, color=?, icon=?, position=?, display_separately=?, mentionable=?,
-			perm_manage_channels=?, perm_manage_server_settings=?, perm_manage_roles=?, perm_manage_messages=?
+			perm_manage_channels=?, perm_manage_server_settings=?, perm_manage_roles=?, perm_manage_messages=?, perm_manage_emojis=?
 		 WHERE `+filt+`id=?`, args...)
 	if err != nil {
 		return fmt.Errorf("update role: %w", err)
@@ -357,6 +360,8 @@ func (s *roleStore) UserHasPermission(userID string, permission string) (bool, e
 		col = "perm_manage_roles"
 	case "manage_messages":
 		col = "perm_manage_messages"
+	case "manage_emojis":
+		col = "perm_manage_emojis"
 	default:
 		return false, fmt.Errorf("unknown permission: %s", permission)
 	}

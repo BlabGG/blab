@@ -112,6 +112,7 @@ CREATE TABLE roles (
    perm_manage_server_settings INTEGER NOT NULL DEFAULT 0,
    perm_manage_roles           INTEGER NOT NULL DEFAULT 0,
    perm_manage_messages        INTEGER NOT NULL DEFAULT 0,
+   perm_manage_emojis          INTEGER NOT NULL DEFAULT 0,
    created_at                  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -123,6 +124,21 @@ CREATE TABLE role_members (
 );
 CREATE INDEX idx_role_members_user_id ON role_members(user_id);
 CREATE INDEX idx_roles_position ON roles(position);
+
+CREATE TABLE emoji_seq (
+   id    INTEGER PRIMARY KEY CHECK (id = 1),
+   value INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO emoji_seq (id, value) VALUES (1, 0);
+
+CREATE TABLE emojis (
+   id         TEXT PRIMARY KEY,
+   server_id  INTEGER NOT NULL DEFAULT 1,
+   name       TEXT NOT NULL COLLATE NOCASE,
+   image_path TEXT NOT NULL,
+   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   UNIQUE (server_id, name)
+);
 
 CREATE TABLE category_seq (
    id    INTEGER PRIMARY KEY CHECK (id = 1),
