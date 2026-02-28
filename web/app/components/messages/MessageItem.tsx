@@ -251,7 +251,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "var(--surface-1)",
     width: 32,
     height: 32,
-    padding: 4,
+    padding: "var(--space-1)",
     cursor: "pointer",
   },
   customEmojiImage: {
