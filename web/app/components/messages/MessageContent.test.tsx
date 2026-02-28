@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MessageContent from "./MessageContent";
-import type { User, Role, Room } from "../../types";
+import type { User, Role, Room, Emoji } from "../../types";
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -28,6 +28,7 @@ function makeRole(overrides: Partial<Role> = {}): Role {
       manageServerSettings: false,
       manageRoles: false,
       manageMessages: false,
+      manageEmojis: false,
     },
     createdAt: "2024-01-01T00:00:00Z",
     ...overrides,
@@ -40,6 +41,16 @@ function makeRoom(overrides: Partial<Room> = {}): Room {
     name: "general",
     type: "text",
     position: 0,
+    createdAt: "2024-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function makeEmoji(overrides: Partial<Emoji> = {}): Emoji {
+  return {
+    id: "e1",
+    name: "smile",
+    imageUrl: "https://example.com/smile.png",
     createdAt: "2024-01-01T00:00:00Z",
     ...overrides,
   };
@@ -198,6 +209,23 @@ describe("MessageContent", () => {
       const users = [makeUser()];
       render(<MessageContent content={"```\n@alice\n```"} users={users} />);
       expect(screen.queryByRole("button", { name: "View profile for alice" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("custom emojis", () => {
+    it("renders known :emoji_name: tokens as images", () => {
+      const emojis = [makeEmoji({ name: "smile" })];
+      const { container } = render(<MessageContent content="Hi :smile:" emojis={emojis} />);
+      const img = container.querySelector('img[alt=":smile:"]');
+      expect(img).toBeInTheDocument();
+      expect(img).toHaveAttribute("src", "https://example.com/smile.png");
+    });
+
+    it("does not render unknown tokens as images", () => {
+      const { container } = render(<MessageContent content="Hi :unknown_emoji:" emojis={[makeEmoji()]} />);
+      const img = container.querySelector('img[alt=":unknown_emoji:"]');
+      expect(img).not.toBeInTheDocument();
+      expect(screen.getByText(/:unknown_emoji:/)).toBeInTheDocument();
     });
   });
 

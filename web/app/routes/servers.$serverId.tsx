@@ -72,11 +72,12 @@ async function exchangeTokenFromCookie(serverUrl: string): Promise<string | null
 }
 
 async function loadServerBootstrap(api: ScopedApi) {
-  const [user, rooms, roles, categories, conversations, readPositions, mentionCounts, serverSettings, users] =
+  const [user, rooms, roles, emojis, categories, conversations, readPositions, mentionCounts, serverSettings, users] =
     await Promise.all([
       api.getMe(),
       api.listRooms(),
       api.listRoles(),
+      api.listEmojis(),
       api.listCategories(),
       api.listConversations(),
       api.listReadPositions(),
@@ -89,6 +90,7 @@ async function loadServerBootstrap(api: ScopedApi) {
     user,
     rooms,
     roles,
+    emojis,
     categories,
     conversations,
     readPositions,
@@ -155,6 +157,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     user,
     rooms,
     roles,
+    emojis,
     categories,
     conversations,
     readPositions,
@@ -177,6 +180,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     user,
     rooms: rooms ?? [],
     roles: roles ?? [],
+    emojis: emojis ?? [],
     categories: categories ?? [],
     conversations: conversations ?? [],
     users: users ?? [],

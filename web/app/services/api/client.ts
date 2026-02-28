@@ -1,6 +1,6 @@
 import type {
   Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread,
-  Conversation, ServerSettings, LoginResponse, Role, RolePermissions, Category,
+  Conversation, ServerSettings, LoginResponse, Role, RolePermissions, Category, Emoji,
 } from "../../types";
 
 // ─── ServerApiClient (for multi-server / desktop use) ───
@@ -67,6 +67,22 @@ export class ServerApiClient {
     const form = new FormData();
     form.append("avatar", file);
     const res = await fetch(`${this.serverUrl}/api/avatar`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`API error ${res.status}: ${body}`);
+    }
+    return res.json();
+  }
+
+  async uploadEmoji(name: string, file: File): Promise<Emoji> {
+    const form = new FormData();
+    form.append("name", name);
+    form.append("emoji", file);
+    const res = await fetch(`${this.serverUrl}/api/emojis`, {
       method: "POST",
       headers: { Authorization: `Bearer ${this.token}` },
       body: form,
@@ -209,6 +225,11 @@ export function createScopedApi(client: ServerApiClient) {
     // Avatar
     uploadAvatar: (file: File) => client.uploadAvatar(file),
     deleteAvatar: () => request<User>("/avatar", { method: "DELETE" }),
+
+    // Emojis
+    listEmojis: () => request<Emoji[]>("/emojis"),
+    uploadEmoji: (name: string, file: File) => client.uploadEmoji(name, file),
+    deleteEmoji: (emojiId: string) => request<void>(`/emojis/${emojiId}`, { method: "DELETE" }),
 
     // Volume prefs
     listVolumePrefs: (opts?: { signal?: AbortSignal }) => request<{ targetUsername: string; volume: number }[]>("/volume-prefs", opts),
