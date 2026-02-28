@@ -6,7 +6,28 @@ on:
   workflow_call:
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: self-hosted
+    permissions:
+      pull-requests: read
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            server:
+              - 'server/**'
+            web:
+              - 'web/**'
+              - 'package-lock.json'
+
   test-backend:
+    needs: changes
+    if: always() && (needs.changes.outputs.server == 'true' || needs.changes.result == 'skipped')
     runs-on: self-hosted
     defaults:
       run:
@@ -23,6 +44,8 @@ jobs:
       - run: go build -o /dev/null ./cmd/server
 
   check-frontend:
+    needs: changes
+    if: always() && (needs.changes.outputs.web == 'true' || needs.changes.result == 'skipped')
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
