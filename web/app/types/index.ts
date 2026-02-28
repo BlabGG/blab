@@ -35,6 +35,7 @@ export interface RolePermissions {
   manageServerSettings: boolean;
   manageRoles: boolean;
   manageMessages: boolean;
+  manageEmojis: boolean;
 }
 
 export interface Role {
@@ -73,6 +74,13 @@ export interface Reaction {
   emoji: string;
   count: number;
   userIds: string[];
+}
+
+export interface Emoji {
+  id: string;
+  name: string;
+  imageUrl: string;
+  createdAt: string;
 }
 
 export interface Message {
@@ -218,6 +226,12 @@ export interface ConversationMembersAddedEvent {
   members: Conversation["members"];
 }
 
+export type EmojiCreatedEvent = Emoji;
+
+export interface EmojiDeletedEvent {
+  emojiId: string;
+}
+
 export interface ServerEventMap {
   new_message: NewMessageEvent;
   reaction_update: ReactionUpdateEvent;
@@ -242,5 +256,7 @@ export interface ServerEventMap {
   category_updated: CategoryUpdatedEvent;
   category_deleted: CategoryDeletedEvent;
   categories_reordered: CategoriesReorderedEvent;
+  emoji_created: EmojiCreatedEvent;
+  emoji_deleted: EmojiDeletedEvent;
   user_updated: User;
 }

@@ -58,8 +58,8 @@ func SeedServer(db *sql.DB, serverID int64) error {
 	_, err = tx.Exec(
 		`INSERT INTO roles (server_id, name, color, icon, position, display_separately, mentionable,
 			is_system, is_everyone,
-			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
-		 VALUES (?, 'Super Admin', '', '', 0, 0, 0, 1, 0, 1, 1, 1, 1)`,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis)
+		 VALUES (?, 'Super Admin', '', '', 0, 0, 0, 1, 0, 1, 1, 1, 1, 1)`,
 		serverID,
 	)
 	if err != nil {
@@ -70,8 +70,8 @@ func SeedServer(db *sql.DB, serverID int64) error {
 	_, err = tx.Exec(
 		`INSERT INTO roles (server_id, name, color, icon, position, display_separately, mentionable,
 			is_system, is_everyone,
-			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
-		 VALUES (?, 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`,
+			perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis)
+		 VALUES (?, 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0, 0)`,
 		serverID,
 	)
 	if err != nil {
