@@ -409,3 +409,31 @@ input[type="range"].volume-slider::-moz-range-track {
   background: var(--state-surface-hover);
   color: var(--danger);
 }
+
+/* Message emoji picker theme */
+.message-emoji-picker .EmojiPickerReact,
+.message-emoji-picker aside.EmojiPickerReact {
+  --epr-bg-color: var(--surface-overlay);
+  --epr-text-color: var(--text-muted);
+  --epr-picker-border-color: var(--border-strong);
+  --epr-picker-border-radius: var(--radius-md);
+  --epr-horizontal-padding: var(--space-3);
+  --epr-highlight-color: var(--accent);
+  --epr-hover-bg-color: var(--state-hover);
+  --epr-focus-bg-color: var(--state-selected);
+  --epr-search-input-bg-color: var(--surface-2);
+  --epr-search-input-bg-color-active: var(--surface-3);
+  --epr-search-input-text-color: var(--text-normal);
+  --epr-search-input-placeholder-color: var(--text-subtle);
+  --epr-search-border-color: var(--border);
+  --epr-search-border-color-active: var(--accent);
+  --epr-search-input-border-radius: var(--radius-sm);
+  --epr-search-icon-color: var(--text-subtle);
+  --epr-category-label-bg-color: rgba(17, 25, 46, 0.94);
+  --epr-category-label-text-color: var(--text-muted);
+  --epr-category-icon-active-color: var(--accent);
+  --epr-preview-text-color: var(--text-normal);
+  --epr-skin-tone-picker-menu-color: rgba(17, 25, 46, 0.95);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-popover);
+}

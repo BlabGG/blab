@@ -5,6 +5,13 @@ import { reactRouter } from '@react-router/dev/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const isTest = !!process.env.VITEST;
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8081';
+const apiProxySecure = process.env.VITE_API_PROXY_SECURE !== 'false';
+const rtcProxyTarget = process.env.VITE_RTC_PROXY_TARGET
+  || (process.env.VITE_API_PROXY_TARGET ? apiProxyTarget : 'http://localhost:7880');
+const rtcProxySecure = process.env.VITE_RTC_PROXY_SECURE
+  ? process.env.VITE_RTC_PROXY_SECURE !== 'false'
+  : apiProxySecure;
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -56,14 +63,22 @@ export default defineConfig({
     allowedHosts: ['chat.dlett.io', 'app.blab.test', 'blab.test'],
     proxy: {
       '/api': {
-        target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8081',
+        target: apiProxyTarget,
         changeOrigin: true,
         ws: true,
+        secure: apiProxySecure,
+        rewriteWsOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
       },
       '/rtc': {
-        target: 'http://localhost:7880',
+        target: rtcProxyTarget,
         changeOrigin: true,
         ws: true,
+        secure: rtcProxySecure,
+        rewriteWsOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
       },
     },
   },
