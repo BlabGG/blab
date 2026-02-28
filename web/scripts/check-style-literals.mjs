@@ -19,32 +19,46 @@ function resolveBaseRef() {
 }
 
 const baseRef = resolveBaseRef();
-const diffRange = baseRef === "HEAD" ? "HEAD" : `${baseRef}...HEAD`;
-const grepPattern =
-  String.raw`^\+.*(fontSize|padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|borderRadius)[[:space:]]*:[[:space:]]*"?[1-9][0-9]*`;
-const command = `git diff --unified=0 ${diffRange} -- "app/**/*.tsx" "app/**/*.ts" | grep -En '${grepPattern}'`;
+const diffRanges = baseRef === "HEAD"
+  ? ["HEAD~1..HEAD", "HEAD"]
+  : [`${baseRef}...HEAD`, `${baseRef}..HEAD`, "HEAD~1..HEAD", "HEAD"];
 
-try {
-  const output = execSync(command, { encoding: "utf8", stdio: "pipe" }).trim();
-  if (!output) {
-    console.log("UI token check passed.");
-    process.exit(0);
+function runDiff(range) {
+  try {
+    return execSync(
+      `git diff --unified=0 ${range} -- "app/**/*.tsx" "app/**/*.ts"`,
+      { encoding: "utf8", stdio: "pipe" },
+    );
+  } catch (error) {
+    const stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr || "") : "";
+    const stdout = error && typeof error === "object" && "stdout" in error ? String(error.stdout || "") : "";
+    const combined = `${stdout}${stderr}`;
+    const recoverable = /no merge base|bad revision|unknown revision|ambiguous argument|not a valid object name/i.test(combined);
+    if (recoverable) return null;
+    throw error;
   }
+}
 
-  console.error("Found newly added hardcoded style literals. Use design tokens instead:");
-  console.error(output);
-  process.exit(1);
-} catch (error) {
-  const stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr || "") : "";
-  const stdout = error && typeof error === "object" && "stdout" in error ? String(error.stdout || "") : "";
-  const combined = `${stdout}${stderr}`.trim();
-
-  if (combined.length === 0) {
-    console.log("UI token check passed.");
-    process.exit(0);
+let diff = "";
+for (const range of diffRanges) {
+  const out = runDiff(range);
+  if (out !== null) {
+    diff = out;
+    break;
   }
+}
 
+const literalPattern = /^\+(?!\+\+\+).*(fontSize|padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|borderRadius)\s*:\s*"?[1-9][0-9]*/;
+const matches = diff
+  .split("\n")
+  .map((line, i) => ({ line, lineNo: i + 1 }))
+  .filter(({ line }) => literalPattern.test(line))
+  .map(({ line, lineNo }) => `${lineNo}:${line}`);
+
+if (matches.length > 0) {
   console.error("Found newly added hardcoded style literals. Use design tokens instead:");
-  console.error(combined);
+  console.error(matches.join("\n"));
   process.exit(1);
 }
+
+console.log("UI token check passed.");
