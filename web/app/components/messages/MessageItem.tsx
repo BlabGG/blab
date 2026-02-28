@@ -114,7 +114,7 @@ export default function MessageItem({
         </div>
       </div>
       {pickerOpen && (
-        <div ref={pickerRef} style={styles.pickerWrap}>
+        <div ref={pickerRef} className="message-emoji-picker" style={styles.pickerWrap}>
           <EmojiPicker
             theme={Theme.DARK}
             onEmojiClick={(emojiData) => {
