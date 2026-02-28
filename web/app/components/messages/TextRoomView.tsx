@@ -32,6 +32,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const [pendingDelete, setPendingDelete] = useState<{ message: Message; sender?: User } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const roles = useServerStore((s) => s.roles);
+  const emojis = useServerStore((s) => s.emojis);
   const rooms = useServerStore((s) => s.rooms);
   const permissions = useServerStore((s) => s.permissions);
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
@@ -162,6 +163,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
               showUnreadSeparator={!!showSeparator}
               users={users}
               roles={roles}
+              emojis={emojis}
               rooms={rooms}
               canManageMessages={permissions.manageMessages}
               onToggleReaction={handleToggleReaction}

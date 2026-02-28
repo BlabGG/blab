@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type {
   Room, User, Role, Category, Conversation, Participant,
-  RoomUnread, ServerSettings,
+  RoomUnread, ServerSettings, Emoji,
 } from "../types";
 
 function msgNum(id: string): number {
@@ -14,12 +14,20 @@ export interface Permissions {
   manageServerSettings: boolean;
   manageRoles: boolean;
   manageMessages: boolean;
+  manageEmojis: boolean;
   isSuperAdmin: boolean;
 }
 
 function computePermissions(user: User | null, roles: Role[]): Permissions {
   if (!user) {
-    return { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false, isSuperAdmin: false };
+    return {
+      manageChannels: false,
+      manageServerSettings: false,
+      manageRoles: false,
+      manageMessages: false,
+      manageEmojis: false,
+      isSuperAdmin: false,
+    };
   }
   const userRoleIds = new Set((user.roles ?? []).map((r) => r.id));
   const userRoles = roles.filter((r) => userRoleIds.has(r.id));
@@ -28,6 +36,7 @@ function computePermissions(user: User | null, roles: Role[]): Permissions {
     manageServerSettings: userRoles.some((r) => r.permissions.manageServerSettings),
     manageRoles: userRoles.some((r) => r.permissions.manageRoles),
     manageMessages: userRoles.some((r) => r.permissions.manageMessages),
+    manageEmojis: userRoles.some((r) => r.permissions.manageEmojis),
     isSuperAdmin: userRoles.some((r) => r.isSystem && !r.isEveryone),
   };
 }
@@ -38,6 +47,7 @@ interface ServerState {
   user: User | null;
   rooms: Room[];
   roles: Role[];
+  emojis: Emoji[];
   categories: Category[];
   conversations: Conversation[];
   users: User[];
@@ -55,6 +65,7 @@ interface ServerActions {
     user: User;
     rooms: Room[];
     roles: Role[];
+    emojis: Emoji[];
     categories: Category[];
     conversations: Conversation[];
     users: User[];
@@ -80,6 +91,11 @@ interface ServerActions {
   removeRole: (roleId: string) => void;
   reorderRoles: (roleIds: string[]) => void;
   setRoles: (roles: Role[]) => void;
+
+  // Emojis
+  addEmoji: (emoji: Emoji) => void;
+  removeEmoji: (emojiId: string) => void;
+  setEmojis: (emojis: Emoji[]) => void;
 
   // Categories
   addCategory: (category: Category) => void;
@@ -123,6 +139,7 @@ const initialState: ServerState = {
   user: null,
   rooms: [],
   roles: [],
+  emojis: [],
   categories: [],
   conversations: [],
   users: [],
@@ -130,7 +147,14 @@ const initialState: ServerState = {
   voiceParticipants: new Map(),
   unreadMap: new Map(),
   mentionCounts: new Map(),
-  permissions: { manageChannels: false, manageServerSettings: false, manageRoles: false, manageMessages: false, isSuperAdmin: false },
+  permissions: {
+    manageChannels: false,
+    manageServerSettings: false,
+    manageRoles: false,
+    manageMessages: false,
+    manageEmojis: false,
+    isSuperAdmin: false,
+  },
 };
 
 export const useServerStore = create<ServerStore>()((set, get) => ({
@@ -148,6 +172,7 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
       user: data.user,
       rooms: data.rooms ?? [],
       roles: data.roles ?? [],
+      emojis: data.emojis ?? [],
       categories: data.categories ?? [],
       conversations: data.conversations ?? [],
       users: data.users ?? [],
@@ -224,6 +249,17 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
     }),
   setRoles: (roles) =>
     set((state) => ({ roles, permissions: computePermissions(state.user, roles) })),
+
+  // Emojis
+  addEmoji: (emoji) =>
+    set((state) => {
+      if (state.emojis.some((e) => e.id === emoji.id)) return state;
+      return { emojis: [...state.emojis, emoji].sort((a, b) => a.name.localeCompare(b.name)) };
+    }),
+  removeEmoji: (emojiId) =>
+    set((state) => ({ emojis: state.emojis.filter((e) => e.id !== emojiId) })),
+  setEmojis: (emojis) =>
+    set({ emojis: [...emojis].sort((a, b) => a.name.localeCompare(b.name)) }),
 
   // Categories
   addCategory: (category) =>
