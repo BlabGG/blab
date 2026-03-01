@@ -187,6 +187,7 @@ interface Role {
     manageServerSettings: boolean;
     manageRoles: boolean;
     manageMessages: boolean;
+    manageEmojis: boolean;
   };
   createdAt: string;
 }

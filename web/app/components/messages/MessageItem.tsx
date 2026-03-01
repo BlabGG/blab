@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import type { Message, Reaction, User, Role, Room } from "../../types";
+import type { Message, Reaction, User, Role, Room, Emoji } from "../../types";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import MessageContent from "./MessageContent";
 import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
+import { parseCustomEmojiToken, toCustomEmojiToken } from "../../utils/customEmoji";
 
 interface Props {
   msg: Message;
@@ -13,6 +14,7 @@ interface Props {
   showUnreadSeparator: boolean;
   users: User[];
   roles?: Role[];
+  emojis?: Emoji[];
   rooms?: Room[];
   canManageMessages?: boolean;
   onToggleReaction: (messageId: string, emoji: string) => void;
@@ -24,7 +26,7 @@ interface Props {
 
 export default function MessageItem({
   msg, sender, currentUserId, showUnreadSeparator, users,
-  roles, rooms, canManageMessages,
+  roles, emojis = [], rooms, canManageMessages,
   onToggleReaction, onUsernameClick, onDeleteMessage, onSendMessage, onChannelClick,
 }: Props) {
   const senderDisplay = sender ? getUserDisplayRole(sender) : {};
@@ -42,6 +44,8 @@ export default function MessageItem({
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [pickerOpen]);
+
+  const emojiByName = new Map(emojis.map((e) => [e.name, e]));
 
   return (
     <div
@@ -77,7 +81,16 @@ export default function MessageItem({
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <MessageContent content={msg.content} users={users} roles={roles} rooms={rooms} currentUserId={currentUserId} onSendMessage={onSendMessage} onChannelClick={onChannelClick} />
+          <MessageContent
+            content={msg.content}
+            users={users}
+            roles={roles}
+            emojis={emojis}
+            rooms={rooms}
+            currentUserId={currentUserId}
+            onSendMessage={onSendMessage}
+            onChannelClick={onChannelClick}
+          />
           {msg.reactions && msg.reactions.length > 0 && (
             <div style={styles.reactionsRow}>
               {msg.reactions.map((r) => (
@@ -85,6 +98,10 @@ export default function MessageItem({
                   key={r.emoji}
                   reaction={r}
                   active={r.userIds.includes(currentUserId)}
+                  customEmoji={(() => {
+                    const name = parseCustomEmojiToken(r.emoji);
+                    return name ? emojiByName.get(name) : undefined;
+                  })()}
                   users={users}
                   onClick={() => onToggleReaction(msg.id, r.emoji)}
                 />
@@ -115,24 +132,48 @@ export default function MessageItem({
       </div>
       {pickerOpen && (
         <div ref={pickerRef} className="message-emoji-picker" style={styles.pickerWrap}>
-          <EmojiPicker
-            theme={Theme.DARK}
-            onEmojiClick={(emojiData) => {
-              onToggleReaction(msg.id, emojiData.emoji);
-              setPickerOpen(false);
-            }}
-            width={320}
-            height={400}
-          />
+          <div style={styles.pickerPanel}>
+            {emojis.length > 0 && (
+              <div style={styles.customSection}>
+                <div style={styles.customSectionTitle}>Server Emojis</div>
+                <div style={styles.customGrid}>
+                  {emojis.map((emoji) => (
+                    <button
+                      key={emoji.id}
+                      onClick={() => {
+                        onToggleReaction(msg.id, toCustomEmojiToken(emoji.name));
+                        setPickerOpen(false);
+                      }}
+                      style={styles.customEmojiBtn}
+                      title={`:${emoji.name}:`}
+                      aria-label={`Add reaction :${emoji.name}:`}
+                    >
+                      <img src={emoji.imageUrl} alt={`:${emoji.name}:`} style={styles.customEmojiImage} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <EmojiPicker
+              theme={Theme.DARK}
+              onEmojiClick={(emojiData) => {
+                onToggleReaction(msg.id, emojiData.emoji);
+                setPickerOpen(false);
+              }}
+              width={320}
+              height={400}
+            />
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function ReactionChip({ reaction, active, users, onClick }: {
+function ReactionChip({ reaction, active, customEmoji, users, onClick }: {
   reaction: Reaction;
   active: boolean;
+  customEmoji?: Emoji;
   users: User[];
   onClick: () => void;
 }) {
@@ -152,7 +193,11 @@ function ReactionChip({ reaction, active, users, onClick }: {
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
       >
-        <span>{reaction.emoji}</span>
+        {customEmoji ? (
+          <img src={customEmoji.imageUrl} alt={`:${customEmoji.name}:`} style={styles.reactionEmojiImage} />
+        ) : (
+          <span>{reaction.emoji}</span>
+        )}
         <span style={styles.reactionCount}>{reaction.count}</span>
       </button>
       {showTooltip && (
@@ -175,9 +220,49 @@ const styles: Record<string, React.CSSProperties> = {
   hoverActions: { position: "absolute" as const, top: -16, right: 8, gap: 0, background: "var(--bg-secondary)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden" },
   actionBtn: { padding: "6px 8px", display: "flex", alignItems: "center" },
   pickerWrap: { position: "absolute" as const, right: 0, bottom: "100%", zIndex: 100, marginBottom: 4 },
+  pickerPanel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--space-2)",
+  },
+  customSection: {
+    width: 320,
+    padding: "var(--space-2)",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-sm)",
+    background: "var(--surface-overlay)",
+  },
+  customSectionTitle: {
+    fontSize: "var(--font-size-xs)",
+    color: "var(--text-muted)",
+    fontWeight: 700,
+    textTransform: "uppercase" as const,
+    marginBottom: "var(--space-1)",
+    letterSpacing: "0.05em",
+  },
+  customGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(8, 1fr)",
+    gap: "var(--space-1)",
+  },
+  customEmojiBtn: {
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-sm)",
+    background: "var(--surface-1)",
+    width: 32,
+    height: 32,
+    padding: "var(--space-1)",
+    cursor: "pointer",
+  },
+  customEmojiImage: {
+    width: "100%",
+    height: "100%",
+    objectFit: "contain" as const,
+  },
   reactionsRow: { display: "flex", flexWrap: "wrap" as const, gap: 4, marginTop: 4 },
   reactionChip: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-tertiary)", cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--text-primary)", lineHeight: 1.4 },
   reactionChipActive: { borderColor: "var(--accent)", background: "var(--state-accent-soft)" },
+  reactionEmojiImage: { width: 16, height: 16, objectFit: "contain" as const },
   reactionCount: { fontSize: "var(--font-size-xs)", color: "var(--text-secondary)" },
   reactionTooltip: { position: "absolute" as const, bottom: "100%", left: "50%", transform: "translateX(-50%)", background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: 4, padding: "4px 8px", fontSize: "var(--font-size-xs)", color: "var(--text-primary)", whiteSpace: "nowrap" as const, zIndex: 101, marginBottom: 4, pointerEvents: "none" as const },
 };
