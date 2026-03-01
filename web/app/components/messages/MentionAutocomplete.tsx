@@ -607,6 +607,6 @@ const styles: Record<string, React.CSSProperties> = {
   dropdownUsername: { fontSize: 14, fontWeight: 550 },
   roleDot: { width: 24, height: 24, borderRadius: "50%", flexShrink: 0 },
   channelIcon: { width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0 },
-  emojiIcon: { width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 },
+  emojiIcon: { width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-lg)", flexShrink: 0 },
   customEmojiIcon: { width: 24, height: 24, objectFit: "contain", flexShrink: 0 },
 };
