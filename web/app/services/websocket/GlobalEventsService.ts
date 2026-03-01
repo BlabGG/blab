@@ -103,6 +103,10 @@ export class GlobalEventsService {
     this.addListener("category_deleted", ({ categoryId }) => store().removeCategory(categoryId));
     this.addListener("categories_reordered", ({ categoryIds }) => store().reorderCategories(categoryIds));
 
+    // Emoji events
+    this.addListener("emoji_created", (emoji) => store().addEmoji(emoji));
+    this.addListener("emoji_deleted", ({ emojiId }) => store().removeEmoji(emojiId));
+
     // Voice events
     this.addListener("voice_participant_joined", ({ roomId, identity }) =>
       store().addVoiceParticipant(roomId, identity));
@@ -175,10 +179,11 @@ export class GlobalEventsService {
   private async refetchOnReconnect() {
     const store = useServerStore.getState;
     try {
-      const [rooms, roles, categories, conversations, readPositions, mentionCounts, users] =
+      const [rooms, roles, emojis, categories, conversations, readPositions, mentionCounts, users] =
         await Promise.all([
           this.api.listRooms(),
           this.api.listRoles(),
+          this.api.listEmojis(),
           this.api.listCategories(),
           this.api.listConversations(),
           this.api.listReadPositions(),
@@ -187,6 +192,7 @@ export class GlobalEventsService {
         ]);
       store().setRooms(rooms ?? []);
       store().setRoles(roles ?? []);
+      store().setEmojis(emojis ?? []);
       store().setCategories(categories ?? []);
       store().setConversations(conversations ?? []);
       store().setUnreadMap(readPositions);

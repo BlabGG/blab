@@ -58,6 +58,39 @@ test.describe('Server settings', () => {
     ).not.toBeVisible();
   });
 
+  test('opens emojis settings panel from dropdown', async ({ page, request }) => {
+    const { user, token } = await createUser(request);
+    await grantSuperAdmin(request, user.id);
+    await seedAuth(page, token, user);
+
+    await expect(
+      page.getByRole('heading', { name: /text channels/i })
+    ).toBeVisible({ timeout: 10_000 });
+
+    await expect(async () => {
+      const menuItem = page.getByRole('button', { name: 'Emojis' });
+      if (!await menuItem.isVisible().catch(() => false)) {
+        await page.locator('button.ui-list-item:has(h1)').click();
+      }
+      await menuItem.click({ timeout: 2_000 });
+      await expect(page.getByText('Upload Emoji')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 10_000 });
+  });
+
+  test('emojis menu item hidden without permission', async ({ page, request }) => {
+    const { user, token } = await createUser(request);
+    await seedAuth(page, token, user);
+
+    await expect(
+      page.getByRole('heading', { name: /text channels/i })
+    ).toBeVisible({ timeout: 10_000 });
+
+    await page.locator('button.ui-list-item:has(h1)').click();
+    await expect(
+      page.getByRole('button', { name: 'Emojis' })
+    ).not.toBeVisible();
+  });
+
   test('uploads and removes avatar', async ({ page, request }) => {
     const { user, token } = await createUser(request);
     await seedAuth(page, token, user);

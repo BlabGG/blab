@@ -130,3 +130,10 @@ type RoleStore interface {
 	GetByName(name string) (*model.Role, error)
 	MemberCount(roleID string) (int, error)
 }
+
+type EmojiStore interface {
+	List() ([]*model.Emoji, error)
+	Create(name, imagePath string) (*model.Emoji, error)
+	Get(id string) (*model.Emoji, error)
+	Delete(id string) error
+}

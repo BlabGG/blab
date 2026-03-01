@@ -72,6 +72,7 @@ type StoreSet struct {
 	PushSubscription store.PushSubscriptionStore
 	Role             store.RoleStore
 	Category         store.CategoryStore
+	Emoji            store.EmojiStore
 
 	// DeleteExpiredSessions is called periodically to clean up expired sessions.
 	DeleteExpiredSessions func() (int64, error)
@@ -101,6 +102,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	roleHandler := handler.NewRoleHandler(deps.DB.Role, deps.GlobalHub)
 	categoryHandler := handler.NewCategoryHandler(deps.DB.Category, deps.DB.Room, deps.DB.Role, deps.GlobalHub)
 	avatarHandler := handler.NewAvatarHandler(deps.DB.User, deps.Storage, deps.GlobalHub)
+	emojiHandler := handler.NewEmojiHandler(deps.DB.Emoji, deps.DB.Role, deps.Storage, deps.GlobalHub)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(deps.DB.VolumePrefs)
 	readPositionHandler := handler.NewReadPositionHandler(deps.DB.ReadPosition, deps.DB.Room, deps.DB.Message, deps.DB.Conversation)
 	linkPreviewHandler := handler.NewLinkPreviewHandler(deps.LinkCache)
@@ -187,6 +189,9 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 
 		r.With(maxBodySize(6<<20)).Post("/api/avatar", avatarHandler.Upload)
 		r.Delete("/api/avatar", avatarHandler.Delete)
+		r.Get("/api/emojis", emojiHandler.List)
+		r.With(maxBodySize(6<<20)).Post("/api/emojis", emojiHandler.Upload)
+		r.Delete("/api/emojis/{emojiID}", emojiHandler.Delete)
 
 		r.Route("/api/rooms", func(r chi.Router) {
 			r.Get("/", roomHandler.List)

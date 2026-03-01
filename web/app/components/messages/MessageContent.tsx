@@ -2,11 +2,12 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
-import type { User, Role, Room } from "../../types";
+import type { User, Role, Room, Emoji } from "../../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "../shared/UserPopover";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { remarkMentions } from "../../utils/remarkMentions";
+import { remarkCustomEmojis } from "../../utils/remarkCustomEmojis";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
@@ -48,17 +49,28 @@ interface Props {
   users?: User[];
   roles?: Role[];
   rooms?: Room[];
+  emojis?: Emoji[];
   currentUserId?: string;
   onSendMessage?: (user: User) => void;
   onChannelClick?: (roomId: string) => void;
 }
 
-export default function MessageContent({ content, users = [], roles = [], rooms = [], currentUserId, onSendMessage, onChannelClick }: Props) {
+export default function MessageContent({
+  content,
+  users = [],
+  roles = [],
+  rooms = [],
+  emojis = [],
+  currentUserId,
+  onSendMessage,
+  onChannelClick,
+}: Props) {
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const validUsernames = new Set(users.map((u) => u.username));
   const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
   const allValidNames = new Set([...validUsernames, ...mentionableRoleNames]);
   const validChannelNames = new Set(rooms.filter((r) => r.type !== "dm").map((r) => r.name));
+  const emojiByName = new Map(emojis.map((e) => [e.name, e.imageUrl]));
 
   const urls = extractUrls(content);
   const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
@@ -96,6 +108,7 @@ export default function MessageContent({ content, users = [], roles = [], rooms 
   const remarkPlugins = [
     remarkGfm,
     remarkMentions(allValidNames, validChannelNames),
+    remarkCustomEmojis(emojiByName),
   ];
 
   const components: Components = {
@@ -130,6 +143,21 @@ export default function MessageContent({ content, users = [], roles = [], rooms 
         >
           {props.children as React.ReactNode}
         </button>
+      );
+    },
+    customEmoji: (props: Record<string, unknown>) => {
+      const name = (props["data-emoji-name"] as string) ?? "";
+      const url = (props["data-emoji-url"] as string) ?? "";
+      if (!url) {
+        return <>{props.children as React.ReactNode}</>;
+      }
+      return (
+        <img
+          src={url}
+          alt={`:${name}:`}
+          title={`:${name}:`}
+          style={styles.customEmoji}
+        />
       );
     },
     a: ({ href, children }) => (
@@ -267,6 +295,14 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--radius-sm)",
     padding: "0 2px",
     backgroundColor: "var(--state-mention-bg)",
+  },
+  customEmoji: {
+    display: "inline-block",
+    width: 20,
+    height: 20,
+    objectFit: "contain",
+    verticalAlign: "text-bottom",
+    margin: "0 1px",
   },
   paragraph: {
     margin: "0 0 4px 0",

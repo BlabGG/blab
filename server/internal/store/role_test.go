@@ -15,6 +15,7 @@ func TestRoleCreate(t *testing.T) {
 		ManageServerSettings: false,
 		ManageRoles:          true,
 		ManageMessages:       false,
+		ManageEmojis:         true,
 	}
 	role, err := s.Create("Admin", "#ff0000", "⭐", 0, true, false, perms)
 	if err != nil {
@@ -46,6 +47,9 @@ func TestRoleCreate(t *testing.T) {
 	}
 	if role.Permissions.ManageServerSettings {
 		t.Error("want manageServerSettings false")
+	}
+	if !role.Permissions.ManageEmojis {
+		t.Error("want manageEmojis true")
 	}
 }
 
@@ -173,8 +177,8 @@ func TestRoleDeleteSystemRoleForbidden(t *testing.T) {
 		`INSERT INTO role_seq (id, value) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET value = 1`,
 	)
 	db.Exec(
-		`INSERT INTO roles (id, name, is_system, perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
-		 VALUES ('role_sys', 'Super Admin', 1, 1, 1, 1, 1)`,
+		`INSERT INTO roles (id, name, is_system, perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages, perm_manage_emojis)
+		 VALUES ('role_sys', 'Super Admin', 1, 1, 1, 1, 1, 1)`,
 	)
 
 	err := s.Delete("role_sys")
@@ -347,6 +351,7 @@ func TestUserHasPermission(t *testing.T) {
 	role, _ := rs.Create("Mod", "", "", 0, false, false, model.RolePermissions{
 		ManageChannels: false,
 		ManageMessages: true,
+		ManageEmojis:   true,
 	})
 	rs.AddMember(role.ID, u.ID)
 
@@ -364,6 +369,14 @@ func TestUserHasPermission(t *testing.T) {
 	}
 	if has {
 		t.Error("want manage_channels false")
+	}
+
+	has, err = rs.UserHasPermission(u.ID, "manage_emojis")
+	if err != nil {
+		t.Fatalf("check permission: %v", err)
+	}
+	if !has {
+		t.Error("want manage_emojis true")
 	}
 }
 
