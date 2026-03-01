@@ -2,7 +2,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { reactRouter } from '@react-router/dev/vite'
-import { VitePWA } from 'vite-plugin-pwa'
 
 const isTest = !!process.env.VITEST;
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8081';
@@ -35,29 +34,6 @@ export default defineConfig({
       },
     },
     isTest ? react() : reactRouter(),
-    VitePWA({
-      registerType: 'prompt',
-      injectRegister: null,
-      strategies: 'injectManifest',
-      srcDir: 'app',
-      filename: 'sw.ts',
-      manifest: {
-        name: 'Blab',
-        short_name: 'Blab',
-        start_url: '/',
-        display: 'standalone',
-        orientation: 'portrait',
-        background_color: '#1a1a2e',
-        theme_color: '#1a1a2e',
-        icons: [
-          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-        ],
-      },
-      injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-      },
-    }),
   ],
   server: {
     allowedHosts: ['chat.dlett.io', 'app.blab.test', 'blab.test'],
