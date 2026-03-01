@@ -23,6 +23,7 @@ type (
 	RoleStore             = istore.RoleStore
 	CategoryStore         = istore.CategoryStore
 	CachedSessionStore    = istore.CachedSessionStore
+	EmojiStore            = istore.EmojiStore
 )
 
 func NewMySQLDB(db *sql.DB, serverID int64) *DB { return istore.NewMySQLDB(db, serverID) }
@@ -40,6 +41,9 @@ func NewPushSubscriptionStore(d *DB) PushSubscriptionStore {
 }
 func NewRoleStore(d *DB) RoleStore         { return istore.NewRoleStore(d) }
 func NewCategoryStore(d *DB) CategoryStore { return istore.NewCategoryStore(d) }
+func NewEmojiStore(d *DB, resolveURL func(string) string) EmojiStore {
+	return istore.NewEmojiStore(d, resolveURL)
+}
 
 // UserStoreBundle groups the UserStore, SessionStore, and session cleanup
 // function together since they are all backed by the same internal type.
