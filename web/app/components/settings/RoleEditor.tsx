@@ -17,6 +17,7 @@ const defaultPerms: RolePermissions = {
   manageServerSettings: false,
   manageRoles: false,
   manageMessages: false,
+  manageEmojis: false,
 };
 
 const permissionLabels = [
@@ -24,6 +25,7 @@ const permissionLabels = [
   ["manageServerSettings", "Manage Server Settings"],
   ["manageRoles", "Manage Roles"],
   ["manageMessages", "Manage Messages"],
+  ["manageEmojis", "Manage Emojis"],
 ] as const;
 
 export default function RoleEditor({ role, api, users, onUpdated, onDeleted }: Props) {

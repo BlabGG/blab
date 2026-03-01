@@ -22,6 +22,7 @@ import ServerIndex from "./routes/servers.$serverId._index";
 import ChannelRoute from "./routes/servers.$serverId.channels.$roomId";
 import DMRoute from "./routes/servers.$serverId.dms.$conversationId";
 import ServerSettingsRoute from "./routes/servers.$serverId.settings";
+import EmojisSettingsRoute from "./routes/servers.$serverId.settings.emojis";
 import RolesSettingsRoute from "./routes/servers.$serverId.settings.roles";
 import ChannelSettingsRoute from "./routes/servers.$serverId.channels.$roomId.settings";
 
@@ -72,6 +73,10 @@ export const routes: RouteObject[] = [
         path: "settings",
         loader: serverSettingsLoader as any,
         Component: withLoaderData(ServerSettingsRoute),
+      },
+      {
+        path: "settings/emojis",
+        Component: EmojisSettingsRoute,
       },
       {
         path: "settings/roles",

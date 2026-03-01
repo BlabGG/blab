@@ -16,6 +16,7 @@ test.describe('Roles API', () => {
     expect(superAdmin).toBeTruthy();
     expect(superAdmin!.name).toBe('Super Admin');
     expect(superAdmin!.permissions.manageRoles).toBe(true);
+    expect(superAdmin!.permissions.manageEmojis).toBe(true);
   });
 
   test('list roles returns the Everyone role', async ({ request }) => {
