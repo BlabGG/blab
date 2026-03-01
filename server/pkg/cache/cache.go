@@ -7,10 +7,10 @@ import (
 )
 
 type (
-	Cache = icache.Cache
-	Redis = icache.Redis
+	Cache  = icache.Cache
+	Redis  = icache.Redis
+	Memory = icache.Memory
 )
 
-func NewRedis(rdb *redis.Client, prefix string) *Redis {
-	return icache.NewRedis(rdb, prefix)
-}
+func NewRedis(rdb *redis.Client, prefix string) *Redis { return icache.NewRedis(rdb, prefix) }
+func NewMemory(maxEntries int) *Memory                  { return icache.NewMemory(maxEntries) }
