@@ -6,6 +6,7 @@ interface Props {
   serverName: string;
   permissions: Permissions;
   onServerSettings: () => void;
+  onEmojisSettings: () => void;
   onRolesSettings: () => void;
   onCreateCategory: () => void;
   onCreateChannel: () => void;
@@ -15,6 +16,7 @@ export default function ServerMenu({
   serverName,
   permissions,
   onServerSettings,
+  onEmojisSettings,
   onRolesSettings,
   onCreateCategory,
   onCreateChannel,
@@ -56,6 +58,11 @@ export default function ServerMenu({
           {permissions.manageRoles && (
             <button className="ui-list-item" onClick={() => { setShow(false); onRolesSettings(); }} style={styles.menuItem}>
               Roles
+            </button>
+          )}
+          {permissions.manageEmojis && (
+            <button className="ui-list-item" onClick={() => { setShow(false); onEmojisSettings(); }} style={styles.menuItem}>
+              Emojis
             </button>
           )}
           {permissions.manageChannels && (

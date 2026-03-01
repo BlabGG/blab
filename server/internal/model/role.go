@@ -21,6 +21,7 @@ type RolePermissions struct {
 	ManageServerSettings bool `json:"manageServerSettings"`
 	ManageRoles          bool `json:"manageRoles"`
 	ManageMessages       bool `json:"manageMessages"`
+	ManageEmojis         bool `json:"manageEmojis"`
 }
 
 type UserRole struct {

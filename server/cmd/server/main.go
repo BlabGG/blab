@@ -63,25 +63,29 @@ func main() {
 			cfg.MySQLUser, cfg.MySQLPassword, cfg.MySQLHost, cfg.MySQLPort, cfg.MySQLDatabase)
 		db, err = sql.Open("mysql", dsn)
 		if err != nil {
-			slog.Error("failed to open mysql", "error", err); os.Exit(1)
+			slog.Error("failed to open mysql", "error", err)
+			os.Exit(1)
 		}
 		db.SetMaxOpenConns(25)
 		db.SetMaxIdleConns(10)
 		db.SetConnMaxLifetime(5 * time.Minute)
 		if err := blabmigrate.RunMySQL(db); err != nil {
-			slog.Error("mysql migrations failed", "error", err); os.Exit(1)
+			slog.Error("mysql migrations failed", "error", err)
+			os.Exit(1)
 		}
 		slog.Info("database backend", "type", "mysql")
 	default:
 		db, err = sql.Open("sqlite3", cfg.DatabasePath+"?_journal_mode=WAL&_busy_timeout=5000")
 		if err != nil {
-			slog.Error("failed to open database", "error", err); os.Exit(1)
+			slog.Error("failed to open database", "error", err)
+			os.Exit(1)
 		}
 		db.SetMaxOpenConns(1)
 		db.SetMaxIdleConns(1)
 		db.SetConnMaxLifetime(0)
 		if err := runMigrations(db); err != nil {
-			slog.Error("migrations failed", "error", err); os.Exit(1)
+			slog.Error("migrations failed", "error", err)
+			os.Exit(1)
 		}
 		slog.Info("database backend", "type", "sqlite")
 	}
@@ -104,7 +108,12 @@ func main() {
 	default:
 		uploadDir := filepath.Join("uploads")
 		if err := handler.EnsureDir(filepath.Join(uploadDir, "avatars")); err != nil {
-			slog.Error("failed to create upload dir", "error", err); os.Exit(1)
+			slog.Error("failed to create upload dir", "error", err)
+			os.Exit(1)
+		}
+		if err := handler.EnsureDir(filepath.Join(uploadDir, "emojis")); err != nil {
+			slog.Error("failed to create upload dir", "error", err)
+			os.Exit(1)
 		}
 		fileStorage = storage.NewLocal(uploadDir, "/api/files")
 		slog.Info("storage backend", "type", "local")
@@ -136,6 +145,7 @@ func main() {
 		PushSubscription:      store.NewPushSubscriptionStore(d),
 		Role:                  store.NewRoleStore(d),
 		Category:              store.NewCategoryStore(d),
+		Emoji:                 store.NewEmojiStore(d, fileStorage.URL),
 		DeleteExpiredSessions: u.DeleteExpiredSessions,
 	}
 
@@ -151,11 +161,13 @@ func main() {
 	case "redis":
 		opts, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
-			slog.Error("failed to parse REDIS_URL", "error", err); os.Exit(1)
+			slog.Error("failed to parse REDIS_URL", "error", err)
+			os.Exit(1)
 		}
 		rdb := redis.NewClient(opts)
 		if err := rdb.Ping(context.Background()).Err(); err != nil {
-			slog.Error("redis ping failed", "error", err); os.Exit(1)
+			slog.Error("redis ping failed", "error", err)
+			os.Exit(1)
 		}
 		rr := hub.NewRedisRoom(rdb, cfg.RedisKeyPrefix)
 		rg := hub.NewRedisGlobal(rdb, cfg.RedisKeyPrefix)
@@ -190,7 +202,8 @@ func main() {
 		},
 	})
 	if err != nil {
-		slog.Error("failed to create app", "error", err); os.Exit(1)
+		slog.Error("failed to create app", "error", err)
+		os.Exit(1)
 	}
 	defer cleanup()
 
@@ -202,7 +215,8 @@ func main() {
 	go func() {
 		slog.Info("server starting", "port", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("server failed", "error", err); os.Exit(1)
+			slog.Error("server failed", "error", err)
+			os.Exit(1)
 		}
 	}()
 
