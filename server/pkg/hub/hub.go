@@ -11,6 +11,8 @@ type (
 	GlobalBroadcaster      = ihub.GlobalBroadcaster
 	RedisRoomBroadcaster   = ihub.RedisRoomBroadcaster
 	RedisGlobalBroadcaster = ihub.RedisGlobalBroadcaster
+	Hub                    = ihub.Hub
+	GlobalHub              = ihub.GlobalHub
 )
 
 func NewRedisRoom(rdb *redis.Client, keyPrefix string) *RedisRoomBroadcaster {
@@ -20,3 +22,6 @@ func NewRedisRoom(rdb *redis.Client, keyPrefix string) *RedisRoomBroadcaster {
 func NewRedisGlobal(rdb *redis.Client, keyPrefix string) *RedisGlobalBroadcaster {
 	return ihub.NewRedisGlobal(rdb, keyPrefix)
 }
+
+func New() *Hub            { return ihub.New() }
+func NewGlobal() *GlobalHub { return ihub.NewGlobal() }
