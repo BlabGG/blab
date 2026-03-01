@@ -214,6 +214,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
           users={users}
           roles={roles}
           rooms={rooms}
+          emojis={emojis}
           placeholder={
             room.type === "dm"
               ? conversation && conversation.members.length > 2

@@ -45,6 +45,11 @@ type Pages = {
       "serverId": string;
     };
   };
+  "/servers/:serverId/settings/emojis": {
+    params: {
+      "serverId": string;
+    };
+  };
   "/servers/:serverId/settings/roles": {
     params: {
       "serverId": string;
@@ -60,7 +65,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/add-server" | "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
+    page: "/" | "/add-server" | "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/emojis" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
   };
   "routes/_index.tsx": {
     id: "routes/_index";
@@ -72,7 +77,7 @@ type RouteFiles = {
   };
   "routes/servers.$serverId.tsx": {
     id: "routes/servers.$serverId";
-    page: "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
+    page: "/servers/:serverId" | "/servers/:serverId/channels/:roomId" | "/servers/:serverId/channels/:roomId/settings" | "/servers/:serverId/dms/:conversationId" | "/servers/:serverId/settings" | "/servers/:serverId/settings/emojis" | "/servers/:serverId/settings/roles" | "/servers/:serverId/user-settings";
   };
   "routes/servers.$serverId._index.tsx": {
     id: "routes/servers.$serverId._index";
@@ -94,6 +99,10 @@ type RouteFiles = {
     id: "routes/servers.$serverId.settings";
     page: "/servers/:serverId/settings";
   };
+  "routes/servers.$serverId.settings.emojis.tsx": {
+    id: "routes/servers.$serverId.settings.emojis";
+    page: "/servers/:serverId/settings/emojis";
+  };
   "routes/servers.$serverId.settings.roles.tsx": {
     id: "routes/servers.$serverId.settings.roles";
     page: "/servers/:serverId/settings/roles";
@@ -114,6 +123,7 @@ type RouteModules = {
   "routes/servers.$serverId.channels.$roomId.settings": typeof import("./app/routes/servers.$serverId.channels.$roomId.settings.tsx");
   "routes/servers.$serverId.dms.$conversationId": typeof import("./app/routes/servers.$serverId.dms.$conversationId.tsx");
   "routes/servers.$serverId.settings": typeof import("./app/routes/servers.$serverId.settings.tsx");
+  "routes/servers.$serverId.settings.emojis": typeof import("./app/routes/servers.$serverId.settings.emojis.tsx");
   "routes/servers.$serverId.settings.roles": typeof import("./app/routes/servers.$serverId.settings.roles.tsx");
   "routes/servers.$serverId.user-settings": typeof import("./app/routes/servers.$serverId.user-settings.tsx");
 };
