@@ -23,6 +23,51 @@ function Harness({ emojis = [] }: { emojis?: Emoji[] }) {
 }
 
 describe("MentionAutocomplete custom emoji rendering", () => {
+  it("shows emoji typeahead suggestions while typing :shortcode", async () => {
+    const user = userEvent.setup();
+
+    render(<Harness />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.type(editor, ":smi");
+
+    expect(screen.getByText(":smile:")).toBeInTheDocument();
+  });
+
+  it("inserts selected custom emoji suggestion as token", async () => {
+    const user = userEvent.setup();
+    const emojis: Emoji[] = [
+      {
+        id: "e1",
+        name: "party_parrot",
+        imageUrl: "https://example.com/party_parrot.png",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+    ];
+
+    render(<Harness emojis={emojis} />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.type(editor, ":par");
+    await user.click(screen.getByText(":party_parrot:"));
+
+    expect(screen.getByTestId("value")).toHaveTextContent(":party_parrot:");
+    const rendered = editor.querySelector('img[data-emoji-token=":party_parrot:"]');
+    expect(rendered).toBeInTheDocument();
+  });
+
+  it("inserts selected unicode emoji suggestion as unicode", async () => {
+    const user = userEvent.setup();
+
+    render(<Harness />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.type(editor, ":smi");
+    await user.click(screen.getByText(":smile:"));
+
+    expect(screen.getByTestId("value")).toHaveTextContent("😄");
+  });
+
   it("renders known custom emoji tokens as inline images while preserving token text", async () => {
     const user = userEvent.setup();
     const emojis: Emoji[] = [
@@ -43,6 +88,28 @@ describe("MentionAutocomplete custom emoji rendering", () => {
     const rendered = editor.querySelector('img[data-emoji-token=":party_parrot:"]');
     expect(rendered).toBeInTheDocument();
     expect(rendered).toHaveAttribute("src", "https://example.com/party_parrot.png");
+  });
+
+  it("backspace deletes a rendered custom emoji token", async () => {
+    const user = userEvent.setup();
+    const emojis: Emoji[] = [
+      {
+        id: "e1",
+        name: "party_parrot",
+        imageUrl: "https://example.com/party_parrot.png",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+    ];
+
+    render(<Harness emojis={emojis} />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.type(editor, ":party_parrot:");
+    await user.keyboard("{Backspace}");
+
+    expect(screen.getByTestId("value")).toHaveTextContent("");
+    const rendered = editor.querySelector('img[data-emoji-token=":party_parrot:"]');
+    expect(rendered).not.toBeInTheDocument();
   });
 
   it("still converts unicode shortcodes immediately", async () => {

@@ -4,16 +4,20 @@ import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
-import { replaceEmojiShortcodeNearCursor } from "../../utils/emojiShortcode";
+import { getEmojiShortcodeSuggestions, replaceEmojiShortcodeNearCursor } from "../../utils/emojiShortcode";
 
 interface MentionSuggestion {
-  type: "user" | "role" | "channel";
+  type: "user" | "role" | "channel" | "emoji";
   id: string;
   label: string;
   color?: string;
   icon?: string;
   user?: User;
   roomType?: "text" | "voice";
+  emoji?: string;
+  shortcode?: string;
+  isCustomEmoji?: boolean;
+  imageUrl?: string;
 }
 
 interface Props {
@@ -264,7 +268,7 @@ export default function MentionAutocomplete({
   const [mentionStart, setMentionStart] = useState(-1);
   const [focused, setFocused] = useState(false);
   const [sendBtnHovered, setSendBtnHovered] = useState(false);
-  const [mentionType, setMentionType] = useState<"user" | "channel">("user");
+  const [mentionType, setMentionType] = useState<"user" | "channel" | "emoji">("user");
   const justInsertedRef = useRef(false);
   const customEmojiByName = useMemo(
     () => new Map(emojis.map((emoji) => [emoji.name.toLowerCase(), emoji.imageUrl])),
@@ -277,6 +281,33 @@ export default function MentionAutocomplete({
 
   const suggestions: MentionSuggestion[] = useMemo(() => {
     const q = mentionQuery.toLowerCase();
+    if (mentionType === "emoji") {
+      const custom = emojis
+        .filter((emoji) => emoji.name.toLowerCase().startsWith(q))
+        .map((emoji) => ({
+          type: "emoji" as const,
+          id: `custom-${emoji.id}`,
+          label: `:${emoji.name}:`,
+          shortcode: emoji.name,
+          isCustomEmoji: true,
+          imageUrl: emoji.imageUrl,
+        }));
+
+      const customNames = new Set(custom.map((item) => item.shortcode ?? ""));
+      const unicode = getEmojiShortcodeSuggestions(q, 40)
+        .filter((item) => !customNames.has(item.shortcode))
+        .map((item) => ({
+          type: "emoji" as const,
+          id: `unicode-${item.shortcode}`,
+          label: `:${item.shortcode}:`,
+          shortcode: item.shortcode,
+          emoji: item.emoji,
+          isCustomEmoji: false,
+        }));
+
+      return [...custom, ...unicode];
+    }
+
     if (mentionType === "channel") {
       return rooms
         .filter((r) => r.type !== "dm" && r.name.toLowerCase().startsWith(q))
@@ -292,7 +323,7 @@ export default function MentionAutocomplete({
       .filter((r) => r.mentionable && r.name.toLowerCase().startsWith(q))
       .map((r) => ({ type: "role", id: r.id, label: r.name, color: r.color || undefined, icon: r.icon || undefined }));
     return [...userItems, ...roleItems];
-  }, [users, roles, rooms, mentionQuery, mentionType]);
+  }, [users, roles, rooms, emojis, mentionQuery, mentionType]);
 
   const checkForMention = useCallback(() => {
     if (justInsertedRef.current) {
@@ -311,6 +342,17 @@ export default function MentionAutocomplete({
       setMentionQuery(query);
       setMentionStart(hashIndex);
       setMentionType("channel");
+      setShowDropdown(true);
+      setSelectedIndex(0);
+      return;
+    }
+    const emojiMatch = textBefore.match(/(?:^|\s):([a-z0-9_+-]*)$/);
+    if (emojiMatch) {
+      const query = emojiMatch[1];
+      const colonIndex = textBefore.lastIndexOf(":" + query);
+      setMentionQuery(query);
+      setMentionStart(colonIndex);
+      setMentionType("emoji");
       setShowDropdown(true);
       setSelectedIndex(0);
       return;
@@ -403,12 +445,21 @@ export default function MentionAutocomplete({
     const el = editorRef.current;
     const cursorPos = el ? getCursorOffset(el) : value.length;
     const after = value.slice(cursorPos);
-    const prefix = suggestion.type === "channel" ? "#" : "@";
-    const newValue = before + prefix + suggestion.label + " " + after;
+    let inserted = "";
+    if (suggestion.type === "channel") {
+      inserted = `#${suggestion.label}`;
+    } else if (suggestion.type === "emoji") {
+      inserted = suggestion.isCustomEmoji
+        ? `:${suggestion.shortcode}:`
+        : (suggestion.emoji ?? "");
+    } else {
+      inserted = `@${suggestion.label}`;
+    }
+    const newValue = before + inserted + " " + after;
     justInsertedRef.current = true;
     onChange(newValue);
     setShowDropdown(false);
-    const newCursorPos = before.length + 1 + suggestion.label.length + 1;
+    const newCursorPos = before.length + inserted.length + 1;
     requestAnimationFrame(() => {
       const el = editorRef.current;
       if (!el) return;
@@ -425,6 +476,34 @@ export default function MentionAutocomplete({
       if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); insertMention(suggestions[selectedIndex]); return; }
       if (e.key === "Escape") { e.preventDefault(); setShowDropdown(false); return; }
     }
+
+    // Treat rendered custom emojis as atomic tokens for backspace deletion.
+    if (e.key === "Backspace" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const el = editorRef.current;
+      const sel = window.getSelection();
+      if (el && sel && sel.isCollapsed) {
+        const cursorPos = getCursorOffset(el);
+        if (cursorPos > 0) {
+          const textBefore = value.slice(0, cursorPos);
+          const tokenMatch = textBefore.match(/:([a-z0-9_]{2,32}):$/);
+          if (tokenMatch && customEmojiByName.has(tokenMatch[1].toLowerCase())) {
+            e.preventDefault();
+            const tokenLength = tokenMatch[0].length;
+            const tokenStart = cursorPos - tokenLength;
+            const nextValue = value.slice(0, tokenStart) + value.slice(cursorPos);
+            onChange(nextValue);
+            requestAnimationFrame(() => {
+              const editor = editorRef.current;
+              if (!editor) return;
+              setDOMContent(editor, nextValue, customEmojiByName);
+              setCursorOffset(editor, tokenStart);
+            });
+            return;
+          }
+        }
+      }
+    }
+
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(); }
     if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); document.execCommand("insertLineBreak"); }
   };
@@ -455,6 +534,12 @@ export default function MentionAutocomplete({
                     ? <SpeakerWaveIcon style={{ width: 18, height: 18 }} />
                     : <HashtagIcon style={{ width: 18, height: 18 }} />}
                 </span>
+              ) : s.type === "emoji" ? (
+                s.isCustomEmoji ? (
+                  <img src={s.imageUrl} alt={s.label} style={styles.customEmojiIcon} />
+                ) : (
+                  <span style={styles.emojiIcon}>{s.emoji}</span>
+                )
               ) : s.user ? (
                 <Avatar user={s.user} size={24} />
               ) : (
@@ -522,4 +607,6 @@ const styles: Record<string, React.CSSProperties> = {
   dropdownUsername: { fontSize: 14, fontWeight: 550 },
   roleDot: { width: 24, height: 24, borderRadius: "50%", flexShrink: 0 },
   channelIcon: { width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0 },
+  emojiIcon: { width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 },
+  customEmojiIcon: { width: 24, height: 24, objectFit: "contain", flexShrink: 0 },
 };

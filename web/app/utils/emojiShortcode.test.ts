@@ -1,4 +1,4 @@
-import { emojiForShortcode, replaceEmojiShortcodeNearCursor } from "./emojiShortcode";
+import { emojiForShortcode, getEmojiShortcodeSuggestions, replaceEmojiShortcodeNearCursor } from "./emojiShortcode";
 
 describe("emojiForShortcode", () => {
   it("resolves common aliases like smile", () => {
@@ -7,6 +7,13 @@ describe("emojiForShortcode", () => {
 
   it("returns null for unknown aliases", () => {
     expect(emojiForShortcode("not_a_real_emoji")).toBeNull();
+  });
+});
+
+describe("getEmojiShortcodeSuggestions", () => {
+  it("returns matching shortcodes for a prefix query", () => {
+    const suggestions = getEmojiShortcodeSuggestions("smi", 10);
+    expect(suggestions.some((item) => item.shortcode === "smile" && item.emoji === "😄")).toBe(true);
   });
 });
 

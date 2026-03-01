@@ -42,6 +42,11 @@ interface ReplaceResult {
   replaced: boolean;
 }
 
+export interface EmojiShortcodeSuggestion {
+  shortcode: string;
+  emoji: string;
+}
+
 function normalizeAlias(value: string): string {
   return value
     .trim()
@@ -101,6 +106,10 @@ function buildShortcodeMap(): Map<string, string> {
 }
 
 const SHORTCODE_TO_UNIFIED = buildShortcodeMap();
+const SHORTCODE_SUGGESTIONS: EmojiShortcodeSuggestion[] = Array.from(SHORTCODE_TO_UNIFIED.entries())
+  .map(([shortcode, unified]) => ({ shortcode, emoji: unifiedToEmoji(unified) }))
+  .filter((item): item is EmojiShortcodeSuggestion => item.emoji !== null)
+  .sort((a, b) => a.shortcode.localeCompare(b.shortcode));
 
 export function emojiForShortcode(shortcode: string): string | null {
   const normalized = normalizeAlias(shortcode);
@@ -108,6 +117,20 @@ export function emojiForShortcode(shortcode: string): string | null {
   const unified = SHORTCODE_TO_UNIFIED.get(normalized);
   if (!unified) return null;
   return unifiedToEmoji(unified);
+}
+
+export function getEmojiShortcodeSuggestions(
+  query: string,
+  limit = 20,
+): EmojiShortcodeSuggestion[] {
+  const normalized = normalizeAlias(query);
+  const max = Math.max(1, limit);
+  if (!normalized) {
+    return SHORTCODE_SUGGESTIONS.slice(0, max);
+  }
+  return SHORTCODE_SUGGESTIONS
+    .filter((item) => item.shortcode.startsWith(normalized))
+    .slice(0, max);
 }
 
 export function replaceEmojiShortcodeNearCursor(
