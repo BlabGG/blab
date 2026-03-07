@@ -1,5 +1,4 @@
 import SwiftUI
-import BlabCore
 
 public struct BlabFeatureCard: View {
     private let title: String
@@ -40,7 +39,7 @@ public struct BlabFeatureCard: View {
 #Preview {
     BlabFeatureCard(
         title: "Native shell",
-        detail: ScaffoldChecklist.initial.items[0],
+        detail: "SwiftUI app target wired to local packages",
         systemImage: "iphone.gen3"
     )
     .padding()

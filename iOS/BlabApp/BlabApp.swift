@@ -24,6 +24,9 @@ struct BlabApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView(model: model)
+                .onOpenURL { url in
+                    Task { await model.handleDeepLink(url) }
+                }
         }
         .onChange(of: scenePhase) { _, newPhase in
             model.handleScenePhase(newPhase)
