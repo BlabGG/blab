@@ -84,6 +84,50 @@ public actor InMemoryServerService: ServerService {
     }
 }
 
+public final class InMemoryGlobalEventsService: GlobalEventsService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: AsyncStream<GlobalEventsOutput>.Continuation?
+
+    public init() {}
+
+    public func events(server: SavedServer) -> AsyncStream<GlobalEventsOutput> {
+        let (stream, continuation) = AsyncStream.makeStream(of: GlobalEventsOutput.self)
+        lock.lock()
+        self.continuation = continuation
+        lock.unlock()
+        return stream
+    }
+
+    public func send(_ output: GlobalEventsOutput) {
+        lock.lock()
+        let cont = continuation
+        lock.unlock()
+        cont?.yield(output)
+    }
+}
+
+public final class InMemoryRoomEventsService: RoomEventsService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: AsyncStream<RoomEventsOutput>.Continuation?
+
+    public init() {}
+
+    public func events(server: SavedServer, roomID: String) -> AsyncStream<RoomEventsOutput> {
+        let (stream, continuation) = AsyncStream.makeStream(of: RoomEventsOutput.self)
+        lock.lock()
+        self.continuation = continuation
+        lock.unlock()
+        return stream
+    }
+
+    public func send(_ output: RoomEventsOutput) {
+        lock.lock()
+        let cont = continuation
+        lock.unlock()
+        cont?.yield(output)
+    }
+}
+
 public struct InMemoryAuthService: AuthService {
     public init() {}
 

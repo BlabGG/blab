@@ -269,14 +269,14 @@ public struct SavedServerUpdate: Sendable {
 }
 
 public struct ServerBootstrap: Equatable, Sendable {
-    public let user: User
-    public let rooms: [Room]
-    public let categories: [Category]
-    public let conversations: [Conversation]
-    public let readPositions: [RoomUnread]
-    public let mentionCounts: [String: Int]
-    public let serverSettings: ServerSettings
-    public let users: [User]
+    public var user: User
+    public var rooms: [Room]
+    public var categories: [Category]
+    public var conversations: [Conversation]
+    public var readPositions: [RoomUnread]
+    public var mentionCounts: [String: Int]
+    public var serverSettings: ServerSettings
+    public var users: [User]
 
     public init(
         user: User,

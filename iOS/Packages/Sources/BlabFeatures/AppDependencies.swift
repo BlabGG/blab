@@ -6,17 +6,23 @@ public struct AppDependencies: Sendable {
     public let sessionStore: SessionStore
     public let serverService: ServerService
     public let authService: AuthService
+    public let globalEventsService: GlobalEventsService
+    public let roomEventsService: RoomEventsService
 
     public init(
         environment: AppEnvironment,
         sessionStore: SessionStore,
         serverService: ServerService,
-        authService: AuthService
+        authService: AuthService,
+        globalEventsService: GlobalEventsService,
+        roomEventsService: RoomEventsService
     ) {
         self.environment = environment
         self.sessionStore = sessionStore
         self.serverService = serverService
         self.authService = authService
+        self.globalEventsService = globalEventsService
+        self.roomEventsService = roomEventsService
     }
 
     public static func localScaffold(environment: AppEnvironment) -> AppDependencies {
@@ -27,7 +33,9 @@ public struct AppDependencies: Sendable {
                 bootstraps: [PreviewFixtures.savedServer.id: PreviewFixtures.bootstrap],
                 messagesByRoom: PreviewFixtures.messagesByRoom
             ),
-            authService: InMemoryAuthService()
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
         )
     }
 }

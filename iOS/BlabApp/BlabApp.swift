@@ -6,6 +6,7 @@ import BlabNet
 @main
 struct BlabApp: App {
     @State private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let environment = AppEnvironment.load()
@@ -13,7 +14,9 @@ struct BlabApp: App {
             environment: environment,
             sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
             serverService: LiveServerService(),
-            authService: LiveAuthService()
+            authService: LiveAuthService(),
+            globalEventsService: LiveGlobalEventsService(),
+            roomEventsService: LiveRoomEventsService()
         )
         _model = State(initialValue: AppModel(dependencies: dependencies))
     }
@@ -21,6 +24,9 @@ struct BlabApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView(model: model)
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            model.handleScenePhase(newPhase)
         }
     }
 }
