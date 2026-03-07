@@ -1,5 +1,6 @@
 DerivedData/
 build/
+.build/
 *.xcuserstate
 *.xccheckout
 *.moved-aside
