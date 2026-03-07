@@ -1,0 +1,139 @@
+import Foundation
+import Testing
+@testable import BlabNet
+@testable import BlabCore
+
+// MARK: - URLProtocol stub
+
+private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var handlers: [String: @Sendable (URLRequest) -> (Data, HTTPURLResponse)] = [:]
+
+    static func register(path: String, json: String) {
+        handlers[path] = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+    }
+
+    static func registerHandler(path: String, handler: @escaping @Sendable (URLRequest) -> (Data, HTTPURLResponse)) {
+        handlers[path] = handler
+    }
+
+    static func reset() {
+        handlers = [:]
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        let path = url.path
+        let query = url.query.map { "?\($0)" } ?? ""
+        let fullPath = path + query
+
+        let handler = Self.handlers.first(where: { fullPath.contains($0.key) || path.hasSuffix($0.key) })?.value
+
+        if let handler {
+            let (data, response) = handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+        } else {
+            let response = HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: "not found: \(path)".data(using: .utf8)!)
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+private func makeSession() -> URLSession {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [StubURLProtocol.self]
+    return URLSession(configuration: config)
+}
+
+private let stubDate = "2024-01-01T00:00:00Z"
+
+// MARK: - Tests
+
+@Suite("BlabAPI", .serialized)
+struct BlabAPITests {
+    init() {
+        StubURLProtocol.reset()
+    }
+
+    @Test("bootstrap assembles ServerBootstrap from all endpoints")
+    func bootstrapAssembly() async throws {
+        StubURLProtocol.register(
+            path: "/api/auth/me",
+            json: #"{"id":"u1","username":"dan","createdAt":"\#(stubDate)"}"#
+        )
+        StubURLProtocol.register(
+            path: "/api/rooms",
+            json: #"[{"id":"r1","name":"general","type":"text","position":0,"createdAt":"\#(stubDate)"}]"#
+        )
+        StubURLProtocol.register(path: "/api/categories", json: "[]")
+        StubURLProtocol.register(path: "/api/conversations", json: "[]")
+        StubURLProtocol.register(path: "/api/read-positions", json: "[]")
+        StubURLProtocol.register(path: "/api/mention-counts", json: "{}")
+        StubURLProtocol.register(
+            path: "/api/server-settings",
+            json: #"{"serverName":"Test","systemChannelId":"r1"}"#
+        )
+        StubURLProtocol.register(
+            path: "/api/users",
+            json: #"[{"id":"u1","username":"dan","createdAt":"\#(stubDate)"}]"#
+        )
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+        let bootstrap = try await api.bootstrap()
+
+        #expect(bootstrap.user.id == "u1")
+        #expect(bootstrap.user.username == "dan")
+        #expect(bootstrap.rooms.count == 1)
+        #expect(bootstrap.rooms[0].name == "general")
+        #expect(bootstrap.categories.isEmpty)
+        #expect(bootstrap.conversations.isEmpty)
+        #expect(bootstrap.readPositions.isEmpty)
+        #expect(bootstrap.mentionCounts.isEmpty)
+        #expect(bootstrap.serverSettings.serverName == "Test")
+        #expect(bootstrap.users.count == 1)
+    }
+
+    @Test("listMessages sends before query param when provided")
+    func listMessagesBeforeParam() async throws {
+        StubURLProtocol.registerHandler(path: "/api/rooms/r1/messages") { request in
+            let url = request.url!
+            let query = url.query ?? ""
+            let hasBefore = query.contains("before=msg_42")
+            let json = hasBefore
+                ? #"[{"id":"msg_41","roomId":"r1","userId":"u1","username":"dan","content":"older","createdAt":"\#(stubDate)","mentions":[],"reactions":[]}]"#
+                : #"[{"id":"msg_50","roomId":"r1","userId":"u1","username":"dan","content":"latest","createdAt":"\#(stubDate)","mentions":[],"reactions":[]}]"#
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let withBefore = try await api.listMessages(roomID: "r1", before: "msg_42")
+        #expect(withBefore[0].id == "msg_41")
+        #expect(withBefore[0].content == "older")
+
+        let withoutBefore = try await api.listMessages(roomID: "r1")
+        #expect(withoutBefore[0].id == "msg_50")
+        #expect(withoutBefore[0].content == "latest")
+    }
+}

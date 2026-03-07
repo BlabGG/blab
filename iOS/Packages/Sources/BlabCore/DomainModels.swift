@@ -274,6 +274,24 @@ public struct ServerBootstrap: Equatable, Sendable {
     }
 }
 
+public struct LoginResponse: Codable, Equatable, Sendable {
+    public let user: User
+    public let token: String
+
+    public init(user: User, token: String) {
+        self.user = user
+        self.token = token
+    }
+}
+
+public struct ServerInfo: Codable, Equatable, Sendable {
+    public let name: String
+
+    public init(name: String) {
+        self.name = name
+    }
+}
+
 public enum Loadable<Value: Equatable>: Equatable {
     case idle
     case loading
