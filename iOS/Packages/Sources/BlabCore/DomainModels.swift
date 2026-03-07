@@ -1,0 +1,282 @@
+import Foundation
+
+public struct Category: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let position: Int
+    public let isSystem: Bool
+    public let createdAt: Date
+
+    public init(id: String, name: String, position: Int, isSystem: Bool, createdAt: Date) {
+        self.id = id
+        self.name = name
+        self.position = position
+        self.isSystem = isSystem
+        self.createdAt = createdAt
+    }
+}
+
+public enum RoomKind: String, Codable, CaseIterable, Sendable {
+    case voice
+    case text
+    case dm
+}
+
+public struct Room: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let type: RoomKind
+    public let position: Int
+    public let audioQuality: String?
+    public let categoryID: String?
+    public let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case type
+        case position
+        case audioQuality
+        case categoryID = "categoryId"
+        case createdAt
+    }
+
+    public init(
+        id: String,
+        name: String,
+        type: RoomKind,
+        position: Int,
+        audioQuality: String? = nil,
+        categoryID: String? = nil,
+        createdAt: Date
+    ) {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.position = position
+        self.audioQuality = audioQuality
+        self.categoryID = categoryID
+        self.createdAt = createdAt
+    }
+}
+
+public struct User: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let username: String
+    public let createdAt: Date
+    public let lastSeenAt: Date?
+    public let avatarURL: URL?
+    public let nameplate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case username
+        case createdAt
+        case lastSeenAt
+        case avatarURL = "avatarUrl"
+        case nameplate
+    }
+
+    public init(
+        id: String,
+        username: String,
+        createdAt: Date,
+        lastSeenAt: Date? = nil,
+        avatarURL: URL? = nil,
+        nameplate: String? = nil
+    ) {
+        self.id = id
+        self.username = username
+        self.createdAt = createdAt
+        self.lastSeenAt = lastSeenAt
+        self.avatarURL = avatarURL
+        self.nameplate = nameplate
+    }
+}
+
+public struct Reaction: Codable, Equatable, Sendable {
+    public let emoji: String
+    public let count: Int
+    public let userIDs: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case emoji
+        case count
+        case userIDs = "userIds"
+    }
+
+    public init(emoji: String, count: Int, userIDs: [String]) {
+        self.emoji = emoji
+        self.count = count
+        self.userIDs = userIDs
+    }
+}
+
+public struct Message: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let roomID: String
+    public let userID: String
+    public let username: String
+    public let content: String
+    public let createdAt: Date
+    public let mentions: [String]
+    public let reactions: [Reaction]
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case roomID = "roomId"
+        case userID = "userId"
+        case username
+        case content
+        case createdAt
+        case mentions
+        case reactions
+    }
+
+    public init(
+        id: String,
+        roomID: String,
+        userID: String,
+        username: String,
+        content: String,
+        createdAt: Date,
+        mentions: [String] = [],
+        reactions: [Reaction] = []
+    ) {
+        self.id = id
+        self.roomID = roomID
+        self.userID = userID
+        self.username = username
+        self.content = content
+        self.createdAt = createdAt
+        self.mentions = mentions
+        self.reactions = reactions
+    }
+}
+
+public struct RoomUnread: Codable, Equatable, Sendable {
+    public let roomID: String
+    public let lastReadMessageID: String
+    public let latestMessageID: String
+
+    enum CodingKeys: String, CodingKey {
+        case roomID = "roomId"
+        case lastReadMessageID = "lastReadMsgId"
+        case latestMessageID = "latestMsgId"
+    }
+
+    public init(roomID: String, lastReadMessageID: String, latestMessageID: String) {
+        self.roomID = roomID
+        self.lastReadMessageID = lastReadMessageID
+        self.latestMessageID = latestMessageID
+    }
+}
+
+public struct Conversation: Identifiable, Codable, Equatable, Sendable {
+    public let room: Room
+    public let members: [User]
+
+    public var id: String {
+        room.id
+    }
+
+    public init(room: Room, members: [User]) {
+        self.room = room
+        self.members = members
+    }
+}
+
+public struct ServerSettings: Codable, Equatable, Sendable {
+    public let serverName: String
+    public let systemChannelID: String
+
+    enum CodingKeys: String, CodingKey {
+        case serverName
+        case systemChannelID = "systemChannelId"
+    }
+
+    public init(serverName: String, systemChannelID: String) {
+        self.serverName = serverName
+        self.systemChannelID = systemChannelID
+    }
+}
+
+public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
+    public let url: URL
+    public var name: String
+    public var token: String
+    public var username: String
+    public var userID: String
+    public var avatarURL: URL?
+    public var order: Int
+
+    enum CodingKeys: String, CodingKey {
+        case url
+        case name
+        case token
+        case username
+        case userID = "userId"
+        case avatarURL = "avatarUrl"
+        case order
+    }
+
+    public var id: String {
+        url.absoluteString
+    }
+
+    public init(
+        url: URL,
+        name: String,
+        token: String,
+        username: String,
+        userID: String,
+        avatarURL: URL? = nil,
+        order: Int
+    ) {
+        self.url = url
+        self.name = name
+        self.token = token
+        self.username = username
+        self.userID = userID
+        self.avatarURL = avatarURL
+        self.order = order
+    }
+}
+
+public struct ServerBootstrap: Equatable, Sendable {
+    public let user: User
+    public let rooms: [Room]
+    public let categories: [Category]
+    public let conversations: [Conversation]
+    public let readPositions: [RoomUnread]
+    public let mentionCounts: [String: Int]
+    public let serverSettings: ServerSettings
+    public let users: [User]
+
+    public init(
+        user: User,
+        rooms: [Room],
+        categories: [Category],
+        conversations: [Conversation],
+        readPositions: [RoomUnread],
+        mentionCounts: [String: Int],
+        serverSettings: ServerSettings,
+        users: [User]
+    ) {
+        self.user = user
+        self.rooms = rooms
+        self.categories = categories
+        self.conversations = conversations
+        self.readPositions = readPositions
+        self.mentionCounts = mentionCounts
+        self.serverSettings = serverSettings
+        self.users = users
+    }
+}
+
+public enum Loadable<Value: Equatable>: Equatable {
+    case idle
+    case loading
+    case loaded(Value)
+    case failed(String)
+}

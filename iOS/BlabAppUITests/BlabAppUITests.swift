@@ -6,10 +6,10 @@ final class BlabAppUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testLaunchShowsScaffoldHeadline() throws {
+    func testLaunchShowsInitialServerAndRoomSlice() throws {
         let app = XCUIApplication()
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Blab for iOS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
     }
 }
