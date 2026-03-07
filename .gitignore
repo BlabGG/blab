@@ -30,6 +30,12 @@ desktop/release/
 .idea/
 *.swp
 *.swo
+DerivedData/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
 
 # OS
 .DS_Store

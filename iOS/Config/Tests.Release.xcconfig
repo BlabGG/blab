@@ -1,0 +1,4 @@
+#include "Project.Release.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = io.dlett.blab.ios.tests
+CODE_SIGN_STYLE = Automatic

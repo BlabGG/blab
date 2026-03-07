@@ -1,0 +1,503 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000020 /* BlabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000010 /* BlabApp.swift */; };
+		A00000000000000000000021 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* Assets.xcassets */; };
+		A00000000000000000000022 /* BlabAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000013 /* BlabAppTests.swift */; };
+		A00000000000000000000023 /* BlabAppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000015 /* BlabAppUITests.swift */; };
+		A00000000000000000000024 /* BlabAppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */; };
+		A00000000000000000000025 /* BlabFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000026 /* BlabFeatures */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000052 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000030;
+			remoteInfo = BlabApp;
+		};
+		A00000000000000000000053 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000030;
+			remoteInfo = BlabApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000010 /* BlabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabApp.swift; sourceTree = "<group>"; };
+		A00000000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		A00000000000000000000012 /* BlabApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BlabApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000013 /* BlabAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000014 /* BlabAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlabAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000015 /* BlabAppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppUITests.swift; sourceTree = "<group>"; };
+		A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000017 /* BlabAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlabAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000018 /* Project.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000019 /* Project.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001A /* App.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001B /* App.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001C /* Tests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001D /* Tests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001E /* UITests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001F /* UITests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000041 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000025 /* BlabFeatures in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000044 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000046 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000007 /* Config */,
+				A00000000000000000000004 /* BlabApp */,
+				A00000000000000000000005 /* BlabAppTests */,
+				A00000000000000000000006 /* BlabAppUITests */,
+				A00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000012 /* BlabApp.app */,
+				A00000000000000000000014 /* BlabAppTests.xctest */,
+				A00000000000000000000017 /* BlabAppUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000004 /* BlabApp */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000010 /* BlabApp.swift */,
+				A00000000000000000000011 /* Assets.xcassets */,
+			);
+			path = BlabApp;
+			sourceTree = SOURCE_ROOT;
+		};
+		A00000000000000000000005 /* BlabAppTests */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000013 /* BlabAppTests.swift */,
+			);
+			path = BlabAppTests;
+			sourceTree = SOURCE_ROOT;
+		};
+		A00000000000000000000006 /* BlabAppUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000015 /* BlabAppUITests.swift */,
+				A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */,
+			);
+			path = BlabAppUITests;
+			sourceTree = SOURCE_ROOT;
+		};
+		A00000000000000000000007 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000018 /* Project.Debug.xcconfig */,
+				A00000000000000000000019 /* Project.Release.xcconfig */,
+				A0000000000000000000001A /* App.Debug.xcconfig */,
+				A0000000000000000000001B /* App.Release.xcconfig */,
+				A0000000000000000000001C /* Tests.Debug.xcconfig */,
+				A0000000000000000000001D /* Tests.Release.xcconfig */,
+				A0000000000000000000001E /* UITests.Debug.xcconfig */,
+				A0000000000000000000001F /* UITests.Release.xcconfig */,
+			);
+			path = Config;
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000030 /* BlabApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000061 /* Build configuration list for PBXNativeTarget "BlabApp" */;
+			buildPhases = (
+				A00000000000000000000040 /* Sources */,
+				A00000000000000000000041 /* Frameworks */,
+				A00000000000000000000042 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BlabApp;
+			packageProductDependencies = (
+				A00000000000000000000026 /* BlabFeatures */,
+			);
+			productName = BlabApp;
+			productReference = A00000000000000000000012 /* BlabApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000031 /* BlabAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000062 /* Build configuration list for PBXNativeTarget "BlabAppTests" */;
+			buildPhases = (
+				A00000000000000000000043 /* Sources */,
+				A00000000000000000000044 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000050 /* PBXTargetDependency */,
+			);
+			name = BlabAppTests;
+			packageProductDependencies = (
+			);
+			productName = BlabAppTests;
+			productReference = A00000000000000000000014 /* BlabAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A00000000000000000000032 /* BlabAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000063 /* Build configuration list for PBXNativeTarget "BlabAppUITests" */;
+			buildPhases = (
+				A00000000000000000000045 /* Sources */,
+				A00000000000000000000046 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000051 /* PBXTargetDependency */,
+			);
+			name = BlabAppUITests;
+			packageProductDependencies = (
+			);
+			productName = BlabAppUITests;
+			productReference = A00000000000000000000017 /* BlabAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1620;
+				LastUpgradeCheck = 1620;
+				TargetAttributes = {
+					A00000000000000000000030 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					A00000000000000000000031 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = A00000000000000000000030;
+					};
+					A00000000000000000000032 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = A00000000000000000000030;
+					};
+				};
+			};
+			buildConfigurationList = A00000000000000000000060 /* Build configuration list for PBXProject "Blab" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000030 /* BlabApp */,
+				A00000000000000000000031 /* BlabAppTests */,
+				A00000000000000000000032 /* BlabAppUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00000000000000000000042 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000021 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000040 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000020 /* BlabApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000043 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000022 /* BlabAppTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000045 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000023 /* BlabAppUITests.swift in Sources */,
+				A00000000000000000000024 /* BlabAppUITestsLaunchTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000050 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000030 /* BlabApp */;
+			targetProxy = A00000000000000000000052 /* PBXContainerItemProxy */;
+		};
+		A00000000000000000000051 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000030 /* BlabApp */;
+			targetProxy = A00000000000000000000053 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000064 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000018 /* Project.Debug.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+			};
+			name = Debug;
+		};
+		A00000000000000000000065 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000019 /* Project.Release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+			};
+			name = Release;
+		};
+		A00000000000000000000066 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001A /* App.Debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_BLAB_API_BASE_URL = "$(BLAB_API_BASE_URL)";
+				INFOPLIST_KEY_BLAB_APP_NAME = "$(BLAB_APP_NAME)";
+				INFOPLIST_KEY_BLAB_ENVIRONMENT_NAME = "$(BLAB_ENVIRONMENT_NAME)";
+				INFOPLIST_KEY_BLAB_HOSTING_API_URL = "$(BLAB_HOSTING_API_URL)";
+				INFOPLIST_KEY_BLAB_SUPPORTS_MULTI_SERVER = "$(BLAB_SUPPORTS_MULTI_SERVER)";
+				INFOPLIST_KEY_CFBundleDisplayName = Blab;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A00000000000000000000067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001B /* App.Release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_BLAB_API_BASE_URL = "$(BLAB_API_BASE_URL)";
+				INFOPLIST_KEY_BLAB_APP_NAME = "$(BLAB_APP_NAME)";
+				INFOPLIST_KEY_BLAB_ENVIRONMENT_NAME = "$(BLAB_ENVIRONMENT_NAME)";
+				INFOPLIST_KEY_BLAB_HOSTING_API_URL = "$(BLAB_HOSTING_API_URL)";
+				INFOPLIST_KEY_BLAB_SUPPORTS_MULTI_SERVER = "$(BLAB_SUPPORTS_MULTI_SERVER)";
+				INFOPLIST_KEY_CFBundleDisplayName = Blab;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A00000000000000000000068 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001C /* Tests.Debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BlabApp.app/BlabApp";
+				TEST_TARGET_NAME = BlabApp;
+			};
+			name = Debug;
+		};
+		A00000000000000000000069 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001D /* Tests.Release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BlabApp.app/BlabApp";
+				TEST_TARGET_NAME = BlabApp;
+			};
+			name = Release;
+		};
+		A0000000000000000000006A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001E /* UITests.Debug.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BlabApp;
+			};
+			name = Debug;
+		};
+		A0000000000000000000006B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000001F /* UITests.Release.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BlabApp;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000060 /* Build configuration list for PBXProject "Blab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000064 /* Debug */,
+				A00000000000000000000065 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000061 /* Build configuration list for PBXNativeTarget "BlabApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000066 /* Debug */,
+				A00000000000000000000067 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000062 /* Build configuration list for PBXNativeTarget "BlabAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000068 /* Debug */,
+				A00000000000000000000069 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000063 /* Build configuration list for PBXNativeTarget "BlabAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0000000000000000000006A /* Debug */,
+				A0000000000000000000006B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A00000000000000000000026 /* BlabFeatures */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = BlabFeatures;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}

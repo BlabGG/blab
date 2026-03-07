@@ -1,0 +1,39 @@
+# Blab iOS
+
+Native Swift iOS client scaffold for Blab.
+
+What is here:
+- `Blab.xcodeproj` with app, unit test, and UI test targets
+- `BlabApp/` for the application entry point and app-owned resources
+- `Packages/` for local Swift packages shared across features
+- `Config/` for checked-in `.xcconfig` files used by local development and release builds
+- `scripts/` for CI-friendly build and test entry points
+
+Initial package layout:
+- `BlabCore` for models and app configuration
+- `BlabUI` for shared SwiftUI building blocks
+- `BlabFeatures` for feature-facing screens built on top of core and UI
+
+Environment configuration:
+- Debug builds point at `http://127.0.0.1:8080` by default for simulator development.
+- Custom runtime values are injected through build settings exposed as `BLAB_*` Info.plist keys.
+- `iOS/Config/App.Debug.xcconfig` is the main local-development config to edit as the app grows.
+
+Open in Xcode:
+
+```sh
+open iOS/Blab.xcodeproj
+```
+
+Build from the command line:
+
+```sh
+xcodebuild -project iOS/Blab.xcodeproj -scheme BlabApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
+```
+
+CI-friendly shortcuts:
+
+```sh
+./iOS/scripts/build.sh
+./iOS/scripts/test.sh
+```
