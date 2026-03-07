@@ -2,14 +2,47 @@ import Foundation
 import BlabCore
 
 public actor InMemorySessionStore: SessionStore {
-    private let servers: [SavedServer]
+    private var servers: [SavedServer]
+    private var activeURL: URL?
 
     public init(servers: [SavedServer]) {
         self.servers = servers
+        self.activeURL = servers.first?.url
     }
 
     public func loadSavedServers() async throws -> [SavedServer] {
         servers
+    }
+
+    public func activeServerURL() async throws -> URL? {
+        activeURL
+    }
+
+    public func addServer(_ server: SavedServer) async throws {
+        servers.removeAll { $0.url == server.url }
+        servers.append(server)
+        activeURL = server.url
+    }
+
+    public func removeServer(url: URL) async throws {
+        servers.removeAll { $0.url == url }
+        if activeURL == url {
+            activeURL = servers.first?.url
+        }
+    }
+
+    public func updateServer(url: URL, updates: SavedServerUpdate) async throws {
+        guard let index = servers.firstIndex(where: { $0.url == url }) else { return }
+        if let name = updates.name { servers[index].name = name }
+        if let token = updates.token { servers[index].token = token }
+        if let username = updates.username { servers[index].username = username }
+        if let userID = updates.userID { servers[index].userID = userID }
+        if let avatarURL = updates.avatarURL { servers[index].avatarURL = avatarURL }
+        if let order = updates.order { servers[index].order = order }
+    }
+
+    public func setActiveServerURL(_ url: URL?) async throws {
+        activeURL = url
     }
 }
 

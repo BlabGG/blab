@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import BlabCore
+import BlabNet
 
 @MainActor
 @Observable
@@ -92,12 +93,14 @@ public final class AppModel {
         do {
             let servers = try await dependencies.sessionStore.loadSavedServers().sorted { $0.order < $1.order }
             savedServers = servers
-            guard let firstServer = servers.first else {
+            guard !servers.isEmpty else {
                 bootstrapState = .failed("No saved servers yet. Plug in auth next.")
                 timelineState = .idle
                 return
             }
-            await selectServer(firstServer.id)
+            let activeURL = try await dependencies.sessionStore.activeServerURL()
+            let target = servers.first(where: { $0.url == activeURL }) ?? servers.first!
+            await selectServer(target.id)
         } catch {
             bootstrapState = .failed(error.localizedDescription)
         }
@@ -116,8 +119,18 @@ public final class AppModel {
             bootstrapState = .loaded(bootstrap)
 
             if let firstRoom = firstPrimaryRoom(in: bootstrap) {
-                await selectRoom(firstRoom.id)
+                route = .room(serverID: server.id, roomID: firstRoom.id)
+                await loadTimeline(for: firstRoom.id, server: server)
             }
+        } catch let error as APIError where error.isUnauthorized {
+            try? await dependencies.sessionStore.updateServer(
+                url: server.url,
+                updates: SavedServerUpdate(token: "")
+            )
+            if let index = savedServers.firstIndex(where: { $0.id == serverID }) {
+                savedServers[index].token = ""
+            }
+            bootstrapState = .failed("Session expired. Please log in again.")
         } catch {
             bootstrapState = .failed(error.localizedDescription)
         }
@@ -132,6 +145,10 @@ public final class AppModel {
         }
 
         route = .room(serverID: server.id, roomID: roomID)
+        await loadTimeline(for: roomID, server: server)
+    }
+
+    private func loadTimeline(for roomID: String, server: SavedServer) async {
         timelineState = .loading
 
         do {
@@ -166,6 +183,34 @@ public final class AppModel {
 
     public func unreadCount(for roomID: String) -> Int {
         selectedBootstrap?.mentionCounts[roomID] ?? 0
+    }
+
+    public func addServer(_ server: SavedServer) async {
+        do {
+            try await dependencies.sessionStore.addServer(server)
+            savedServers.removeAll { $0.url == server.url }
+            savedServers.append(server)
+            savedServers.sort { $0.order < $1.order }
+            await selectServer(server.id)
+        } catch {
+            bootstrapState = .failed(error.localizedDescription)
+        }
+    }
+
+    public func removeServer(_ url: URL) async {
+        do {
+            try await dependencies.sessionStore.removeServer(url: url)
+            savedServers.removeAll { $0.url == url }
+            if selectedServer == nil, let first = savedServers.first {
+                await selectServer(first.id)
+            } else if savedServers.isEmpty {
+                bootstrapState = .failed("No saved servers yet. Plug in auth next.")
+                timelineState = .idle
+                route = nil
+            }
+        } catch {
+            bootstrapState = .failed(error.localizedDescription)
+        }
     }
 
     private func firstPrimaryRoom(in bootstrap: ServerBootstrap) -> Room? {

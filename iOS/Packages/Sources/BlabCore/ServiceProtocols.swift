@@ -2,6 +2,11 @@ import Foundation
 
 public protocol SessionStore: Sendable {
     func loadSavedServers() async throws -> [SavedServer]
+    func activeServerURL() async throws -> URL?
+    func addServer(_ server: SavedServer) async throws
+    func removeServer(url: URL) async throws
+    func updateServer(url: URL, updates: SavedServerUpdate) async throws
+    func setActiveServerURL(_ url: URL?) async throws
 }
 
 public protocol ServerService: Sendable {
