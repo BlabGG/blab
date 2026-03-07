@@ -27,5 +27,9 @@ let package = Package(
             name: "BlabCoreTests",
             dependencies: ["BlabCore"]
         ),
+        .testTarget(
+            name: "BlabFeaturesTests",
+            dependencies: ["BlabFeatures"]
+        ),
     ]
 )

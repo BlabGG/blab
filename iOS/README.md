@@ -14,6 +14,10 @@ Initial package layout:
 - `BlabUI` for shared SwiftUI building blocks
 - `BlabFeatures` for feature-facing screens built on top of core and UI
 
+Architecture slice:
+- `BlabFeatures/AppDependencies.swift`, `BlabFeatures/AppModel.swift`, and `BlabFeatures/AppRootView.swift` establish app state, dependency injection, navigation, and a small room-timeline vertical slice.
+- `iOS/Architecture.md` documents module boundaries and the path from the current in-memory scaffold to live API and realtime services.
+
 Environment configuration:
 - Debug builds point at `http://127.0.0.1:8080` by default for simulator development.
 - Custom runtime values are injected through build settings exposed as `BLAB_*` Info.plist keys.

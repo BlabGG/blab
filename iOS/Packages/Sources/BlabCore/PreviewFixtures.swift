@@ -1,0 +1,69 @@
+import Foundation
+
+public enum PreviewFixtures {
+    public static let savedServer = SavedServer(
+        url: URL(string: "http://127.0.0.1:8080")!,
+        name: "Blab Local",
+        token: "local-dev-token",
+        username: "dan",
+        userID: "user_1",
+        order: 0
+    )
+
+    public static let bootstrap = ServerBootstrap(
+        user: User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            lastSeenAt: .now,
+            nameplate: "Ship native"
+        ),
+        rooms: [
+            Room(id: "room_general", name: "general", type: .text, position: 0, categoryID: "cat_build", createdAt: .distantPast),
+            Room(id: "room_ios", name: "ios", type: .text, position: 1, categoryID: "cat_build", createdAt: .distantPast),
+            Room(id: "room_voice", name: "standup", type: .voice, position: 0, categoryID: "cat_hangouts", createdAt: .distantPast),
+            Room(id: "room_dm_1", name: "alex", type: .dm, position: 0, createdAt: .distantPast),
+        ],
+        categories: [
+            Category(id: "cat_build", name: "Build", position: 0, isSystem: false, createdAt: .distantPast),
+            Category(id: "cat_hangouts", name: "Hangouts", position: 1, isSystem: false, createdAt: .distantPast),
+        ],
+        conversations: [
+            Conversation(
+                room: Room(id: "room_dm_1", name: "alex", type: .dm, position: 0, createdAt: .distantPast),
+                members: [
+                    User(id: "user_1", username: "dan", createdAt: .distantPast),
+                    User(id: "user_2", username: "alex", createdAt: .distantPast, lastSeenAt: .now),
+                ]
+            ),
+        ],
+        readPositions: [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_2", latestMessageID: "msg_3"),
+            RoomUnread(roomID: "room_ios", lastReadMessageID: "msg_4", latestMessageID: "msg_4"),
+        ],
+        mentionCounts: [
+            "room_general": 1,
+            "room_ios": 0,
+        ],
+        serverSettings: ServerSettings(serverName: "Blab Local", systemChannelID: "room_general"),
+        users: [
+            User(id: "user_1", username: "dan", createdAt: .distantPast),
+            User(id: "user_2", username: "alex", createdAt: .distantPast),
+            User(id: "user_3", username: "sam", createdAt: .distantPast),
+        ]
+    )
+
+    public static let messagesByRoom: [String: [Message]] = [
+        "room_general": [
+            Message(id: "msg_1", roomID: "room_general", userID: "user_2", username: "alex", content: "Morning. I pushed the server bootstrap contracts.", createdAt: .distantPast.addingTimeInterval(100)),
+            Message(id: "msg_2", roomID: "room_general", userID: "user_1", username: "dan", content: "Nice. I am wiring the native shell around them now.", createdAt: .distantPast.addingTimeInterval(160)),
+            Message(id: "msg_3", roomID: "room_general", userID: "user_3", username: "sam", content: "Once routing is set, the realtime room slice should drop in cleanly.", createdAt: .distantPast.addingTimeInterval(220), mentions: ["user_1"]),
+        ],
+        "room_ios": [
+            Message(id: "msg_4", roomID: "room_ios", userID: "user_1", username: "dan", content: "BLAB-28: app state + DI + room timeline vertical slice.", createdAt: .distantPast.addingTimeInterval(300)),
+        ],
+        "room_dm_1": [
+            Message(id: "msg_5", roomID: "room_dm_1", userID: "user_2", username: "alex", content: "Ping me when the live API client lands.", createdAt: .distantPast.addingTimeInterval(400)),
+        ],
+    ]
+}
