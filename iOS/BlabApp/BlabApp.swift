@@ -1,6 +1,7 @@
 import SwiftUI
 import BlabCore
 import BlabFeatures
+import BlabNet
 
 @main
 struct BlabApp: App {
@@ -8,7 +9,13 @@ struct BlabApp: App {
 
     init() {
         let environment = AppEnvironment.load()
-        _model = State(initialValue: AppModel(dependencies: .localScaffold(environment: environment)))
+        let dependencies = AppDependencies(
+            environment: environment,
+            sessionStore: InMemorySessionStore(servers: [PreviewFixtures.savedServer]),
+            serverService: LiveServerService(),
+            authService: LiveAuthService()
+        )
+        _model = State(initialValue: AppModel(dependencies: dependencies))
     }
 
     var body: some Scene {

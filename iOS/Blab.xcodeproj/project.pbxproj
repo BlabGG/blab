@@ -13,6 +13,7 @@
 		A00000000000000000000023 /* BlabAppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000015 /* BlabAppUITests.swift */; };
 		A00000000000000000000024 /* BlabAppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */; };
 		A00000000000000000000025 /* BlabFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000026 /* BlabFeatures */; };
+		A00000000000000000000028 /* BlabNet in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000029 /* BlabNet */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +58,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000025 /* BlabFeatures in Frameworks */,
+				A00000000000000000000028 /* BlabNet in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -157,6 +159,7 @@
 			name = BlabApp;
 			packageProductDependencies = (
 				A00000000000000000000026 /* BlabFeatures */,
+				A00000000000000000000029 /* BlabNet */,
 			);
 			productName = BlabApp;
 			productReference = A00000000000000000000012 /* BlabApp.app */;
@@ -496,6 +499,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */;
 			productName = BlabFeatures;
+		};
+		A00000000000000000000029 /* BlabNet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = BlabNet;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

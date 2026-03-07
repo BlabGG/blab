@@ -50,3 +50,21 @@ public actor InMemoryServerService: ServerService {
         return message
     }
 }
+
+public struct InMemoryAuthService: AuthService {
+    public init() {}
+
+    public func probeServer(url: URL) async throws -> ServerInfo {
+        ServerInfo(name: "Preview Server")
+    }
+
+    public func login(url: URL, username: String, password: String) async throws -> LoginResponse {
+        let user = User(id: "user_1", username: username, createdAt: .now)
+        return LoginResponse(user: user, token: "preview-token")
+    }
+
+    public func signup(url: URL, username: String, password: String) async throws -> LoginResponse {
+        let user = User(id: "user_1", username: username, createdAt: .now)
+        return LoginResponse(user: user, token: "preview-token")
+    }
+}

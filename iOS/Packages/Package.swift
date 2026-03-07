@@ -11,6 +11,7 @@ let package = Package(
     products: [
         .library(name: "BlabCore", targets: ["BlabCore"]),
         .library(name: "BlabUI", targets: ["BlabUI"]),
+        .library(name: "BlabNet", targets: ["BlabNet"]),
         .library(name: "BlabFeatures", targets: ["BlabFeatures"]),
     ],
     targets: [
@@ -20,12 +21,20 @@ let package = Package(
             dependencies: ["BlabCore"]
         ),
         .target(
+            name: "BlabNet",
+            dependencies: ["BlabCore"]
+        ),
+        .target(
             name: "BlabFeatures",
-            dependencies: ["BlabCore", "BlabUI"]
+            dependencies: ["BlabCore", "BlabUI", "BlabNet"]
         ),
         .testTarget(
             name: "BlabCoreTests",
             dependencies: ["BlabCore"]
+        ),
+        .testTarget(
+            name: "BlabNetTests",
+            dependencies: ["BlabNet"]
         ),
         .testTarget(
             name: "BlabFeaturesTests",

@@ -1,0 +1,109 @@
+import Foundation
+import BlabCore
+
+public struct BlabAPI: Sendable {
+    private let client: APIClient
+
+    public init(client: APIClient) {
+        self.client = client
+    }
+
+    // MARK: - Static (unauthenticated) methods
+
+    public static func probeServer(url: URL) async throws -> ServerInfo {
+        let client = APIClient(baseURL: url)
+        return try await client.request(.get, path: "/server-info")
+    }
+
+    public static func login(url: URL, username: String, password: String) async throws -> LoginResponse {
+        let client = APIClient(baseURL: url)
+        let body = LoginBody(username: username, password: password)
+        return try await client.request(.post, path: "/auth/login", body: body)
+    }
+
+    public static func signup(url: URL, username: String, password: String) async throws -> LoginResponse {
+        let client = APIClient(baseURL: url)
+        let body = LoginBody(username: username, password: password)
+        return try await client.request(.post, path: "/auth/signup", body: body)
+    }
+
+    // MARK: - Instance (authenticated) methods
+
+    public func getMe() async throws -> User {
+        try await client.request(.get, path: "/auth/me")
+    }
+
+    public func listRooms() async throws -> [Room] {
+        try await client.request(.get, path: "/rooms")
+    }
+
+    public func listCategories() async throws -> [BlabCore.Category] {
+        try await client.request(.get, path: "/categories")
+    }
+
+    public func listConversations() async throws -> [Conversation] {
+        try await client.request(.get, path: "/conversations")
+    }
+
+    public func listReadPositions() async throws -> [RoomUnread] {
+        try await client.request(.get, path: "/read-positions")
+    }
+
+    public func listMentionCounts() async throws -> [String: Int] {
+        try await client.request(.get, path: "/mention-counts")
+    }
+
+    public func getServerSettings() async throws -> ServerSettings {
+        try await client.request(.get, path: "/server-settings")
+    }
+
+    public func listUsers() async throws -> [User] {
+        try await client.request(.get, path: "/users")
+    }
+
+    public func listMessages(roomID: String, before: String? = nil) async throws -> [Message] {
+        var queryItems: [URLQueryItem]?
+        if let before {
+            queryItems = [URLQueryItem(name: "before", value: before)]
+        }
+        return try await client.request(.get, path: "/rooms/\(roomID)/messages", queryItems: queryItems)
+    }
+
+    public func sendMessage(_ content: String, to roomID: String) async throws -> Message {
+        let body = SendMessageBody(content: content)
+        return try await client.request(.post, path: "/rooms/\(roomID)/messages", body: body)
+    }
+
+    public func bootstrap() async throws -> ServerBootstrap {
+        async let me = getMe()
+        async let rooms = listRooms()
+        async let categories = listCategories()
+        async let conversations = listConversations()
+        async let readPositions = listReadPositions()
+        async let mentionCounts = listMentionCounts()
+        async let serverSettings = getServerSettings()
+        async let users = listUsers()
+
+        return try await ServerBootstrap(
+            user: me,
+            rooms: rooms,
+            categories: categories,
+            conversations: conversations,
+            readPositions: readPositions,
+            mentionCounts: mentionCounts,
+            serverSettings: serverSettings,
+            users: users
+        )
+    }
+}
+
+// MARK: - Request Bodies
+
+private struct LoginBody: Encodable, Sendable {
+    let username: String
+    let password: String
+}
+
+private struct SendMessageBody: Encodable, Sendable {
+    let content: String
+}

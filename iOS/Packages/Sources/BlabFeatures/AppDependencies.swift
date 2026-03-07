@@ -1,25 +1,22 @@
 import Foundation
 import BlabCore
 
-public protocol SessionStore: Sendable {
-    func loadSavedServers() async throws -> [SavedServer]
-}
-
-public protocol ServerService: Sendable {
-    func bootstrap(for server: SavedServer) async throws -> ServerBootstrap
-    func messages(for roomID: String, server: SavedServer) async throws -> [Message]
-    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
-}
-
 public struct AppDependencies: Sendable {
     public let environment: AppEnvironment
     public let sessionStore: SessionStore
     public let serverService: ServerService
+    public let authService: AuthService
 
-    public init(environment: AppEnvironment, sessionStore: SessionStore, serverService: ServerService) {
+    public init(
+        environment: AppEnvironment,
+        sessionStore: SessionStore,
+        serverService: ServerService,
+        authService: AuthService
+    ) {
         self.environment = environment
         self.sessionStore = sessionStore
         self.serverService = serverService
+        self.authService = authService
     }
 
     public static func localScaffold(environment: AppEnvironment) -> AppDependencies {
@@ -29,7 +26,8 @@ public struct AppDependencies: Sendable {
             serverService: InMemoryServerService(
                 bootstraps: [PreviewFixtures.savedServer.id: PreviewFixtures.bootstrap],
                 messagesByRoom: PreviewFixtures.messagesByRoom
-            )
+            ),
+            authService: InMemoryAuthService()
         )
     }
 }
