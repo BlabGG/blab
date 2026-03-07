@@ -20,3 +20,20 @@ public protocol AuthService: Sendable {
     func login(url: URL, username: String, password: String) async throws -> LoginResponse
     func signup(url: URL, username: String, password: String) async throws -> LoginResponse
 }
+
+public enum GlobalEventsOutput: Sendable {
+    case event(ServerEvent)
+    case reconnected
+}
+
+public enum RoomEventsOutput: Sendable {
+    case event(RoomEvent)
+}
+
+public protocol GlobalEventsService: Sendable {
+    func events(server: SavedServer) -> AsyncStream<GlobalEventsOutput>
+}
+
+public protocol RoomEventsService: Sendable {
+    func events(server: SavedServer, roomID: String) -> AsyncStream<RoomEventsOutput>
+}

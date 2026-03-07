@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import BlabCore
 import BlabNet
 
@@ -13,6 +14,8 @@ public final class AppModel {
     public var draftMessage = ""
 
     private let dependencies: AppDependencies
+    private var globalEventsTask: Task<Void, Never>?
+    private var roomEventsTask: Task<Void, Never>?
 
     public init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -117,10 +120,12 @@ public final class AppModel {
         do {
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
             bootstrapState = .loaded(bootstrap)
+            startGlobalEvents(server: server)
 
             if let firstRoom = firstPrimaryRoom(in: bootstrap) {
                 route = .room(serverID: server.id, roomID: firstRoom.id)
                 await loadTimeline(for: firstRoom.id, server: server)
+                startRoomEvents(server: server, roomID: firstRoom.id)
             }
         } catch let error as APIError where error.isUnauthorized {
             try? await dependencies.sessionStore.updateServer(
@@ -146,6 +151,7 @@ public final class AppModel {
 
         route = .room(serverID: server.id, roomID: roomID)
         await loadTimeline(for: roomID, server: server)
+        startRoomEvents(server: server, roomID: roomID)
     }
 
     private func loadTimeline(for roomID: String, server: SavedServer) async {
@@ -210,6 +216,149 @@ public final class AppModel {
             }
         } catch {
             bootstrapState = .failed(error.localizedDescription)
+        }
+    }
+
+    // MARK: - WebSocket Integration
+
+    private func startGlobalEvents(server: SavedServer) {
+        globalEventsTask?.cancel()
+        globalEventsTask = Task { [dependencies] in
+            for await output in dependencies.globalEventsService.events(server: server) {
+                guard !Task.isCancelled else { return }
+                switch output {
+                case .event(let event):
+                    applyGlobalEvent(event)
+                case .reconnected:
+                    do {
+                        let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+                        bootstrapState = .loaded(bootstrap)
+                    } catch {
+                        // Keep existing state on reconnect-refetch failure
+                    }
+                }
+            }
+        }
+    }
+
+    private func startRoomEvents(server: SavedServer, roomID: String) {
+        roomEventsTask?.cancel()
+        roomEventsTask = Task { [dependencies] in
+            for await output in dependencies.roomEventsService.events(server: server, roomID: roomID) {
+                guard !Task.isCancelled else { return }
+                switch output {
+                case .event(let event):
+                    applyRoomEvent(event)
+                }
+            }
+        }
+    }
+
+    private func applyGlobalEvent(_ event: ServerEvent) {
+        guard case .loaded(var bootstrap) = bootstrapState else { return }
+
+        switch event {
+        case .roomCreated(let room):
+            if !bootstrap.rooms.contains(where: { $0.id == room.id }) {
+                bootstrap.rooms.append(room)
+            }
+        case .roomUpdated(let room):
+            if let idx = bootstrap.rooms.firstIndex(where: { $0.id == room.id }) {
+                bootstrap.rooms[idx] = room
+            }
+        case .roomDeleted(let payload):
+            bootstrap.rooms.removeAll { $0.id == payload.roomID }
+        case .roomsReordered:
+            break // Position changes handled via roomUpdated
+        case .categoryCreated(let category):
+            if !bootstrap.categories.contains(where: { $0.id == category.id }) {
+                bootstrap.categories.append(category)
+            }
+        case .categoryUpdated(let category):
+            if let idx = bootstrap.categories.firstIndex(where: { $0.id == category.id }) {
+                bootstrap.categories[idx] = category
+            }
+        case .categoryDeleted(let payload):
+            bootstrap.categories.removeAll { $0.id == payload.categoryID }
+        case .categoriesReordered:
+            break // Position changes handled via categoryUpdated
+        case .conversationCreated(let payload):
+            let conversation = Conversation(room: payload.room, members: payload.members)
+            if !bootstrap.conversations.contains(where: { $0.id == conversation.id }) {
+                bootstrap.conversations.append(conversation)
+            }
+        case .conversationMembersAdded(let payload):
+            if let idx = bootstrap.conversations.firstIndex(where: { $0.room.id == payload.room.id }) {
+                bootstrap.conversations[idx] = Conversation(room: payload.room, members: payload.members)
+            }
+        case .userUpdated(let user):
+            if let idx = bootstrap.users.firstIndex(where: { $0.id == user.id }) {
+                bootstrap.users[idx] = user
+            }
+        case .serverSettingsUpdated(let settings):
+            bootstrap.serverSettings = settings
+        case .newMessage(let notification):
+            if let mentions = notification.mentions, !mentions.isEmpty {
+                let current = bootstrap.mentionCounts[notification.roomID] ?? 0
+                bootstrap.mentionCounts[notification.roomID] = current + mentions.count
+            }
+        case .messageDeleted:
+            break
+        case .reactionUpdate, .emojiCreated, .emojiDeleted,
+             .roleCreated, .roleUpdated, .roleDeleted, .rolesReordered,
+             .roleMemberAdded, .roleMemberRemoved,
+             .voiceParticipantJoined, .voiceParticipantLeft, .voiceTrackStatusChanged,
+             .unknown:
+            return // No state mutation needed
+        }
+
+        bootstrapState = .loaded(bootstrap)
+    }
+
+    private func applyRoomEvent(_ event: RoomEvent) {
+        guard case .loaded(var messages) = timelineState else { return }
+
+        switch event {
+        case .newMessage(let message):
+            if !messages.contains(where: { $0.id == message.id }) {
+                messages.append(message)
+            }
+        case .reactionUpdate(let messageID, let reactions):
+            if let idx = messages.firstIndex(where: { $0.id == messageID }) {
+                var msg = messages[idx]
+                msg = Message(
+                    id: msg.id, roomID: msg.roomID, userID: msg.userID,
+                    username: msg.username, content: msg.content,
+                    createdAt: msg.createdAt, mentions: msg.mentions,
+                    reactions: reactions
+                )
+                messages[idx] = msg
+            }
+        case .messageDeleted(_, let messageID):
+            messages.removeAll { $0.id == messageID }
+        case .unknown:
+            return
+        }
+
+        timelineState = .loaded(messages)
+    }
+
+    public func handleScenePhase(_ phase: ScenePhase) {
+        switch phase {
+        case .background:
+            globalEventsTask?.cancel()
+            globalEventsTask = nil
+            roomEventsTask?.cancel()
+            roomEventsTask = nil
+        case .active:
+            if let server = selectedServer {
+                startGlobalEvents(server: server)
+                if let roomID {
+                    startRoomEvents(server: server, roomID: roomID)
+                }
+            }
+        default:
+            break
         }
     }
 

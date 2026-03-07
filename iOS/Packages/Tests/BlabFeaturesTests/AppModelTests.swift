@@ -59,7 +59,9 @@ final class AppModelTests: XCTestCase {
                 bootstraps: bootstraps,
                 messagesByRoom: PreviewFixtures.messagesByRoom
             ),
-            authService: InMemoryAuthService()
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
         ))
 
         await model.start()
@@ -76,7 +78,9 @@ final class AppModelTests: XCTestCase {
             environment: .preview,
             sessionStore: store,
             serverService: failingService,
-            authService: InMemoryAuthService()
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
         ))
 
         await model.start()
