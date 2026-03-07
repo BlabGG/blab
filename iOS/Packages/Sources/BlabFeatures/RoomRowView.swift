@@ -1,0 +1,42 @@
+import SwiftUI
+import BlabCore
+
+struct RoomRowView: View {
+    let room: Room
+    let unreadCount: Int
+    let isSelected: Bool
+
+    var body: some View {
+        HStack {
+            Label(room.name, systemImage: symbol(for: room.type))
+            Spacer()
+            if unreadCount > 0 {
+                Text("\(unreadCount)")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.red))
+                    .foregroundStyle(.white)
+            }
+        }
+        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+        .opacity(room.type == .voice ? 0.5 : 1.0)
+        .disabled(room.type == .voice)
+    }
+
+    private func symbol(for roomKind: RoomKind) -> String {
+        switch roomKind {
+        case .voice: "speaker.wave.2"
+        case .text: "number"
+        case .dm: "person.crop.circle"
+        }
+    }
+}
+
+#Preview {
+    List {
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], unreadCount: 3, isSelected: false)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], unreadCount: 0, isSelected: true)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], unreadCount: 0, isSelected: false)
+    }
+}

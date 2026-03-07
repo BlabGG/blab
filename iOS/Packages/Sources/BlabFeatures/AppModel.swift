@@ -12,6 +12,8 @@ public final class AppModel {
     public private(set) var timelineState: Loadable<[Message]> = .idle
     public private(set) var route: AppRoute?
     public var draftMessage = ""
+    public var presentedSheet: AppSheet?
+    public var columnVisibility: NavigationSplitViewVisibility = .automatic
 
     private let dependencies: AppDependencies
     private var globalEventsTask: Task<Void, Never>?
@@ -341,6 +343,10 @@ public final class AppModel {
         }
 
         timelineState = .loaded(messages)
+    }
+
+    public func handleDeepLink(_ url: URL) async {
+        // Future: parse blab://servers/{serverId}/rooms/{roomId}
     }
 
     public func handleScenePhase(_ phase: ScenePhase) {

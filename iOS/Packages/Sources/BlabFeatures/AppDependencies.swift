@@ -44,6 +44,16 @@ public enum AppRoute: Hashable, Sendable {
     case room(serverID: String, roomID: String)
 }
 
+public enum AppSheet: Identifiable, Hashable, Sendable {
+    case createCategory
+    case createChannel(categoryID: String?)
+    case createDM
+    case serverSettings
+    case userSettings
+
+    public var id: Int { hashValue }
+}
+
 public struct RoomListSection: Identifiable, Equatable, Sendable {
     public let id: String
     public let title: String
