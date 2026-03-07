@@ -11,7 +11,7 @@ struct BlabApp: App {
         let environment = AppEnvironment.load()
         let dependencies = AppDependencies(
             environment: environment,
-            sessionStore: InMemorySessionStore(servers: [PreviewFixtures.savedServer]),
+            sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
             serverService: LiveServerService(),
             authService: LiveAuthService()
         )

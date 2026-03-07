@@ -243,6 +243,31 @@ public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+public struct SavedServerUpdate: Sendable {
+    public var name: String?
+    public var token: String?
+    public var username: String?
+    public var userID: String?
+    public var avatarURL: URL?
+    public var order: Int?
+
+    public init(
+        name: String? = nil,
+        token: String? = nil,
+        username: String? = nil,
+        userID: String? = nil,
+        avatarURL: URL? = nil,
+        order: Int? = nil
+    ) {
+        self.name = name
+        self.token = token
+        self.username = username
+        self.userID = userID
+        self.avatarURL = avatarURL
+        self.order = order
+    }
+}
+
 public struct ServerBootstrap: Equatable, Sendable {
     public let user: User
     public let rooms: [Room]
