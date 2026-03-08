@@ -3,12 +3,12 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 71;
 	objects = {
 
 /* Begin PBXBuildFile section */
 		A00000000000000000000020 /* BlabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000010 /* BlabApp.swift */; };
-		A00000000000000000000021 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* Assets.xcassets */; };
+		A00000000000000000000021 /* Resources/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* Resources/Assets.xcassets */; };
 		A00000000000000000000022 /* BlabAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000013 /* BlabAppTests.swift */; };
 		A00000000000000000000023 /* BlabAppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000015 /* BlabAppUITests.swift */; };
 		A00000000000000000000024 /* BlabAppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */; };
@@ -35,21 +35,21 @@
 
 /* Begin PBXFileReference section */
 		A00000000000000000000010 /* BlabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabApp.swift; sourceTree = "<group>"; };
-		A00000000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		A00000000000000000000011 /* Resources/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 		A00000000000000000000012 /* BlabApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BlabApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000013 /* BlabAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000014 /* BlabAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlabAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000015 /* BlabAppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppUITests.swift; sourceTree = "<group>"; };
 		A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlabAppUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000017 /* BlabAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlabAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A00000000000000000000018 /* Project.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
-		A00000000000000000000019 /* Project.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Release.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001A /* App.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001B /* App.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Release.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001C /* Tests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001D /* Tests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001E /* UITests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
-		A0000000000000000000001F /* UITests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000018 /* Config/Project.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000019 /* Config/Project.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Project.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001A /* Config/App.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001B /* Config/App.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001C /* Config/Tests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001D /* Config/Tests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001E /* Config/UITests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000001F /* Config/UITests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,7 +104,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000010 /* BlabApp.swift */,
-				A00000000000000000000011 /* Assets.xcassets */,
+				A00000000000000000000011 /* Resources/Assets.xcassets */,
 			);
 			path = BlabApp;
 			sourceTree = SOURCE_ROOT;
@@ -129,14 +129,14 @@
 		A00000000000000000000007 /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				A00000000000000000000018 /* Project.Debug.xcconfig */,
-				A00000000000000000000019 /* Project.Release.xcconfig */,
-				A0000000000000000000001A /* App.Debug.xcconfig */,
-				A0000000000000000000001B /* App.Release.xcconfig */,
-				A0000000000000000000001C /* Tests.Debug.xcconfig */,
-				A0000000000000000000001D /* Tests.Release.xcconfig */,
-				A0000000000000000000001E /* UITests.Debug.xcconfig */,
-				A0000000000000000000001F /* UITests.Release.xcconfig */,
+				A00000000000000000000018 /* Config/Project.Debug.xcconfig */,
+				A00000000000000000000019 /* Config/Project.Release.xcconfig */,
+				A0000000000000000000001A /* Config/App.Debug.xcconfig */,
+				A0000000000000000000001B /* Config/App.Release.xcconfig */,
+				A0000000000000000000001C /* Config/Tests.Debug.xcconfig */,
+				A0000000000000000000001D /* Config/Tests.Release.xcconfig */,
+				A0000000000000000000001E /* Config/UITests.Debug.xcconfig */,
+				A0000000000000000000001F /* Config/UITests.Release.xcconfig */,
 			);
 			path = Config;
 			sourceTree = SOURCE_ROOT;
@@ -239,7 +239,6 @@
 			packageReferences = (
 				A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */,
 			);
-			preferredProjectObjectVersion = 77;
 			productRefGroup = A00000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -256,7 +255,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A00000000000000000000021 /* Assets.xcassets in Resources */,
+				A00000000000000000000021 /* Resources/Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -306,7 +305,7 @@
 /* Begin XCBuildConfiguration section */
 		A00000000000000000000064 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A00000000000000000000018 /* Project.Debug.xcconfig */;
+			baseConfigurationReference = A00000000000000000000018 /* Config/Project.Debug.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -316,7 +315,7 @@
 		};
 		A00000000000000000000065 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A00000000000000000000019 /* Project.Release.xcconfig */;
+			baseConfigurationReference = A00000000000000000000019 /* Config/Project.Release.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -326,9 +325,11 @@
 		};
 		A00000000000000000000066 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001A /* App.Debug.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001A /* Config/App.Debug.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				DEVELOPMENT_TEAM = 5SS3G9L53T;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_BLAB_API_BASE_URL = "$(BLAB_API_BASE_URL)";
 				INFOPLIST_KEY_BLAB_APP_NAME = "$(BLAB_APP_NAME)";
@@ -339,10 +340,13 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				PRODUCT_BUNDLE_IDENTIFIER = gg.blab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -351,9 +355,11 @@
 		};
 		A00000000000000000000067 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001B /* App.Release.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001B /* Config/App.Release.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				DEVELOPMENT_TEAM = 5SS3G9L53T;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_BLAB_API_BASE_URL = "$(BLAB_API_BASE_URL)";
 				INFOPLIST_KEY_BLAB_APP_NAME = "$(BLAB_APP_NAME)";
@@ -364,10 +370,13 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				PRODUCT_BUNDLE_IDENTIFIER = gg.blab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -376,7 +385,7 @@
 		};
 		A00000000000000000000068 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001C /* Tests.Debug.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001C /* Config/Tests.Debug.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -395,7 +404,7 @@
 		};
 		A00000000000000000000069 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001D /* Tests.Release.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001D /* Config/Tests.Release.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -414,7 +423,7 @@
 		};
 		A0000000000000000000006A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001E /* UITests.Debug.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001E /* Config/UITests.Debug.xcconfig */;
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -431,7 +440,7 @@
 		};
 		A0000000000000000000006B /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A0000000000000000000001F /* UITests.Release.xcconfig */;
+			baseConfigurationReference = A0000000000000000000001F /* Config/UITests.Release.xcconfig */;
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (

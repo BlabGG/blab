@@ -2,9 +2,14 @@ import SwiftUI
 import BlabCore
 import BlabUI
 
+private struct IdentifiableString: Identifiable {
+    let id: String
+}
+
 struct MessageListView: View {
     @Bindable var model: AppModel
     @State private var lastScrolledMessageID: String?
+    @State private var emojiPickerMessageID: IdentifiableString?
 
     private enum TimelineItem: Identifiable {
         case message(Message)
@@ -88,7 +93,15 @@ struct MessageListView: View {
                                     MessageRow(
                                         message: message,
                                         users: model.selectedBootstrap?.users ?? [],
-                                        rooms: model.selectedBootstrap?.rooms ?? []
+                                        rooms: model.selectedBootstrap?.rooms ?? [],
+                                        currentUserID: model.selectedServer?.userID ?? "",
+                                        emojis: model.selectedBootstrap?.emojis ?? [],
+                                        onToggleReaction: { emoji in
+                                            Task { await model.toggleReaction(emoji: emoji, messageID: message.id) }
+                                        },
+                                        onAddReaction: {
+                                            emojiPickerMessageID = IdentifiableString(id: message.id)
+                                        }
                                     )
                                 case .unreadSeparator:
                                     UnreadSeparator()
@@ -107,6 +120,7 @@ struct MessageListView: View {
                     .onAppear {
                         lastScrolledMessageID = messages.last?.id
                         proxy.scrollTo("__bottom__", anchor: .bottom)
+                        model.markCurrentRoomRead()
                     }
                     .onChange(of: messages.last?.id) { oldValue, newValue in
                         guard let newValue, newValue != lastScrolledMessageID else { return }
@@ -117,6 +131,13 @@ struct MessageListView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .sheet(item: $emojiPickerMessageID) { item in
+                    EmojiPickerView(
+                        customEmojis: model.selectedBootstrap?.emojis ?? []
+                    ) { emoji in
+                        Task { await model.toggleReaction(emoji: emoji, messageID: item.id) }
+                    }
+                }
             }
         }
     }

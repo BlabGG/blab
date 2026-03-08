@@ -58,7 +58,8 @@ struct RoomListView: View {
             room: room,
             displayName: model.displayName(for: room),
             unreadCount: model.unreadCount(for: room.id),
-            isSelected: model.roomID == room.id
+            isSelected: model.roomID == room.id,
+            hasUnread: model.hasUnread(for: room.id)
         )
         if sizeClass == .compact {
             NavigationLink(value: room.id) { row }

@@ -5,6 +5,10 @@ struct MessageRow: View {
     let message: Message
     var users: [User] = []
     var rooms: [Room] = []
+    var currentUserID: String = ""
+    var emojis: [Emoji] = []
+    var onToggleReaction: ((String) -> Void)?
+    var onAddReaction: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -17,6 +21,15 @@ struct MessageRow: View {
             }
             renderedContent
                 .font(.body)
+            if !message.reactions.isEmpty {
+                ReactionBar(
+                    reactions: message.reactions,
+                    currentUserID: currentUserID,
+                    emojis: emojis,
+                    onToggleReaction: onToggleReaction,
+                    onAddReaction: onAddReaction
+                )
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,6 +102,79 @@ struct MessageRow: View {
         } else {
             return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         }
+    }
+}
+
+// MARK: - Reaction Bar
+
+private struct ReactionBar: View {
+    let reactions: [Reaction]
+    let currentUserID: String
+    let emojis: [Emoji]
+    var onToggleReaction: ((String) -> Void)?
+    var onAddReaction: (() -> Void)?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(reactions, id: \.emoji) { reaction in
+                    ReactionChip(
+                        reaction: reaction,
+                        isHighlighted: reaction.userIDs.contains(currentUserID),
+                        emojis: emojis
+                    )
+                    .onTapGesture { onToggleReaction?(reaction.emoji) }
+                }
+                Button {
+                    onAddReaction?()
+                } label: {
+                    Image(systemName: "face.smiling")
+                        .font(.caption)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(.quaternary))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 2)
+    }
+}
+
+private struct ReactionChip: View {
+    let reaction: Reaction
+    let isHighlighted: Bool
+    let emojis: [Emoji]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if reaction.emoji.hasPrefix(":"), reaction.emoji.hasSuffix(":") {
+                let name = String(reaction.emoji.dropFirst().dropLast())
+                if let custom = emojis.first(where: { $0.name == name }),
+                   let url = URL(string: custom.imageUrl) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFit()
+                    } placeholder: {
+                        Text(reaction.emoji).font(.caption2)
+                    }
+                    .frame(width: 16, height: 16)
+                } else {
+                    Text(reaction.emoji).font(.caption2)
+                }
+            } else {
+                Text(reaction.emoji).font(.caption2)
+            }
+            Text("\(reaction.count)")
+                .font(.caption2.weight(.medium))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Capsule().fill(isHighlighted ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(.quaternary))
+        )
+        .overlay(
+            Capsule().strokeBorder(isHighlighted ? Color.accentColor : Color.clear, lineWidth: 1)
+        )
     }
 }
 

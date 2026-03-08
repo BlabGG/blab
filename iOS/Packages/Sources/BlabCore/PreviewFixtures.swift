@@ -62,7 +62,7 @@ public enum PreviewFixtures {
 
     public static let messagesByRoom: [String: [Message]] = [
         "room_general": [
-            Message(id: "msg_1", roomID: "room_general", userID: "user_2", username: "alex", content: "Morning. I pushed the server bootstrap contracts.", createdAt: .distantPast.addingTimeInterval(100)),
+            Message(id: "msg_1", roomID: "room_general", userID: "user_2", username: "alex", content: "Morning. I pushed the server bootstrap contracts.", createdAt: .distantPast.addingTimeInterval(100), reactions: [Reaction(emoji: "👍", count: 2, userIDs: ["user_2", "user_3"]), Reaction(emoji: "🎉", count: 1, userIDs: ["user_1"])]),
             Message(id: "msg_2", roomID: "room_general", userID: "user_1", username: "dan", content: "Nice. I am wiring the native shell around them now.", createdAt: .distantPast.addingTimeInterval(160)),
             Message(id: "msg_3", roomID: "room_general", userID: "user_3", username: "sam", content: "Once routing is set, the realtime room slice should drop in cleanly.", createdAt: .distantPast.addingTimeInterval(220), mentions: ["user_1"]),
             Message(id: "msg_6", roomID: "room_general", userID: "user_2", username: "alex", content: "Here's some **bold**, *italic*, ~strikethrough~, `code`, and a [link](https://example.com).", createdAt: .distantPast.addingTimeInterval(280)),
