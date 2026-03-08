@@ -22,8 +22,9 @@ struct UserPanelView: View {
 
             Spacer()
 
-            Button {
-                model.presentedSheet = .userSettings
+            Menu {
+                Button("Settings") { model.presentedSheet = .userSettings }
+                Button("Log Out", role: .destructive) { Task { await model.logout() } }
             } label: {
                 Image(systemName: "gearshape.fill")
                     .foregroundStyle(.secondary)

@@ -17,8 +17,9 @@ public protocol ServerService: Sendable {
 
 public protocol AuthService: Sendable {
     func probeServer(url: URL) async throws -> ServerInfo
-    func login(url: URL, username: String, password: String) async throws -> LoginResponse
-    func signup(url: URL, username: String, password: String) async throws -> LoginResponse
+    func login(url: URL, username: String, password: String, rememberMe: Bool) async throws -> LoginResponse
+    func signup(url: URL, username: String, password: String, rememberMe: Bool) async throws -> LoginResponse
+    func logout(url: URL, token: String) async throws
 }
 
 public enum GlobalEventsOutput: Sendable {
