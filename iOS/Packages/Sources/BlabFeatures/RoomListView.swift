@@ -4,6 +4,8 @@ import BlabUI
 
 struct RoomListView: View {
     @Bindable var model: AppModel
+    var showServerSwitcher = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var selectedRoomBinding: Binding<String?> {
         Binding(
@@ -24,46 +26,78 @@ struct RoomListView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(selection: selectedRoomBinding) {
-                    ForEach(model.roomSections) { section in
-                        Section {
-                            ForEach(section.rooms) { room in
-                                RoomRowView(
-                                    room: room,
-                                    unreadCount: model.unreadCount(for: room.id),
-                                    isSelected: model.roomID == room.id
-                                )
-                                .tag(room.id)
-                            }
-                        } header: {
-                            HStack {
-                                Text(section.title)
-                                Spacer()
-                                if section.id == "dms" {
-                                    Button {
-                                        model.presentedSheet = .createDM
-                                    } label: {
-                                        Image(systemName: "plus")
-                                            .font(.caption)
-                                    }
-                                } else {
-                                    Button {
-                                        model.presentedSheet = .createChannel(categoryID: section.id)
-                                    } label: {
-                                        Image(systemName: "plus")
-                                            .font(.caption)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                .listStyle(.sidebar)
+                roomList
             }
         }
+    }
+
+    private var roomList: some View {
+        List(selection: selectedRoomBinding) {
+            if showServerSwitcher {
+                ServerSwitcherView(model: model)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
+            }
+            ForEach(model.roomSections) { section in
+                sectionHeader(for: section)
+                    .listRowSeparator(.hidden)
+                ForEach(section.rooms) { room in
+                    roomCell(for: room)
+                }
+            }
+        }
+        .navigationDestination(for: String.self) { _ in
+            RoomDetailView(model: model)
+        }
+        .listStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func roomCell(for room: Room) -> some View {
+        let row = RoomRowView(
+            room: room,
+            displayName: model.displayName(for: room),
+            unreadCount: model.unreadCount(for: room.id),
+            isSelected: model.roomID == room.id
+        )
+        if sizeClass == .compact {
+            NavigationLink(value: room.id) { row }
+        } else {
+            row.tag(room.id)
+        }
+    }
+
+    private func sectionHeader(for section: RoomListSection) -> some View {
+        HStack {
+            Text(section.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            Spacer()
+            if section.id == "dms" {
+                Button {
+                    model.presentedSheet = .createDM
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Button {
+                    model.presentedSheet = .createChannel(categoryID: section.id)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.top, 12)
     }
 }
 
 #Preview {
-    RoomListView(model: AppModel(dependencies: .localScaffold(environment: .preview)))
+    let model = AppModel(dependencies: .localScaffold(environment: .preview))
+    model.configureForPreview()
+    return RoomListView(model: model)
 }

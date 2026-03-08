@@ -38,6 +38,7 @@ DerivedData/
 *.moved-aside
 *.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
+.swiftpm/
 
 # OS
 .DS_Store

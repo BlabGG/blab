@@ -93,6 +93,64 @@ final class AppModelTests: XCTestCase {
         let updated = try! await store.loadSavedServers()
         XCTAssertEqual(updated.first?.token, "")
     }
+
+    func testStartWithNoServersPresentsAddServerSheet() async {
+        let store = InMemorySessionStore(servers: [])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(bootstraps: [:], messagesByRoom: [:]),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        XCTAssertEqual(model.presentedSheet, .addServer)
+    }
+
+    func testAddServerViaAuthenticateFlow() async {
+        let store = InMemorySessionStore(servers: [])
+        let serverService = InMemoryServerService(
+            bootstraps: ["http://test.server" : PreviewFixtures.bootstrap],
+            messagesByRoom: PreviewFixtures.messagesByRoom
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: serverService,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        try! await model.authenticate(
+            url: URL(string: "http://test.server")!,
+            serverName: "Test Server",
+            username: "testuser",
+            password: "password123",
+            mode: .login
+        )
+
+        XCTAssertEqual(model.savedServers.count, 1)
+        XCTAssertEqual(model.savedServers.first?.name, "Test Server")
+        XCTAssertEqual(model.savedServers.first?.username, "testuser")
+        XCTAssertNil(model.presentedSheet)
+    }
+
+    func testRemoveLastServerPresentsAddServerSheet() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        XCTAssertEqual(model.savedServers.count, 1)
+
+        let serverURL = model.savedServers.first!.url
+        await model.removeServer(serverURL)
+
+        XCTAssertTrue(model.savedServers.isEmpty)
+        XCTAssertEqual(model.presentedSheet, .addServer)
+    }
 }
 
 private actor Unauthorized401ServerService: ServerService {

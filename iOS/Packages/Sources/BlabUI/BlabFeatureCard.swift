@@ -31,7 +31,7 @@ public struct BlabFeatureCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.thinMaterial)
+                .fill(.quinary)
         )
     }
 }
