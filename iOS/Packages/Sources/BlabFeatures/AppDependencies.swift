@@ -41,6 +41,7 @@ public struct AppDependencies: Sendable {
 }
 
 public enum AppRoute: Hashable, Sendable {
+    case server(serverID: String)
     case room(serverID: String, roomID: String)
 }
 
