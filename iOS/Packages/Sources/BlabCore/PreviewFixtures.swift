@@ -66,6 +66,7 @@ public enum PreviewFixtures {
             Message(id: "msg_2", roomID: "room_general", userID: "user_1", username: "dan", content: "Nice. I am wiring the native shell around them now.", createdAt: .distantPast.addingTimeInterval(160)),
             Message(id: "msg_3", roomID: "room_general", userID: "user_3", username: "sam", content: "Once routing is set, the realtime room slice should drop in cleanly.", createdAt: .distantPast.addingTimeInterval(220), mentions: ["user_1"]),
             Message(id: "msg_6", roomID: "room_general", userID: "user_2", username: "alex", content: "Here's some **bold**, *italic*, ~strikethrough~, `code`, and a [link](https://example.com).", createdAt: .distantPast.addingTimeInterval(280)),
+            Message(id: "msg_7", roomID: "room_general", userID: "user_3", username: "sam", content: "Hey @alex check #ios when you get a chance", createdAt: .distantPast.addingTimeInterval(340)),
         ],
         "room_ios": [
             Message(id: "msg_4", roomID: "room_ios", userID: "user_1", username: "dan", content: "BLAB-28: app state + DI + room timeline vertical slice.", createdAt: .distantPast.addingTimeInterval(300)),

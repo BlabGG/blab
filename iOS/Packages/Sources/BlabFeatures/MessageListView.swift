@@ -85,7 +85,11 @@ struct MessageListView: View {
                             ForEach(timelineItems(from: messages)) { item in
                                 switch item {
                                 case .message(let message):
-                                    MessageRow(message: message)
+                                    MessageRow(
+                                        message: message,
+                                        users: model.selectedBootstrap?.users ?? [],
+                                        rooms: model.selectedBootstrap?.rooms ?? []
+                                    )
                                 case .unreadSeparator:
                                     UnreadSeparator()
                                 }
