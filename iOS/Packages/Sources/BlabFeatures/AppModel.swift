@@ -14,6 +14,7 @@ public final class AppModel {
     public private(set) var isLoadingOlderMessages = false
     public private(set) var hasOlderMessages = false
     public var draftMessage = ""
+    public var sendError: String? = nil
     public var presentedSheet: AppSheet?
     public var columnVisibility: NavigationSplitViewVisibility = .automatic
 
@@ -252,6 +253,7 @@ public final class AppModel {
             return
         }
 
+        sendError = nil
         do {
             let message = try await dependencies.serverService.sendMessage(trimmed, to: roomID, server: server)
             if case let .loaded(existing) = timelineState {
@@ -261,8 +263,56 @@ public final class AppModel {
             }
             draftMessage = ""
         } catch {
-            timelineState = .failed(error.localizedDescription)
+            sendError = error.localizedDescription
         }
+    }
+
+    public func retrySend() async {
+        sendError = nil
+        await sendDraft()
+    }
+
+    // MARK: - Mention Suggestions
+
+    public struct MentionSuggestion: Identifiable {
+        public let id: String
+        public let displayName: String
+        public let insertText: String
+        public let isChannel: Bool
+    }
+
+    public var mentionSuggestions: [MentionSuggestion] {
+        guard let bootstrap = selectedBootstrap else { return [] }
+        let words = draftMessage.split(separator: " ", omittingEmptySubsequences: false)
+        guard let lastWord = words.last, !lastWord.isEmpty else { return [] }
+
+        let trigger = lastWord.first
+        let query = String(lastWord.dropFirst()).lowercased()
+
+        switch trigger {
+        case "@":
+            return bootstrap.users
+                .filter { $0.id != bootstrap.user.id && $0.username.lowercased().hasPrefix(query) }
+                .prefix(8)
+                .map { MentionSuggestion(id: $0.id, displayName: $0.username, insertText: "@\($0.username) ", isChannel: false) }
+        case "#":
+            return bootstrap.rooms
+                .filter { $0.type == .text && $0.name.lowercased().hasPrefix(query) }
+                .prefix(8)
+                .map { MentionSuggestion(id: $0.id, displayName: $0.name, insertText: "#\($0.name) ", isChannel: true) }
+        default:
+            return []
+        }
+    }
+
+    public func acceptSuggestion(_ suggestion: MentionSuggestion) {
+        var words = draftMessage.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        if let last = words.last, last.hasPrefix("@") || last.hasPrefix("#") {
+            words[words.count - 1] = suggestion.insertText
+        } else {
+            words.append(suggestion.insertText)
+        }
+        draftMessage = words.joined(separator: " ")
     }
 
     public func unreadCount(for roomID: String) -> Int {
