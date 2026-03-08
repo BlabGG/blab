@@ -23,6 +23,23 @@ public final class AppModel {
         self.dependencies = dependencies
     }
 
+    /// Pre-populates model state for Xcode previews (package-internal).
+    func configureForPreview(
+        servers: [SavedServer] = [PreviewFixtures.savedServer],
+        bootstrap: ServerBootstrap = PreviewFixtures.bootstrap,
+        roomID: String? = "room_general",
+        messages: [Message]? = PreviewFixtures.messagesByRoom["room_general"]
+    ) {
+        savedServers = servers
+        bootstrapState = .loaded(bootstrap)
+        if let roomID, let serverID = servers.first?.id {
+            route = .room(serverID: serverID, roomID: roomID)
+        }
+        if let messages {
+            timelineState = .loaded(messages)
+        }
+    }
+
     public var environment: AppEnvironment {
         dependencies.environment
     }
@@ -40,6 +57,19 @@ public final class AppModel {
     public var selectedRoom: Room? {
         guard let roomID, let bootstrap = selectedBootstrap else { return nil }
         return bootstrap.rooms.first(where: { $0.id == roomID }) ?? bootstrap.conversations.first(where: { $0.room.id == roomID })?.room
+    }
+
+    public func displayName(for room: Room) -> String {
+        guard room.type == .dm, let bootstrap = selectedBootstrap else {
+            return room.name
+        }
+        if let conversation = bootstrap.conversations.first(where: { $0.room.id == room.id }) {
+            let otherMembers = conversation.members.filter { $0.id != bootstrap.user.id }
+            if !otherMembers.isEmpty {
+                return otherMembers.map(\.username).joined(separator: ", ")
+            }
+        }
+        return room.name
     }
 
     public var serverID: String? {
@@ -99,8 +129,7 @@ public final class AppModel {
             let servers = try await dependencies.sessionStore.loadSavedServers().sorted { $0.order < $1.order }
             savedServers = servers
             guard !servers.isEmpty else {
-                bootstrapState = .failed("No saved servers yet. Plug in auth next.")
-                timelineState = .idle
+                presentedSheet = .addServer
                 return
             }
             let activeURL = try await dependencies.sessionStore.activeServerURL()
@@ -212,7 +241,7 @@ public final class AppModel {
             if selectedServer == nil, let first = savedServers.first {
                 await selectServer(first.id)
             } else if savedServers.isEmpty {
-                bootstrapState = .failed("No saved servers yet. Plug in auth next.")
+                presentedSheet = .addServer
                 timelineState = .idle
                 route = nil
             }
@@ -343,6 +372,33 @@ public final class AppModel {
         }
 
         timelineState = .loaded(messages)
+    }
+
+    public enum AuthMode: Sendable { case login, signup }
+
+    public func probeServer(url: URL) async throws -> ServerInfo {
+        try await dependencies.authService.probeServer(url: url)
+    }
+
+    public func authenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode) async throws {
+        let response: LoginResponse
+        switch mode {
+        case .login:
+            response = try await dependencies.authService.login(url: url, username: username, password: password)
+        case .signup:
+            response = try await dependencies.authService.signup(url: url, username: username, password: password)
+        }
+        let server = SavedServer(
+            url: url,
+            name: serverName,
+            token: response.token,
+            username: response.user.username,
+            userID: response.user.id,
+            avatarURL: response.user.avatarURL,
+            order: savedServers.count
+        )
+        await addServer(server)
+        presentedSheet = nil
     }
 
     public func handleDeepLink(_ url: URL) async {

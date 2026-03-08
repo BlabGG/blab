@@ -48,7 +48,7 @@ public enum AppSheet: Identifiable, Hashable, Sendable {
     case createCategory
     case createChannel(categoryID: String?)
     case createDM
-    case serverSettings
+    case addServer
     case userSettings
 
     public var id: Int { hashValue }

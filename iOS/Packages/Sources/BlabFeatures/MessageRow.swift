@@ -25,7 +25,7 @@ struct MessageRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.thinMaterial)
+                .fill(.quinary)
         )
     }
 }

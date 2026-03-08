@@ -30,9 +30,16 @@ struct MessageListView: View {
                                     .id(message.id)
                             }
                         }
-                        .padding(20)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 20)
+                        .padding(.bottom, 4)
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .onAppear {
+                        if let last = messages.last {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        }
+                    }
                     .onChange(of: messages.count) {
                         if let last = messages.last {
                             withAnimation {
@@ -48,5 +55,7 @@ struct MessageListView: View {
 }
 
 #Preview {
-    MessageListView(model: AppModel(dependencies: .localScaffold(environment: .preview)))
+    let model = AppModel(dependencies: .localScaffold(environment: .preview))
+    model.configureForPreview()
+    return MessageListView(model: model)
 }

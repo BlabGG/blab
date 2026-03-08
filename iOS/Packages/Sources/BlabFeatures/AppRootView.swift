@@ -12,15 +12,11 @@ public struct AppRootView: View {
 
     public var body: some View {
         NavigationSplitView(columnVisibility: $model.columnVisibility) {
-            VStack(spacing: 0) {
-                if model.environment.supportsMultiServer {
-                    ServerSwitcherView(model: model)
-                    Divider()
-                }
-                RoomListView(model: model)
-            }
-            .safeAreaInset(edge: .bottom) {
-                UserPanelView(model: model)
+            GlassEffectContainer {
+                RoomListView(model: model, showServerSwitcher: model.environment.supportsMultiServer)
+                    .safeAreaInset(edge: .bottom) {
+                        UserPanelView(model: model)
+                    }
             }
             .navigationTitle(model.selectedBootstrap?.serverSettings.serverName ?? "Blab")
         } detail: {
@@ -48,9 +44,9 @@ public struct AppRootView: View {
             case .createDM:
                 Text("New Direct Message")
                     .navigationTitle("New DM")
-            case .serverSettings:
-                Text("Server Settings")
-                    .navigationTitle("Server Settings")
+            case .addServer:
+                AddServerView(model: model)
+                    .interactiveDismissDisabled(model.savedServers.isEmpty)
             case .userSettings:
                 Text("User Settings")
                     .navigationTitle("Settings")

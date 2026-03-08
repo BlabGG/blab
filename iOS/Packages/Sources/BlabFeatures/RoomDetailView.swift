@@ -7,11 +7,19 @@ struct RoomDetailView: View {
     var body: some View {
         if model.selectedRoom != nil {
             VStack(spacing: 0) {
-                RoomHeaderView(model: model)
-                Divider()
                 MessageListView(model: model)
-                Divider()
                 MessageComposerView(model: model)
+            }
+            .navigationTitle(model.selectedRoom.map { model.displayName(for: $0) } ?? "")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        // Future: show member list
+                    } label: {
+                        Image(systemName: "person.2")
+                    }
+                    .disabled(model.selectedRoom == nil)
+                }
             }
         } else {
             ContentUnavailableView("No Room Selected", systemImage: "bubble.left.and.text.bubble.right", description: Text("Pick a room from the sidebar to start chatting."))
@@ -20,5 +28,9 @@ struct RoomDetailView: View {
 }
 
 #Preview {
-    RoomDetailView(model: AppModel(dependencies: .localScaffold(environment: .preview)))
+    let model = AppModel(dependencies: .localScaffold(environment: .preview))
+    model.configureForPreview()
+    return NavigationStack {
+        RoomDetailView(model: model)
+    }
 }

@@ -3,12 +3,13 @@ import BlabCore
 
 struct RoomRowView: View {
     let room: Room
+    let displayName: String
     let unreadCount: Int
     let isSelected: Bool
 
     var body: some View {
         HStack {
-            Label(room.name, systemImage: symbol(for: room.type))
+            Label(displayName, systemImage: symbol(for: room.type))
             Spacer()
             if unreadCount > 0 {
                 Text("\(unreadCount)")
@@ -35,8 +36,8 @@ struct RoomRowView: View {
 
 #Preview {
     List {
-        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], unreadCount: 3, isSelected: false)
-        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], unreadCount: 0, isSelected: true)
-        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], unreadCount: 0, isSelected: false)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 3, isSelected: false)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 0, isSelected: true)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], displayName: "standup", unreadCount: 0, isSelected: false)
     }
 }

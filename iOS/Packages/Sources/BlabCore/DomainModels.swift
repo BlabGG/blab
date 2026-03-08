@@ -152,6 +152,18 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
         self.mentions = mentions
         self.reactions = reactions
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        roomID = try container.decode(String.self, forKey: .roomID)
+        userID = try container.decode(String.self, forKey: .userID)
+        username = try container.decode(String.self, forKey: .username)
+        content = try container.decode(String.self, forKey: .content)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        mentions = (try? container.decodeIfPresent([String].self, forKey: .mentions)) ?? []
+        reactions = (try? container.decodeIfPresent([Reaction].self, forKey: .reactions)) ?? []
+    }
 }
 
 public struct RoomUnread: Codable, Equatable, Sendable {
