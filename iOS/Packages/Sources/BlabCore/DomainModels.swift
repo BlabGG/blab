@@ -112,6 +112,16 @@ public struct Reaction: Codable, Equatable, Sendable {
     }
 }
 
+public struct ToggleReactionResponse: Codable, Equatable, Sendable {
+    public let added: Bool
+    public let reactions: [Reaction]
+
+    public init(added: Bool, reactions: [Reaction]) {
+        self.added = added
+        self.reactions = reactions
+    }
+}
+
 public struct Message: Identifiable, Codable, Equatable, Sendable {
     public let id: String
     public let roomID: String

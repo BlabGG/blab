@@ -6,6 +6,7 @@ struct RoomRowView: View {
     let displayName: String
     let unreadCount: Int
     let isSelected: Bool
+    var hasUnread: Bool = false
 
     var body: some View {
         HStack {
@@ -18,6 +19,10 @@ struct RoomRowView: View {
                     .padding(.vertical, 4)
                     .background(Capsule().fill(Color.red))
                     .foregroundStyle(.white)
+            } else if hasUnread {
+                Circle()
+                    .fill(.primary)
+                    .frame(width: 8, height: 8)
             }
         }
         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
@@ -38,6 +43,6 @@ struct RoomRowView: View {
     List {
         RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 3, isSelected: false)
         RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 0, isSelected: true)
-        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], displayName: "standup", unreadCount: 0, isSelected: false)
+        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], displayName: "standup", unreadCount: 0, isSelected: false, hasUnread: true)
     }
 }

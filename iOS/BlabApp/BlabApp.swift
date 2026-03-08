@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 import BlabCore
 import BlabFeatures
 import BlabNet
@@ -9,6 +10,13 @@ struct BlabApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if targetEnvironment(simulator)
+        // The iOS 26 simulator runtime is missing AppleColorEmoji.ttc.
+        // Register the host Mac's copy so emoji render correctly.
+        let hostEmojiFont = "/System/Library/Fonts/Apple Color Emoji.ttc" as CFString
+        let fontURL = CFURLCreateWithFileSystemPath(nil, hostEmojiFont, .cfurlposixPathStyle, false)
+        if let fontURL { CTFontManagerRegisterFontsForURL(fontURL, .process, nil) }
+        #endif
         let environment = AppEnvironment.load()
         let dependencies = AppDependencies(
             environment: environment,

@@ -87,6 +87,16 @@ public struct BlabAPI: Sendable {
         return try await client.request(.post, path: "/rooms/\(roomID)/messages", body: body)
     }
 
+    public func toggleReaction(emoji: String, messageID: String, roomID: String) async throws -> ToggleReactionResponse {
+        let body = ToggleReactionBody(emoji: emoji)
+        return try await client.request(.put, path: "/rooms/\(roomID)/messages/\(messageID)/reactions", body: body)
+    }
+
+    public func markRoomRead(roomID: String, lastReadMessageID: String) async throws {
+        let body = MarkReadBody(lastReadMsgId: lastReadMessageID)
+        try await client.requestVoid(.put, path: "/rooms/\(roomID)/read-position", body: body)
+    }
+
     public func bootstrap() async throws -> ServerBootstrap {
         async let me = getMe()
         async let rooms = listRooms()
@@ -124,4 +134,12 @@ private struct LoginBody: Encodable, Sendable {
 
 private struct SendMessageBody: Encodable, Sendable {
     let content: String
+}
+
+private struct ToggleReactionBody: Encodable, Sendable {
+    let emoji: String
+}
+
+private struct MarkReadBody: Encodable, Sendable {
+    let lastReadMsgId: String
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UserNotifications
 import BlabCore
 import BlabNet
 
@@ -207,6 +208,7 @@ public final class AppModel {
         route = .room(serverID: server.id, roomID: roomID)
         await loadTimeline(for: roomID, server: server)
         startRoomEvents(server: server, roomID: roomID)
+        markCurrentRoomRead()
     }
 
     private func loadTimeline(for roomID: String, server: SavedServer) async {
@@ -319,6 +321,85 @@ public final class AppModel {
         selectedBootstrap?.mentionCounts[roomID] ?? 0
     }
 
+    public func hasUnread(for roomID: String) -> Bool {
+        guard let bootstrap = selectedBootstrap,
+              let position = bootstrap.readPositions.first(where: { $0.roomID == roomID })
+        else { return false }
+        return extractMsgNumber(position.latestMessageID) > extractMsgNumber(position.lastReadMessageID)
+    }
+
+    private func extractMsgNumber(_ id: String) -> Int {
+        guard let underscoreIndex = id.lastIndex(of: "_") else { return 0 }
+        return Int(id[id.index(after: underscoreIndex)...]) ?? 0
+    }
+
+    public func toggleReaction(emoji: String, messageID: String) async {
+        guard let server = selectedServer ?? savedServers.first,
+              let roomID
+        else { return }
+
+        do {
+            let response = try await dependencies.serverService.toggleReaction(
+                emoji: emoji, messageID: messageID, roomID: roomID, server: server
+            )
+            if case .loaded(var messages) = timelineState,
+               let idx = messages.firstIndex(where: { $0.id == messageID }) {
+                let msg = messages[idx]
+                messages[idx] = Message(
+                    id: msg.id, roomID: msg.roomID, userID: msg.userID,
+                    username: msg.username, content: msg.content,
+                    createdAt: msg.createdAt, mentions: msg.mentions,
+                    reactions: response.reactions
+                )
+                timelineState = .loaded(messages)
+            }
+        } catch {
+            // Silently fail — WebSocket will correct
+        }
+    }
+
+    public func markCurrentRoomRead() {
+        guard let roomID,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState,
+              let posIdx = bootstrap.readPositions.firstIndex(where: { $0.roomID == roomID })
+        else { return }
+
+        let latestID = bootstrap.readPositions[posIdx].latestMessageID
+        // Also use timeline's last message if newer
+        let effectiveLatestID: String
+        if case let .loaded(messages) = timelineState, let lastMsg = messages.last {
+            effectiveLatestID = extractMsgNumber(lastMsg.id) > extractMsgNumber(latestID) ? lastMsg.id : latestID
+        } else {
+            effectiveLatestID = latestID
+        }
+
+        bootstrap.readPositions[posIdx] = RoomUnread(
+            roomID: roomID,
+            lastReadMessageID: effectiveLatestID,
+            latestMessageID: effectiveLatestID
+        )
+        bootstrap.mentionCounts[roomID] = 0
+        bootstrapState = .loaded(bootstrap)
+        updateAppBadge()
+
+        Task {
+            try? await dependencies.serverService.markRoomRead(
+                roomID: roomID, lastReadMessageID: effectiveLatestID, server: server
+            )
+        }
+    }
+
+    private func updateAppBadge() {
+        guard case let .loaded(bootstrap) = bootstrapState else { return }
+        let total = bootstrap.mentionCounts.values.reduce(0, +)
+        #if !os(macOS)
+        Task {
+            try? await UNUserNotificationCenter.current().setBadgeCount(total)
+        }
+        #endif
+    }
+
     public func addServer(_ server: SavedServer) async {
         do {
             try await dependencies.sessionStore.addServer(server)
@@ -426,9 +507,19 @@ public final class AppModel {
         case .serverSettingsUpdated(let settings):
             bootstrap.serverSettings = settings
         case .newMessage(let notification):
+            // Update latestMessageID in readPositions
+            if let posIdx = bootstrap.readPositions.firstIndex(where: { $0.roomID == notification.roomID }) {
+                let pos = bootstrap.readPositions[posIdx]
+                bootstrap.readPositions[posIdx] = RoomUnread(
+                    roomID: pos.roomID,
+                    lastReadMessageID: pos.lastReadMessageID,
+                    latestMessageID: notification.msgID
+                )
+            }
             if let mentions = notification.mentions, !mentions.isEmpty {
                 let current = bootstrap.mentionCounts[notification.roomID] ?? 0
                 bootstrap.mentionCounts[notification.roomID] = current + mentions.count
+                updateAppBadge()
             }
         case .messageDeleted:
             break
@@ -493,6 +584,7 @@ public final class AppModel {
         case .newMessage(let message):
             if !messages.contains(where: { $0.id == message.id }) {
                 messages.append(message)
+                Task { @MainActor in markCurrentRoomRead() }
             }
         case .reactionUpdate(let messageID, let reactions):
             if let idx = messages.firstIndex(where: { $0.id == messageID }) {
@@ -627,6 +719,7 @@ public final class AppModel {
             roomEventsTask?.cancel()
             roomEventsTask = nil
         case .active:
+            updateAppBadge()
             if let server = selectedServer {
                 startGlobalEvents(server: server)
                 if let roomID {

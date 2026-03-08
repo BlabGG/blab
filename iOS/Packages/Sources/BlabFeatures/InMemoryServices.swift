@@ -82,6 +82,12 @@ public actor InMemoryServerService: ServerService {
         messagesByServerAndRoom[server.id, default: [:]][roomID, default: []].append(message)
         return message
     }
+
+    public func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse {
+        ToggleReactionResponse(added: true, reactions: [Reaction(emoji: emoji, count: 1, userIDs: [server.userID])])
+    }
+
+    public func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {}
 }
 
 public final class InMemoryGlobalEventsService: GlobalEventsService, @unchecked Sendable {
