@@ -66,6 +66,14 @@ public struct BlabAPI: Sendable {
         try await client.request(.get, path: "/users")
     }
 
+    public func listRoles() async throws -> [Role] {
+        try await client.request(.get, path: "/roles")
+    }
+
+    public func listEmojis() async throws -> [Emoji] {
+        try await client.request(.get, path: "/emojis")
+    }
+
     public func listMessages(roomID: String, before: String? = nil) async throws -> [Message] {
         var queryItems: [URLQueryItem]?
         if let before {
@@ -88,6 +96,8 @@ public struct BlabAPI: Sendable {
         async let mentionCounts = listMentionCounts()
         async let serverSettings = getServerSettings()
         async let users = listUsers()
+        async let roles = listRoles()
+        async let emojis = listEmojis()
 
         return try await ServerBootstrap(
             user: me,
@@ -97,7 +107,9 @@ public struct BlabAPI: Sendable {
             readPositions: readPositions,
             mentionCounts: mentionCounts,
             serverSettings: serverSettings,
-            users: users
+            users: users,
+            roles: roles,
+            emojis: emojis
         )
     }
 }

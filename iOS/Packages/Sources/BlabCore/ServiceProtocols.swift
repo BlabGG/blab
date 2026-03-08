@@ -11,7 +11,7 @@ public protocol SessionStore: Sendable {
 
 public protocol ServerService: Sendable {
     func bootstrap(for server: SavedServer) async throws -> ServerBootstrap
-    func messages(for roomID: String, server: SavedServer) async throws -> [Message]
+    func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message]
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
 }
 

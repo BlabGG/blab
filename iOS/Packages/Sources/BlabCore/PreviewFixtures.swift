@@ -50,6 +50,13 @@ public enum PreviewFixtures {
             User(id: "user_1", username: "dan", createdAt: .distantPast),
             User(id: "user_2", username: "alex", createdAt: .distantPast),
             User(id: "user_3", username: "sam", createdAt: .distantPast),
+        ],
+        roles: [
+            Role(id: "role_everyone", name: "@everyone", position: 0, isSystem: true, isEveryone: true, createdAt: .distantPast),
+            Role(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1, permissions: RolePermissions(manageChannels: true, manageServerSettings: true, manageRoles: true, manageMessages: true, manageEmojis: true), createdAt: .distantPast),
+        ],
+        emojis: [
+            Emoji(id: "emoji_1", name: "blobwave", imageUrl: "http://127.0.0.1:8080/uploads/emojis/blobwave.png", createdAt: .distantPast),
         ]
     )
 
@@ -58,6 +65,7 @@ public enum PreviewFixtures {
             Message(id: "msg_1", roomID: "room_general", userID: "user_2", username: "alex", content: "Morning. I pushed the server bootstrap contracts.", createdAt: .distantPast.addingTimeInterval(100)),
             Message(id: "msg_2", roomID: "room_general", userID: "user_1", username: "dan", content: "Nice. I am wiring the native shell around them now.", createdAt: .distantPast.addingTimeInterval(160)),
             Message(id: "msg_3", roomID: "room_general", userID: "user_3", username: "sam", content: "Once routing is set, the realtime room slice should drop in cleanly.", createdAt: .distantPast.addingTimeInterval(220), mentions: ["user_1"]),
+            Message(id: "msg_6", roomID: "room_general", userID: "user_2", username: "alex", content: "Here's some **bold**, *italic*, ~strikethrough~, `code`, and a [link](https://example.com).", createdAt: .distantPast.addingTimeInterval(280)),
         ],
         "room_ios": [
             Message(id: "msg_4", roomID: "room_ios", userID: "user_1", username: "dan", content: "BLAB-28: app state + DI + room timeline vertical slice.", createdAt: .distantPast.addingTimeInterval(300)),

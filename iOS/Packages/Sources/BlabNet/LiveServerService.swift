@@ -9,9 +9,9 @@ public struct LiveServerService: ServerService {
         return try await api.bootstrap()
     }
 
-    public func messages(for roomID: String, server: SavedServer) async throws -> [Message] {
+    public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
-        return try await api.listMessages(roomID: roomID)
+        return try await api.listMessages(roomID: roomID, before: before)
     }
 
     public func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {

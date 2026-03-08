@@ -11,6 +11,8 @@ public final class AppModel {
     public private(set) var bootstrapState: Loadable<ServerBootstrap> = .idle
     public private(set) var timelineState: Loadable<[Message]> = .idle
     public private(set) var route: AppRoute?
+    public private(set) var isLoadingOlderMessages = false
+    public private(set) var hasOlderMessages = false
     public var draftMessage = ""
     public var presentedSheet: AppSheet?
     public var columnVisibility: NavigationSplitViewVisibility = .automatic
@@ -18,6 +20,7 @@ public final class AppModel {
     private let dependencies: AppDependencies
     private var globalEventsTask: Task<Void, Never>?
     private var roomEventsTask: Task<Void, Never>?
+    private let pageSize = 50
     private var pendingDeepLink: DeepLinkDestination?
 
     private struct DeepLinkDestination {
@@ -98,6 +101,11 @@ public final class AppModel {
         }
     }
 
+    public var lastReadMessageID: String? {
+        guard let roomID, let bootstrap = selectedBootstrap else { return nil }
+        return bootstrap.readPositions.first(where: { $0.roomID == roomID })?.lastReadMessageID
+    }
+
     public var roomSections: [RoomListSection] {
         guard let bootstrap = selectedBootstrap else { return [] }
 
@@ -152,6 +160,8 @@ public final class AppModel {
 
         bootstrapState = .loading
         timelineState = .idle
+        isLoadingOlderMessages = false
+        hasOlderMessages = false
         route = nil
         draftMessage = ""
 
@@ -200,13 +210,37 @@ public final class AppModel {
 
     private func loadTimeline(for roomID: String, server: SavedServer) async {
         timelineState = .loading
+        isLoadingOlderMessages = false
+        hasOlderMessages = false
 
         do {
-            let messages = try await dependencies.serverService.messages(for: roomID, server: server)
-            timelineState = .loaded(messages.sorted { $0.createdAt < $1.createdAt })
+            let messages = try await dependencies.serverService.messages(for: roomID, before: nil, server: server)
+            let sorted = messages.sorted { $0.createdAt < $1.createdAt }
+            hasOlderMessages = messages.count >= pageSize
+            timelineState = .loaded(sorted)
         } catch {
             timelineState = .failed(error.localizedDescription)
         }
+    }
+
+    public func loadOlderMessages() async {
+        guard !isLoadingOlderMessages,
+              let server = selectedServer ?? savedServers.first,
+              let roomID,
+              case let .loaded(existing) = timelineState,
+              let oldestID = existing.first?.id
+        else { return }
+
+        isLoadingOlderMessages = true
+        do {
+            let older = try await dependencies.serverService.messages(for: roomID, before: oldestID, server: server)
+            let sorted = older.sorted { $0.createdAt < $1.createdAt }
+            hasOlderMessages = older.count >= pageSize
+            timelineState = .loaded(sorted + existing)
+        } catch {
+            // Keep existing messages on failure
+        }
+        isLoadingOlderMessages = false
     }
 
     public func sendDraft() async {
@@ -348,9 +382,52 @@ public final class AppModel {
             }
         case .messageDeleted:
             break
-        case .reactionUpdate, .emojiCreated, .emojiDeleted,
-             .roleCreated, .roleUpdated, .roleDeleted, .rolesReordered,
-             .roleMemberAdded, .roleMemberRemoved,
+        case .emojiCreated(let payload):
+            let emoji = Emoji(id: payload.id, name: payload.name, imageUrl: payload.url ?? "")
+            if !bootstrap.emojis.contains(where: { $0.id == payload.id }) {
+                bootstrap.emojis.append(emoji)
+            }
+        case .emojiDeleted(let payload):
+            bootstrap.emojis.removeAll { $0.id == payload.emojiID }
+        case .roleCreated(let payload):
+            let role = Role(id: payload.id, name: payload.name, color: payload.color ?? "", position: payload.position ?? 0)
+            if !bootstrap.roles.contains(where: { $0.id == payload.id }) {
+                bootstrap.roles.append(role)
+            }
+        case .roleUpdated(let payload):
+            if let idx = bootstrap.roles.firstIndex(where: { $0.id == payload.id }) {
+                var existing = bootstrap.roles[idx]
+                existing = Role(
+                    id: existing.id,
+                    name: payload.name,
+                    color: payload.color ?? existing.color,
+                    icon: existing.icon,
+                    position: payload.position ?? existing.position,
+                    displaySeparately: existing.displaySeparately,
+                    mentionable: existing.mentionable,
+                    isSystem: existing.isSystem,
+                    isEveryone: existing.isEveryone,
+                    permissions: existing.permissions,
+                    createdAt: existing.createdAt
+                )
+                bootstrap.roles[idx] = existing
+            }
+        case .roleDeleted(let payload):
+            bootstrap.roles.removeAll { $0.id == payload.roleID }
+        case .rolesReordered(let payload):
+            var reordered: [Role] = []
+            for id in payload.roleIDs {
+                if let role = bootstrap.roles.first(where: { $0.id == id }) {
+                    reordered.append(role)
+                }
+            }
+            for role in bootstrap.roles where !payload.roleIDs.contains(role.id) {
+                reordered.append(role)
+            }
+            bootstrap.roles = reordered
+        case .roleMemberAdded, .roleMemberRemoved:
+            return // No member list in bootstrap roles
+        case .reactionUpdate,
              .voiceParticipantJoined, .voiceParticipantLeft, .voiceTrackStatusChanged,
              .unknown:
             return // No state mutation needed
