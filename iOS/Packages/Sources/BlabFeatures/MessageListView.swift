@@ -4,6 +4,40 @@ import BlabUI
 
 struct MessageListView: View {
     @Bindable var model: AppModel
+    @State private var lastScrolledMessageID: String?
+
+    private enum TimelineItem: Identifiable {
+        case message(Message)
+        case unreadSeparator
+
+        var id: String {
+            switch self {
+            case .message(let msg): return msg.id
+            case .unreadSeparator: return "__unread_separator__"
+            }
+        }
+    }
+
+    private func timelineItems(from messages: [Message]) -> [TimelineItem] {
+        var seen = Set<String>()
+        let unique = messages.filter { seen.insert($0.id).inserted }
+
+        guard let lastReadID = model.lastReadMessageID,
+              let separatorIndex = unique.firstIndex(where: { $0.id == lastReadID }),
+              separatorIndex < unique.count - 1
+        else {
+            return unique.map { .message($0) }
+        }
+
+        var items: [TimelineItem] = []
+        for (index, message) in unique.enumerated() {
+            items.append(.message(message))
+            if index == separatorIndex {
+                items.append(.unreadSeparator)
+            }
+        }
+        return items
+    }
 
     var body: some View {
         switch model.timelineState {
@@ -25,32 +59,79 @@ struct MessageListView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(messages) { message in
-                                MessageRow(message: message)
-                                    .id(message.id)
+                            // Load-older button
+                            if model.isLoadingOlderMessages {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                            } else if model.hasOlderMessages {
+                                Button {
+                                    let previousOldestID = messages.first?.id
+                                    Task {
+                                        await model.loadOlderMessages()
+                                        if let previousOldestID {
+                                            proxy.scrollTo(previousOldestID, anchor: .top)
+                                        }
+                                    }
+                                } label: {
+                                    Text("Load Earlier Messages")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.tint)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                }
                             }
+
+                            ForEach(timelineItems(from: messages)) { item in
+                                switch item {
+                                case .message(let message):
+                                    MessageRow(message: message)
+                                case .unreadSeparator:
+                                    UnreadSeparator()
+                                }
+                            }
+
+                            Color.clear
+                                .frame(height: 1)
+                                .id("__bottom__")
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 20)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, 20)
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .onAppear {
-                        if let last = messages.last {
-                            proxy.scrollTo(last.id, anchor: .bottom)
-                        }
+                        lastScrolledMessageID = messages.last?.id
+                        proxy.scrollTo("__bottom__", anchor: .bottom)
                     }
-                    .onChange(of: messages.count) {
-                        if let last = messages.last {
-                            withAnimation {
-                                proxy.scrollTo(last.id, anchor: .bottom)
-                            }
+                    .onChange(of: messages.last?.id) { oldValue, newValue in
+                        guard let newValue, newValue != lastScrolledMessageID else { return }
+                        lastScrolledMessageID = newValue
+                        withAnimation {
+                            proxy.scrollTo("__bottom__", anchor: .bottom)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+private struct UnreadSeparator: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle()
+                .fill(.red.opacity(0.6))
+                .frame(height: 1)
+            Text("NEW")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.red)
+            Rectangle()
+                .fill(.red.opacity(0.6))
+                .frame(height: 1)
+        }
+        .padding(.vertical, 4)
     }
 }
 

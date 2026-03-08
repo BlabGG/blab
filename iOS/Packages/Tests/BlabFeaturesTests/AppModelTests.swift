@@ -365,7 +365,7 @@ private actor Unauthorized401ServerService: ServerService {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
 
-    func messages(for roomID: String, server: SavedServer) async throws -> [Message] {
+    func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         []
     }
 

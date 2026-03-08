@@ -280,6 +280,82 @@ public struct SavedServerUpdate: Sendable {
     }
 }
 
+public struct RolePermissions: Codable, Equatable, Sendable {
+    public let manageChannels: Bool
+    public let manageServerSettings: Bool
+    public let manageRoles: Bool
+    public let manageMessages: Bool
+    public let manageEmojis: Bool
+
+    public init(
+        manageChannels: Bool = false,
+        manageServerSettings: Bool = false,
+        manageRoles: Bool = false,
+        manageMessages: Bool = false,
+        manageEmojis: Bool = false
+    ) {
+        self.manageChannels = manageChannels
+        self.manageServerSettings = manageServerSettings
+        self.manageRoles = manageRoles
+        self.manageMessages = manageMessages
+        self.manageEmojis = manageEmojis
+    }
+}
+
+public struct Role: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let color: String
+    public let icon: String
+    public let position: Int
+    public let displaySeparately: Bool
+    public let mentionable: Bool
+    public let isSystem: Bool
+    public let isEveryone: Bool
+    public let permissions: RolePermissions
+    public let createdAt: Date
+
+    public init(
+        id: String,
+        name: String,
+        color: String = "",
+        icon: String = "",
+        position: Int = 0,
+        displaySeparately: Bool = false,
+        mentionable: Bool = false,
+        isSystem: Bool = false,
+        isEveryone: Bool = false,
+        permissions: RolePermissions = RolePermissions(),
+        createdAt: Date = .now
+    ) {
+        self.id = id
+        self.name = name
+        self.color = color
+        self.icon = icon
+        self.position = position
+        self.displaySeparately = displaySeparately
+        self.mentionable = mentionable
+        self.isSystem = isSystem
+        self.isEveryone = isEveryone
+        self.permissions = permissions
+        self.createdAt = createdAt
+    }
+}
+
+public struct Emoji: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let imageUrl: String
+    public let createdAt: Date
+
+    public init(id: String, name: String, imageUrl: String = "", createdAt: Date = .now) {
+        self.id = id
+        self.name = name
+        self.imageUrl = imageUrl
+        self.createdAt = createdAt
+    }
+}
+
 public struct ServerBootstrap: Equatable, Sendable {
     public var user: User
     public var rooms: [Room]
@@ -289,6 +365,8 @@ public struct ServerBootstrap: Equatable, Sendable {
     public var mentionCounts: [String: Int]
     public var serverSettings: ServerSettings
     public var users: [User]
+    public var roles: [Role]
+    public var emojis: [Emoji]
 
     public init(
         user: User,
@@ -298,7 +376,9 @@ public struct ServerBootstrap: Equatable, Sendable {
         readPositions: [RoomUnread],
         mentionCounts: [String: Int],
         serverSettings: ServerSettings,
-        users: [User]
+        users: [User],
+        roles: [Role] = [],
+        emojis: [Emoji] = []
     ) {
         self.user = user
         self.rooms = rooms
@@ -308,6 +388,8 @@ public struct ServerBootstrap: Equatable, Sendable {
         self.mentionCounts = mentionCounts
         self.serverSettings = serverSettings
         self.users = users
+        self.roles = roles
+        self.emojis = emojis
     }
 }
 

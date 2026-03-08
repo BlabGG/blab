@@ -64,7 +64,7 @@ public actor InMemoryServerService: ServerService {
         return bootstrap
     }
 
-    public func messages(for roomID: String, server: SavedServer) async throws -> [Message] {
+    public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         messagesByServerAndRoom[server.id]?[roomID] ?? []
     }
 
