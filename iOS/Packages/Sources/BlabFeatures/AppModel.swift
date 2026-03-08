@@ -80,6 +80,8 @@ public final class AppModel {
 
     public var serverID: String? {
         switch route {
+        case let .server(serverID):
+            return serverID
         case let .room(serverID, _):
             return serverID
         case nil:
@@ -91,7 +93,7 @@ public final class AppModel {
         switch route {
         case let .room(_, roomID):
             return roomID
-        case nil:
+        case .server, nil:
             return nil
         }
     }
@@ -156,6 +158,7 @@ public final class AppModel {
         do {
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
             bootstrapState = .loaded(bootstrap)
+            route = .server(serverID: server.id)
             startGlobalEvents(server: server)
 
             if let deep = pendingDeepLink, deep.serverURL == server.url {
@@ -165,15 +168,7 @@ public final class AppModel {
                     route = .room(serverID: server.id, roomID: targetRoomID)
                     await loadTimeline(for: targetRoomID, server: server)
                     startRoomEvents(server: server, roomID: targetRoomID)
-                } else if let firstRoom = firstPrimaryRoom(in: bootstrap) {
-                    route = .room(serverID: server.id, roomID: firstRoom.id)
-                    await loadTimeline(for: firstRoom.id, server: server)
-                    startRoomEvents(server: server, roomID: firstRoom.id)
                 }
-            } else if let firstRoom = firstPrimaryRoom(in: bootstrap) {
-                route = .room(serverID: server.id, roomID: firstRoom.id)
-                await loadTimeline(for: firstRoom.id, server: server)
-                startRoomEvents(server: server, roomID: firstRoom.id)
             }
         } catch let error as APIError where error.isUnauthorized {
             try? await dependencies.sessionStore.updateServer(
