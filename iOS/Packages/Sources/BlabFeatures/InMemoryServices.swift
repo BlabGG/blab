@@ -135,13 +135,15 @@ public struct InMemoryAuthService: AuthService {
         ServerInfo(name: "Preview Server")
     }
 
-    public func login(url: URL, username: String, password: String) async throws -> LoginResponse {
+    public func login(url: URL, username: String, password: String, rememberMe: Bool = true) async throws -> LoginResponse {
         let user = User(id: "user_1", username: username, createdAt: .now)
         return LoginResponse(user: user, token: "preview-token")
     }
 
-    public func signup(url: URL, username: String, password: String) async throws -> LoginResponse {
+    public func signup(url: URL, username: String, password: String, rememberMe: Bool = true) async throws -> LoginResponse {
         let user = User(id: "user_1", username: username, createdAt: .now)
         return LoginResponse(user: user, token: "preview-token")
     }
+
+    public func logout(url: URL, token: String) async throws {}
 }

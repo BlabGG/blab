@@ -334,4 +334,9 @@ public enum Loadable<Value: Equatable>: Equatable {
     case loading
     case loaded(Value)
     case failed(String)
+
+    public var isLoading: Bool {
+        if case .loading = self { return true }
+        return false
+    }
 }

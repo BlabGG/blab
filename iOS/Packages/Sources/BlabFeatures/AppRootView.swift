@@ -11,6 +11,23 @@ public struct AppRootView: View {
     }
 
     public var body: some View {
+        Group {
+            if model.savedServers.isEmpty && !model.bootstrapState.isLoading {
+                WelcomeView(model: model)
+            } else {
+                mainContent
+            }
+        }
+        .sheet(item: $model.presentedSheet) { sheet in
+            sheetContent(for: sheet)
+        }
+        .task {
+            guard model.savedServers.isEmpty else { return }
+            await model.start()
+        }
+    }
+
+    private var mainContent: some View {
         NavigationSplitView(columnVisibility: $model.columnVisibility) {
             GlassEffectContainer {
                 RoomListView(model: model, showServerSwitcher: model.environment.supportsMultiServer)
@@ -21,13 +38,6 @@ public struct AppRootView: View {
             .navigationTitle(model.selectedBootstrap?.serverSettings.serverName ?? "Blab")
         } detail: {
             RoomDetailView(model: model)
-        }
-        .sheet(item: $model.presentedSheet) { sheet in
-            sheetContent(for: sheet)
-        }
-        .task {
-            guard model.savedServers.isEmpty else { return }
-            await model.start()
         }
     }
 
@@ -47,6 +57,12 @@ public struct AppRootView: View {
             case .addServer:
                 AddServerView(model: model)
                     .interactiveDismissDisabled(model.savedServers.isEmpty)
+            case .addServerWithURL(let url, let serverName):
+                AddServerView(model: model, prefilledURL: url, prefilledServerName: serverName)
+                    .interactiveDismissDisabled(model.savedServers.isEmpty)
+            case .reAuth(let serverURL, let serverName):
+                AddServerView(model: model, prefilledURL: serverURL, prefilledServerName: serverName)
+                    .interactiveDismissDisabled()
             case .userSettings:
                 Text("User Settings")
                     .navigationTitle("Settings")

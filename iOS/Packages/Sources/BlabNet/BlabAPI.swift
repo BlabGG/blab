@@ -15,16 +15,21 @@ public struct BlabAPI: Sendable {
         return try await client.request(.get, path: "/server-info")
     }
 
-    public static func login(url: URL, username: String, password: String) async throws -> LoginResponse {
+    public static func login(url: URL, username: String, password: String, rememberMe: Bool = true) async throws -> LoginResponse {
         let client = APIClient(baseURL: url)
-        let body = LoginBody(username: username, password: password)
+        let body = LoginBody(username: username, password: password, rememberMe: rememberMe)
         return try await client.request(.post, path: "/auth/login", body: body)
     }
 
-    public static func signup(url: URL, username: String, password: String) async throws -> LoginResponse {
+    public static func signup(url: URL, username: String, password: String, rememberMe: Bool = true) async throws -> LoginResponse {
         let client = APIClient(baseURL: url)
-        let body = LoginBody(username: username, password: password)
+        let body = LoginBody(username: username, password: password, rememberMe: rememberMe)
         return try await client.request(.post, path: "/auth/signup", body: body)
+    }
+
+    public static func logout(url: URL, token: String) async throws {
+        let client = APIClient(baseURL: url, token: token)
+        try await client.requestVoid(.post, path: "/auth/logout")
     }
 
     // MARK: - Instance (authenticated) methods
@@ -102,6 +107,7 @@ public struct BlabAPI: Sendable {
 private struct LoginBody: Encodable, Sendable {
     let username: String
     let password: String
+    let rememberMe: Bool
 }
 
 private struct SendMessageBody: Encodable, Sendable {

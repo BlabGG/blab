@@ -69,7 +69,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedServer?.name, "Server B")
     }
 
-    func testSelectServerHandles401() async {
+    func testSelectServerHandles401AndPresentsReAuthSheet() async {
         let server = PreviewFixtures.savedServer
         let store = InMemorySessionStore(servers: [server])
         let failingService = Unauthorized401ServerService()
@@ -89,6 +89,7 @@ final class AppModelTests: XCTestCase {
             return XCTFail("Expected failed state")
         }
         XCTAssertTrue(message.contains("expired"), "Message was: \(message)")
+        XCTAssertEqual(model.presentedSheet, .reAuth(serverURL: server.url, serverName: server.name))
 
         let updated = try! await store.loadSavedServers()
         XCTAssertEqual(updated.first?.token, "")
@@ -107,7 +108,7 @@ final class AppModelTests: XCTestCase {
 
         await model.start()
 
-        XCTAssertEqual(model.presentedSheet, .addServer)
+        XCTAssertNil(model.presentedSheet)
     }
 
     func testAddServerViaAuthenticateFlow() async {
@@ -149,7 +150,217 @@ final class AppModelTests: XCTestCase {
         await model.removeServer(serverURL)
 
         XCTAssertTrue(model.savedServers.isEmpty)
-        XCTAssertEqual(model.presentedSheet, .addServer)
+        XCTAssertNil(model.presentedSheet)
+    }
+
+    func testLogoutRemovesServerAndShowsAddSheet() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        XCTAssertEqual(model.savedServers.count, 1)
+
+        await model.logout()
+
+        XCTAssertTrue(model.savedServers.isEmpty)
+        XCTAssertNil(model.presentedSheet)
+    }
+
+    func testLogoutWithMultipleServersSelectsNext() async {
+        let serverA = SavedServer(
+            url: URL(string: "http://a.test")!,
+            name: "Server A", token: "t1", username: "u1", userID: "id1", order: 0
+        )
+        let serverB = SavedServer(
+            url: URL(string: "http://b.test")!,
+            name: "Server B", token: "t2", username: "u2", userID: "id2", order: 1
+        )
+        let store = InMemorySessionStore(servers: [serverA, serverB])
+        let bootstraps = [
+            serverA.id: PreviewFixtures.bootstrap,
+            serverB.id: PreviewFixtures.bootstrap,
+        ]
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(
+                bootstraps: bootstraps,
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        XCTAssertEqual(model.selectedServer?.name, "Server A")
+
+        await model.logout()
+
+        XCTAssertEqual(model.savedServers.count, 1)
+        XCTAssertEqual(model.selectedServer?.name, "Server B")
+    }
+
+    func testReAuthUpdatesTokenAndReloadsBootstrap() async {
+        let server = PreviewFixtures.savedServer
+        let store = InMemorySessionStore(servers: [server])
+        let serverService = InMemoryServerService(
+            bootstraps: [server.id: PreviewFixtures.bootstrap],
+            messagesByRoom: PreviewFixtures.messagesByRoom
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: serverService,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        // Simulate expired session
+        await model.start()
+
+        // Re-authenticate
+        try! await model.reAuthenticate(
+            url: server.url,
+            serverName: server.name,
+            username: "newuser",
+            password: "password123",
+            mode: .login
+        )
+
+        XCTAssertEqual(model.selectedServer?.token, "preview-token")
+        XCTAssertEqual(model.selectedServer?.username, "newuser")
+        XCTAssertNil(model.presentedSheet)
+        guard case .loaded = model.bootstrapState else {
+            return XCTFail("Expected loaded bootstrap after re-auth")
+        }
+    }
+
+    func testDeepLinkToAuthenticatedServer() async {
+        let server = PreviewFixtures.savedServer
+        let store = InMemorySessionStore(servers: [server])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: PreviewFixtures.bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        // Encode server URL as base64url
+        let serverURLBase64 = Data(server.url.absoluteString.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let deepLink = URL(string: "blab://servers/\(serverURLBase64)/channels/room_general")!
+
+        await model.handleDeepLink(deepLink)
+
+        XCTAssertEqual(model.roomID, "room_general")
+    }
+
+    func testDeepLinkToExpiredSessionPresentsReAuth() async {
+        let server = SavedServer(
+            url: URL(string: "http://expired.test")!,
+            name: "Expired Server", token: "", username: "u1", userID: "id1", order: 0
+        )
+        let store = InMemorySessionStore(servers: [server])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(bootstraps: [:], messagesByRoom: [:]),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        let serverURLBase64 = Data(server.url.absoluteString.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let deepLink = URL(string: "blab://servers/\(serverURLBase64)/channels/room_general")!
+
+        await model.handleDeepLink(deepLink)
+
+        XCTAssertEqual(model.presentedSheet, .reAuth(serverURL: server.url, serverName: server.name))
+    }
+
+    func testDeepLinkToUnknownServerPresentsAddServer() async {
+        let store = InMemorySessionStore(servers: [])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(bootstraps: [:], messagesByRoom: [:]),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        let unknownURL = URL(string: "http://unknown.test")!
+        let serverURLBase64 = Data(unknownURL.absoluteString.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let deepLink = URL(string: "blab://servers/\(serverURLBase64)/channels/room_general")!
+
+        await model.handleDeepLink(deepLink)
+
+        XCTAssertEqual(model.presentedSheet, .addServerWithURL(url: unknownURL, serverName: nil))
+    }
+
+    func testPendingDeepLinkConsumedAfterAuth() async {
+        let serverURL = URL(string: "http://new.test")!
+        let store = InMemorySessionStore(servers: [])
+        // The server ID will be "http://new.test" — need to set up bootstrap for it
+        let serverService = InMemoryServerService(
+            bootstraps: [serverURL.absoluteString: PreviewFixtures.bootstrap],
+            messagesByRoom: PreviewFixtures.messagesByRoom
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: serverService,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        // Deep link to unknown server
+        let serverURLBase64 = Data(serverURL.absoluteString.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let deepLink = URL(string: "blab://servers/\(serverURLBase64)/channels/room_general")!
+
+        await model.handleDeepLink(deepLink)
+        XCTAssertEqual(model.presentedSheet, .addServerWithURL(url: serverURL, serverName: nil))
+
+        // Authenticate — this adds the server and calls selectServer
+        try! await model.authenticate(
+            url: serverURL,
+            serverName: "New Server",
+            username: "testuser",
+            password: "password123",
+            mode: .login
+        )
+
+        // The deep link should have been consumed — room_general selected
+        XCTAssertEqual(model.roomID, "room_general")
+        XCTAssertNil(model.presentedSheet)
     }
 }
 

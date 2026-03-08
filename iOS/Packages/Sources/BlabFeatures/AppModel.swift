@@ -18,6 +18,12 @@ public final class AppModel {
     private let dependencies: AppDependencies
     private var globalEventsTask: Task<Void, Never>?
     private var roomEventsTask: Task<Void, Never>?
+    private var pendingDeepLink: DeepLinkDestination?
+
+    private struct DeepLinkDestination {
+        let serverURL: URL
+        let roomID: String
+    }
 
     public init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -129,7 +135,6 @@ public final class AppModel {
             let servers = try await dependencies.sessionStore.loadSavedServers().sorted { $0.order < $1.order }
             savedServers = servers
             guard !servers.isEmpty else {
-                presentedSheet = .addServer
                 return
             }
             let activeURL = try await dependencies.sessionStore.activeServerURL()
@@ -153,7 +158,19 @@ public final class AppModel {
             bootstrapState = .loaded(bootstrap)
             startGlobalEvents(server: server)
 
-            if let firstRoom = firstPrimaryRoom(in: bootstrap) {
+            if let deep = pendingDeepLink, deep.serverURL == server.url {
+                let targetRoomID = deep.roomID
+                pendingDeepLink = nil
+                if bootstrap.rooms.contains(where: { $0.id == targetRoomID }) || bootstrap.conversations.contains(where: { $0.room.id == targetRoomID }) {
+                    route = .room(serverID: server.id, roomID: targetRoomID)
+                    await loadTimeline(for: targetRoomID, server: server)
+                    startRoomEvents(server: server, roomID: targetRoomID)
+                } else if let firstRoom = firstPrimaryRoom(in: bootstrap) {
+                    route = .room(serverID: server.id, roomID: firstRoom.id)
+                    await loadTimeline(for: firstRoom.id, server: server)
+                    startRoomEvents(server: server, roomID: firstRoom.id)
+                }
+            } else if let firstRoom = firstPrimaryRoom(in: bootstrap) {
                 route = .room(serverID: server.id, roomID: firstRoom.id)
                 await loadTimeline(for: firstRoom.id, server: server)
                 startRoomEvents(server: server, roomID: firstRoom.id)
@@ -167,6 +184,7 @@ public final class AppModel {
                 savedServers[index].token = ""
             }
             bootstrapState = .failed("Session expired. Please log in again.")
+            presentedSheet = .reAuth(serverURL: server.url, serverName: server.name)
         } catch {
             bootstrapState = .failed(error.localizedDescription)
         }
@@ -241,7 +259,7 @@ public final class AppModel {
             if selectedServer == nil, let first = savedServers.first {
                 await selectServer(first.id)
             } else if savedServers.isEmpty {
-                presentedSheet = .addServer
+                bootstrapState = .idle
                 timelineState = .idle
                 route = nil
             }
@@ -384,9 +402,9 @@ public final class AppModel {
         let response: LoginResponse
         switch mode {
         case .login:
-            response = try await dependencies.authService.login(url: url, username: username, password: password)
+            response = try await dependencies.authService.login(url: url, username: username, password: password, rememberMe: true)
         case .signup:
-            response = try await dependencies.authService.signup(url: url, username: username, password: password)
+            response = try await dependencies.authService.signup(url: url, username: username, password: password, rememberMe: true)
         }
         let server = SavedServer(
             url: url,
@@ -401,8 +419,82 @@ public final class AppModel {
         presentedSheet = nil
     }
 
+    public func logout() async {
+        guard let server = selectedServer else { return }
+        try? await dependencies.authService.logout(url: server.url, token: server.token)
+        globalEventsTask?.cancel()
+        globalEventsTask = nil
+        roomEventsTask?.cancel()
+        roomEventsTask = nil
+        await removeServer(server.url)
+    }
+
+    public func reAuthenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode) async throws {
+        let response: LoginResponse
+        switch mode {
+        case .login:
+            response = try await dependencies.authService.login(url: url, username: username, password: password, rememberMe: true)
+        case .signup:
+            response = try await dependencies.authService.signup(url: url, username: username, password: password, rememberMe: true)
+        }
+
+        let updates = SavedServerUpdate(
+            token: response.token,
+            username: response.user.username,
+            userID: response.user.id,
+            avatarURL: response.user.avatarURL
+        )
+        try? await dependencies.sessionStore.updateServer(url: url, updates: updates)
+
+        if let index = savedServers.firstIndex(where: { $0.url == url }) {
+            savedServers[index].token = response.token
+            savedServers[index].username = response.user.username
+            savedServers[index].userID = response.user.id
+            savedServers[index].avatarURL = response.user.avatarURL
+            let serverID = savedServers[index].id
+            presentedSheet = nil
+            await selectServer(serverID)
+        }
+    }
+
     public func handleDeepLink(_ url: URL) async {
-        // Future: parse blab://servers/{serverId}/rooms/{roomId}
+        guard url.scheme == "blab",
+              url.host == "servers" else { return }
+
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard components.count >= 3,
+              components[1] == "channels",
+              let serverURL = decodeBase64URL(components[0])
+        else { return }
+
+        let roomID = components[2]
+
+        if let server = savedServers.first(where: { $0.url == serverURL }) {
+            if !server.token.isEmpty {
+                pendingDeepLink = DeepLinkDestination(serverURL: serverURL, roomID: roomID)
+                await selectServer(server.id)
+            } else {
+                pendingDeepLink = DeepLinkDestination(serverURL: serverURL, roomID: roomID)
+                presentedSheet = .reAuth(serverURL: serverURL, serverName: server.name)
+            }
+        } else {
+            pendingDeepLink = DeepLinkDestination(serverURL: serverURL, roomID: roomID)
+            presentedSheet = .addServerWithURL(url: serverURL, serverName: nil)
+        }
+    }
+
+    private func decodeBase64URL(_ string: String) -> URL? {
+        var base64 = string
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let remainder = base64.count % 4
+        if remainder > 0 {
+            base64 += String(repeating: "=", count: 4 - remainder)
+        }
+        guard let data = Data(base64Encoded: base64),
+              let urlString = String(data: data, encoding: .utf8)
+        else { return nil }
+        return URL(string: urlString)
     }
 
     public func handleScenePhase(_ phase: ScenePhase) {

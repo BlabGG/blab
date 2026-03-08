@@ -19,8 +19,16 @@ final class AddServerFormState {
 
 struct AddServerView: View {
     let model: AppModel
+    let prefilledURL: URL?
+    let prefilledServerName: String?
     @State private var form = AddServerFormState()
     @Environment(\.dismiss) private var dismiss
+
+    init(model: AppModel, prefilledURL: URL? = nil, prefilledServerName: String? = nil) {
+        self.model = model
+        self.prefilledURL = prefilledURL
+        self.prefilledServerName = prefilledServerName
+    }
 
     var body: some View {
         Group {
@@ -31,6 +39,18 @@ struct AddServerView: View {
                 authStep
             }
         }
+        .onAppear {
+            if let prefilledURL {
+                form.serverURL = prefilledURL.absoluteString
+                form.serverName = prefilledServerName ?? prefilledURL.host ?? "Server"
+                form.step = .auth
+            }
+        }
+    }
+
+    private var isReAuth: Bool {
+        guard let prefilledURL else { return false }
+        return model.savedServers.contains { $0.url == prefilledURL }
     }
 
     private var urlStep: some View {
@@ -133,9 +153,13 @@ struct AddServerView: View {
         .navigationTitle(form.serverName)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Back") {
-                    form.step = .url
-                    form.error = nil
+                if prefilledURL != nil {
+                    Button("Cancel") { dismiss() }
+                } else {
+                    Button("Back") {
+                        form.step = .url
+                        form.error = nil
+                    }
                 }
             }
         }
@@ -171,13 +195,23 @@ struct AddServerView: View {
         form.error = nil
 
         do {
-            try await model.authenticate(
-                url: url,
-                serverName: form.serverName,
-                username: form.username,
-                password: form.password,
-                mode: form.mode
-            )
+            if isReAuth {
+                try await model.reAuthenticate(
+                    url: url,
+                    serverName: form.serverName,
+                    username: form.username,
+                    password: form.password,
+                    mode: form.mode
+                )
+            } else {
+                try await model.authenticate(
+                    url: url,
+                    serverName: form.serverName,
+                    username: form.username,
+                    password: form.password,
+                    mode: form.mode
+                )
+            }
         } catch let error as APIError {
             switch error {
             case .httpError(statusCode: 409, _):
