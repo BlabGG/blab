@@ -7,6 +7,7 @@ struct MessageRow: View {
     var rooms: [Room] = []
     var currentUserID: String = ""
     var emojis: [Emoji] = []
+    var emojiImageCache: EmojiImageCache?
     var onToggleReaction: ((String) -> Void)?
     var onAddReaction: (() -> Void)?
 
@@ -39,12 +40,43 @@ struct MessageRow: View {
         )
     }
 
+    private enum ContentSegment {
+        case text(String)
+        case emoji(String) // emoji name without colons
+    }
+
     private var renderedContent: Text {
+        let segments = parseSegments(message.content)
+
+        // Fast path: no custom emojis found, use existing markdown+mention rendering
+        if segments.count == 1, case .text = segments[0] {
+            return renderMarkdownText(message.content)
+        }
+
+        var result = Text("")
+        for segment in segments {
+            switch segment {
+            case .text(let string):
+                if !string.isEmpty {
+                    result = result + renderMarkdownText(string)
+                }
+            case .emoji(let name):
+                if let emojiText = emojiImageCache?.emojiText(named: name) {
+                    result = result + emojiText
+                } else {
+                    result = result + Text(":\(name):")
+                }
+            }
+        }
+        return result
+    }
+
+    private func renderMarkdownText(_ string: String) -> Text {
         guard var attributed = try? AttributedString(
-            markdown: message.content,
+            markdown: string,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         ) else {
-            return Text(message.content)
+            return Text(string)
         }
 
         let validUsernames = Set(users.map(\.username))
@@ -54,6 +86,63 @@ struct MessageRow: View {
         styleMentions(in: &attributed, prefix: "#", validNames: validChannelNames)
 
         return Text(attributed)
+    }
+
+    private func parseSegments(_ content: String) -> [ContentSegment] {
+        let emojiNames = Set(emojis.map(\.name))
+        guard !emojiNames.isEmpty else { return [.text(content)] }
+
+        var segments: [ContentSegment] = []
+        var current = content.startIndex
+
+        while let colonStart = content[current...].firstIndex(of: ":") {
+            let nameStart = content.index(after: colonStart)
+            guard nameStart < content.endIndex else { break }
+
+            // Scan for valid emoji name characters
+            var nameEnd = nameStart
+            while nameEnd < content.endIndex {
+                let c = content[nameEnd]
+                if c.isLetter || c.isNumber || c == "_" || c == "-" {
+                    nameEnd = content.index(after: nameEnd)
+                } else {
+                    break
+                }
+            }
+
+            // Must have at least one char and a closing colon
+            if nameEnd > nameStart, nameEnd < content.endIndex, content[nameEnd] == ":" {
+                let name = String(content[nameStart..<nameEnd])
+                if emojiNames.contains(name) {
+                    // Emit preceding text
+                    if current < colonStart {
+                        segments.append(.text(String(content[current..<colonStart])))
+                    }
+                    segments.append(.emoji(name))
+                    current = content.index(after: nameEnd)
+                    continue
+                }
+            }
+
+            // Not a valid emoji, advance past this colon
+            let next = content.index(after: colonStart)
+            if current < next {
+                segments.append(.text(String(content[current..<next])))
+            }
+            current = next
+        }
+
+        // Remaining text
+        if current < content.endIndex {
+            segments.append(.text(String(content[current...])))
+        }
+
+        // Coalesce: if no emoji segments were found, return single text
+        if segments.allSatisfy({ if case .text = $0 { return true } else { return false } }) {
+            return [.text(content)]
+        }
+
+        return segments
     }
 
     private func styleMentions(in attributed: inout AttributedString, prefix: String, validNames: Set<String>) {

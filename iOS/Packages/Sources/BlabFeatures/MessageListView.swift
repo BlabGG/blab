@@ -96,6 +96,7 @@ struct MessageListView: View {
                                         rooms: model.selectedBootstrap?.rooms ?? [],
                                         currentUserID: model.selectedServer?.userID ?? "",
                                         emojis: model.selectedBootstrap?.emojis ?? [],
+                                        emojiImageCache: model.emojiImageCache,
                                         onToggleReaction: { emoji in
                                             Task { await model.toggleReaction(emoji: emoji, messageID: message.id) }
                                         },
