@@ -18,7 +18,8 @@ let package = Package(
         .target(name: "BlabCore"),
         .target(
             name: "BlabUI",
-            dependencies: ["BlabCore"]
+            dependencies: ["BlabCore"],
+            resources: [.process("Resources")]
         ),
         .target(
             name: "BlabNet",
