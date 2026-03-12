@@ -14,6 +14,7 @@ public final class AppModel {
     public private(set) var route: AppRoute?
     public private(set) var isLoadingOlderMessages = false
     public private(set) var hasOlderMessages = false
+    public let emojiImageCache = EmojiImageCache()
     public var draftMessage = ""
     public var sendError: String? = nil
     public var presentedSheet: AppSheet?
@@ -43,6 +44,7 @@ public final class AppModel {
     ) {
         savedServers = servers
         bootstrapState = .loaded(bootstrap)
+        emojiImageCache.load(emojis: bootstrap.emojis)
         if let roomID, let serverID = servers.first?.id {
             route = .room(serverID: serverID, roomID: roomID)
         }
@@ -170,6 +172,7 @@ public final class AppModel {
         do {
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
             bootstrapState = .loaded(bootstrap)
+            emojiImageCache.load(emojis: bootstrap.emojis)
             route = .server(serverID: server.id)
             startGlobalEvents(server: server)
 
@@ -442,6 +445,7 @@ public final class AppModel {
                     do {
                         let bootstrap = try await dependencies.serverService.bootstrap(for: server)
                         bootstrapState = .loaded(bootstrap)
+                        emojiImageCache.load(emojis: bootstrap.emojis)
                     } catch {
                         // Keep existing state on reconnect-refetch failure
                     }
@@ -527,9 +531,11 @@ public final class AppModel {
             let emoji = Emoji(id: payload.id, name: payload.name, imageUrl: payload.url ?? "")
             if !bootstrap.emojis.contains(where: { $0.id == payload.id }) {
                 bootstrap.emojis.append(emoji)
+                emojiImageCache.load(emojis: bootstrap.emojis)
             }
         case .emojiDeleted(let payload):
             bootstrap.emojis.removeAll { $0.id == payload.emojiID }
+            emojiImageCache.load(emojis: bootstrap.emojis)
         case .roleCreated(let payload):
             let role = Role(id: payload.id, name: payload.name, color: payload.color ?? "", position: payload.position ?? 0)
             if !bootstrap.roles.contains(where: { $0.id == payload.id }) {
