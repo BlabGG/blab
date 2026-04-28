@@ -19,12 +19,18 @@ struct RoomRowView: View {
                     .padding(.vertical, 4)
                     .background(Capsule().fill(Color.red))
                     .foregroundStyle(.white)
-            } else if hasUnread {
+                    .accessibilityIdentifier("room-mention-count-\(room.id)")
+            } else if hasUnread && !isSelected {
                 Circle()
-                    .fill(.primary)
+                    .fill(.red)
                     .frame(width: 8, height: 8)
+                    .accessibilityElement()
+                    .accessibilityLabel("Unread")
+                    .accessibilityIdentifier("room-unread-dot-\(room.id)")
             }
         }
+        .accessibilityIdentifier("room-row-\(room.id)")
+        .accessibilityValue(accessibilityValue)
         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
         .opacity(room.type == .voice ? 0.5 : 1.0)
         .disabled(room.type == .voice)
@@ -36,6 +42,16 @@ struct RoomRowView: View {
         case .text: "number"
         case .dm: "person.crop.circle"
         }
+    }
+
+    private var accessibilityValue: String {
+        if unreadCount > 0 {
+            return "\(unreadCount) unread mentions"
+        }
+        if hasUnread && !isSelected {
+            return "Unread"
+        }
+        return "Read"
     }
 }
 

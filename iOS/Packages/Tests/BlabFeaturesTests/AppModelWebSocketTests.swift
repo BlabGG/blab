@@ -7,6 +7,8 @@ import BlabNet
 final class AppModelWebSocketTests: XCTestCase {
 
     private func makeModel(
+        bootstrap: ServerBootstrap = PreviewFixtures.bootstrap,
+        messagesByRoom: [String: [Message]] = PreviewFixtures.messagesByRoom,
         globalEvents: InMemoryGlobalEventsService = InMemoryGlobalEventsService(),
         roomEvents: InMemoryRoomEventsService = InMemoryRoomEventsService()
     ) -> (AppModel, InMemoryGlobalEventsService, InMemoryRoomEventsService) {
@@ -14,8 +16,8 @@ final class AppModelWebSocketTests: XCTestCase {
             environment: .preview,
             sessionStore: InMemorySessionStore(servers: [PreviewFixtures.savedServer]),
             serverService: InMemoryServerService(
-                bootstraps: [PreviewFixtures.savedServer.id: PreviewFixtures.bootstrap],
-                messagesByRoom: PreviewFixtures.messagesByRoom
+                bootstraps: [PreviewFixtures.savedServer.id: bootstrap],
+                messagesByRoom: messagesByRoom
             ),
             authService: InMemoryAuthService(),
             globalEventsService: globalEvents,
@@ -24,11 +26,17 @@ final class AppModelWebSocketTests: XCTestCase {
         return (AppModel(dependencies: deps), globalEvents, roomEvents)
     }
 
+    private func waitForEventStreams() async {
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+
     // MARK: - Global Events
 
     func testRoomCreatedAddsRoom() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         let newRoom = Room(id: "room_new", name: "new-room", type: .text, position: 5, categoryID: "cat_build", createdAt: .now)
         globalEvents.send(.event(.roomCreated(newRoom)))
@@ -46,6 +54,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testRoomDeletedRemovesRoom() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         globalEvents.send(.event(.roomDeleted(RoomDeletedPayload(roomID: "room_ios"))))
 
@@ -61,6 +70,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testCategoryCreatedAddsCategory() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         let newCat = Category(id: "cat_new", name: "New Cat", position: 5, isSystem: false, createdAt: .now)
         globalEvents.send(.event(.categoryCreated(newCat)))
@@ -77,6 +87,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testUserUpdatedMutatesUser() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         let updatedUser = User(id: "user_2", username: "alex_renamed", createdAt: .distantPast)
         globalEvents.send(.event(.userUpdated(updatedUser)))
@@ -94,6 +105,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testServerSettingsUpdated() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         let newSettings = ServerSettings(serverName: "Renamed Server", systemChannelID: "room_general")
         globalEvents.send(.event(.serverSettingsUpdated(newSettings)))
@@ -107,11 +119,81 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertEqual(bootstrap.serverSettings.serverName, "Renamed Server")
     }
 
+    func testGlobalNewMessageMarksInactiveRoomUnreadWithNumericIDs() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "1", latestMessageID: "1"),
+        ]
+        bootstrap.mentionCounts = [:]
+        let (model, globalEvents, _) = makeModel(bootstrap: bootstrap)
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "2",
+            userID: "user_2"
+        ))))
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.hasUnread(for: "room_general"))
+    }
+
+    func testGlobalOwnNewMessageDoesNotMarkReadRoomUnread() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "1", latestMessageID: "1"),
+        ]
+        bootstrap.mentionCounts = [:]
+        let (model, globalEvents, _) = makeModel(bootstrap: bootstrap)
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "2",
+            userID: "user_1"
+        ))))
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(model.hasUnread(for: "room_general"))
+    }
+
+    func testGlobalNewMessageInActiveRoomStaysRead() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "1", latestMessageID: "1"),
+        ]
+        bootstrap.mentionCounts = [:]
+        let (model, globalEvents, _) = makeModel(bootstrap: bootstrap)
+        await model.start()
+        await model.selectRoom("room_general")
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "8",
+            userID: "user_2",
+            mentions: ["user_1"]
+        ))))
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(model.hasUnread(for: "room_general"))
+        XCTAssertEqual(model.unreadCount(for: "room_general"), 0)
+    }
+
     // MARK: - Room Events
 
     func testNewMessageAppendsToTimeline() async {
         let (model, _, roomEvents) = makeModel()
         await model.start()
+        await model.selectRoom("room_general")
 
         // Let the room events task start and register its continuation
         await Task.yield()
@@ -135,6 +217,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testNewMessageDeduplicates() async {
         let (model, _, roomEvents) = makeModel()
         await model.start()
+        await model.selectRoom("room_general")
 
         guard case .loaded(let before) = model.timelineState else {
             return XCTFail("Expected loaded timeline")
@@ -163,6 +246,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testReactionUpdateModifiesMessage() async {
         let (model, _, roomEvents) = makeModel()
         await model.start()
+        await model.selectRoom("room_general")
 
         await Task.yield()
         try? await Task.sleep(for: .milliseconds(50))
@@ -183,6 +267,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testMessageDeletedRemovesFromTimeline() async {
         let (model, _, roomEvents) = makeModel()
         await model.start()
+        await model.selectRoom("room_general")
 
         await Task.yield()
         try? await Task.sleep(for: .milliseconds(50))
@@ -203,6 +288,7 @@ final class AppModelWebSocketTests: XCTestCase {
     func testReconnectTriggersBootstrapRefetch() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
+        await waitForEventStreams()
 
         globalEvents.send(.reconnected)
 
