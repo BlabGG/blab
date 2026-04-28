@@ -7,16 +7,18 @@ import BlabNet
 final class AppModelWebSocketTests: XCTestCase {
 
     private func makeModel(
+        servers: [SavedServer] = [PreviewFixtures.savedServer],
         bootstrap: ServerBootstrap = PreviewFixtures.bootstrap,
+        bootstraps: [String: ServerBootstrap]? = nil,
         messagesByRoom: [String: [Message]] = PreviewFixtures.messagesByRoom,
         globalEvents: InMemoryGlobalEventsService = InMemoryGlobalEventsService(),
         roomEvents: InMemoryRoomEventsService = InMemoryRoomEventsService()
     ) -> (AppModel, InMemoryGlobalEventsService, InMemoryRoomEventsService) {
         let deps = AppDependencies(
             environment: .preview,
-            sessionStore: InMemorySessionStore(servers: [PreviewFixtures.savedServer]),
+            sessionStore: InMemorySessionStore(servers: servers),
             serverService: InMemoryServerService(
-                bootstraps: [PreviewFixtures.savedServer.id: bootstrap],
+                bootstraps: bootstraps ?? [PreviewFixtures.savedServer.id: bootstrap],
                 messagesByRoom: messagesByRoom
             ),
             authService: InMemoryAuthService(),
@@ -29,6 +31,17 @@ final class AppModelWebSocketTests: XCTestCase {
     private func waitForEventStreams() async {
         await Task.yield()
         try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    private func secondaryServer() -> SavedServer {
+        SavedServer(
+            url: URL(string: "http://secondary.test")!,
+            name: "Secondary",
+            token: "secondary-token",
+            username: "dan",
+            userID: "user_1",
+            order: 1
+        )
     }
 
     // MARK: - Global Events
@@ -188,6 +201,143 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertEqual(model.unreadCount(for: "room_general"), 0)
     }
 
+    func testInactiveServerNewMessageShowsServerUnreadDot() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        let (model, globalEvents, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: PreviewFixtures.bootstrap,
+            ]
+        )
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "msg_8",
+            userID: "user_2"
+        ))), serverID: secondary.id)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.serverHasUnread(for: secondary))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 0)
+    }
+
+    func testInactiveServerMentionShowsServerMentionCount() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        let (model, globalEvents, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: PreviewFixtures.bootstrap,
+            ]
+        )
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "msg_8",
+            userID: "user_2",
+            mentions: ["user_1"]
+        ))), serverID: secondary.id)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.serverHasUnread(for: secondary))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 1)
+    }
+
+    func testInactiveServerOwnMessageDoesNotShowUnread() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        let (model, globalEvents, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: PreviewFixtures.bootstrap,
+            ]
+        )
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "msg_8",
+            userID: "user_1",
+            mentions: ["user_1"]
+        ))), serverID: secondary.id)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(model.serverHasUnread(for: secondary))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 0)
+    }
+
+    func testSelectingUnreadServerClearsServerUnreadState() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        let (model, globalEvents, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: PreviewFixtures.bootstrap,
+            ]
+        )
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.newMessage(NewMessageNotification(
+            roomID: "room_general",
+            msgID: "msg_8",
+            userID: "user_2",
+            mentions: ["user_1"]
+        ))), serverID: secondary.id)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 1)
+
+        await model.selectServer(secondary.id)
+
+        XCTAssertFalse(model.serverHasUnread(for: secondary))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 0)
+    }
+
+    func testInactiveServerReconnectRefetchesUnreadSummary() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        var secondaryBootstrap = PreviewFixtures.bootstrap
+        secondaryBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_2", latestMessageID: "msg_8"),
+        ]
+        secondaryBootstrap.mentionCounts = ["room_general": 2]
+        let (model, globalEvents, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: secondaryBootstrap,
+            ]
+        )
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.reconnected, serverID: secondary.id)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.serverHasUnread(for: secondary))
+        XCTAssertEqual(model.serverUnreadCount(for: secondary), 2)
+    }
+
     // MARK: - Room Events
 
     func testNewMessageAppendsToTimeline() async {
@@ -212,6 +362,34 @@ final class AppModelWebSocketTests: XCTestCase {
             return XCTFail("Expected loaded timeline")
         }
         XCTAssertTrue(messages.contains(where: { $0.id == "msg_ws_1" }))
+    }
+
+    func testRoomNewMessageClearsUnreadSeparatorForAnySender() async {
+        let (model, _, roomEvents) = makeModel()
+        await model.start()
+        await model.selectRoom("room_general")
+
+        XCTAssertEqual(model.unreadSeparatorAfterMessageID, "msg_2")
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(50))
+
+        let message = Message(
+            id: "msg_8",
+            roomID: "room_general",
+            userID: "user_2",
+            username: "alex",
+            content: "fresh context",
+            createdAt: .now
+        )
+
+        roomEvents.send(.event(.newMessage(message)))
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertNil(model.unreadSeparatorAfterMessageID)
+        XCTAssertFalse(model.showsUnreadSeparatorAtTimelineStart)
     }
 
     func testNewMessageDeduplicates() async {
