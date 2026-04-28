@@ -27,6 +27,7 @@ desktop/release/
 .env.local
 
 # IDE
+.claude/
 .vscode/
 .idea/
 *.swp
