@@ -31,6 +31,7 @@ struct MessageComposerView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.selectedRoom == nil || model.draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("send-message-button")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

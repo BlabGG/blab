@@ -38,6 +38,27 @@ public struct AppDependencies: Sendable {
             roomEventsService: InMemoryRoomEventsService()
         )
     }
+
+    public static func unreadUITestScaffold(environment: AppEnvironment) -> AppDependencies {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_2", latestMessageID: "msg_7"),
+            RoomUnread(roomID: "room_ios", lastReadMessageID: "msg_4", latestMessageID: "msg_4"),
+        ]
+        bootstrap.mentionCounts = [:]
+
+        return AppDependencies(
+            environment: environment,
+            sessionStore: InMemorySessionStore(servers: [PreviewFixtures.savedServer]),
+            serverService: InMemoryServerService(
+                bootstraps: [PreviewFixtures.savedServer.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        )
+    }
 }
 
 public enum AppRoute: Hashable, Sendable {

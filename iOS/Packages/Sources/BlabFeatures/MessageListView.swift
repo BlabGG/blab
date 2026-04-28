@@ -27,7 +27,11 @@ struct MessageListView: View {
         var seen = Set<String>()
         let unique = messages.filter { seen.insert($0.id).inserted }
 
-        guard let lastReadID = model.lastReadMessageID,
+        if model.showsUnreadSeparatorAtTimelineStart {
+            return [.unreadSeparator] + unique.map { .message($0) }
+        }
+
+        guard let lastReadID = model.unreadSeparatorAfterMessageID,
               let separatorIndex = unique.firstIndex(where: { $0.id == lastReadID }),
               separatorIndex < unique.count - 1
         else {
@@ -158,6 +162,8 @@ private struct UnreadSeparator: View {
                 .frame(height: 1)
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("unread-separator")
     }
 }
 

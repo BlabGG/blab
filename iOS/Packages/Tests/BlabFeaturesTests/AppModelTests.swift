@@ -32,6 +32,66 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.draftMessage.isEmpty)
     }
 
+    func testOpeningUnreadRoomPreservesUnreadSeparatorAnchorAndMarksRead() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        XCTAssertTrue(model.hasUnread(for: "room_general"))
+
+        await model.selectRoom("room_general")
+
+        XCTAssertEqual(model.unreadSeparatorAfterMessageID, "msg_2")
+        XCTAssertFalse(model.hasUnread(for: "room_general"))
+    }
+
+    func testSendingMessageClearsUnreadSeparator() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+        await model.selectRoom("room_general")
+
+        XCTAssertEqual(model.unreadSeparatorAfterMessageID, "msg_2")
+
+        model.draftMessage = "I am caught up here."
+        await model.sendDraft()
+
+        XCTAssertNil(model.unreadSeparatorAfterMessageID)
+        XCTAssertFalse(model.showsUnreadSeparatorAtTimelineStart)
+    }
+
+    func testOpeningUnreadRoomWithoutLastReadShowsSeparatorAtTimelineStart() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "", latestMessageID: "msg_7"),
+        ]
+        let server = PreviewFixtures.savedServer
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        XCTAssertTrue(model.hasUnread(for: "room_general"))
+
+        await model.selectRoom("room_general")
+
+        XCTAssertNil(model.unreadSeparatorAfterMessageID)
+        XCTAssertTrue(model.showsUnreadSeparatorAtTimelineStart)
+        XCTAssertFalse(model.hasUnread(for: "room_general"))
+
+        model.draftMessage = "Starting from the top."
+        await model.sendDraft()
+
+        XCTAssertNil(model.unreadSeparatorAfterMessageID)
+        XCTAssertFalse(model.showsUnreadSeparatorAtTimelineStart)
+    }
+
     func testStartRestoresActiveServer() async {
         let serverA = SavedServer(
             url: URL(string: "http://a.test")!,

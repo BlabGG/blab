@@ -14,6 +14,8 @@ public final class AppModel {
     public private(set) var route: AppRoute?
     public private(set) var isLoadingOlderMessages = false
     public private(set) var hasOlderMessages = false
+    public private(set) var unreadSeparatorAfterMessageID: String?
+    public private(set) var showsUnreadSeparatorAtTimelineStart = false
     public let emojiImageCache = EmojiImageCache()
     public var draftMessage = ""
     public var sendError: String? = nil
@@ -166,6 +168,8 @@ public final class AppModel {
         timelineState = .idle
         isLoadingOlderMessages = false
         hasOlderMessages = false
+        unreadSeparatorAfterMessageID = nil
+        showsUnreadSeparatorAtTimelineStart = false
         route = nil
         draftMessage = ""
 
@@ -180,9 +184,11 @@ public final class AppModel {
                 let targetRoomID = deep.roomID
                 pendingDeepLink = nil
                 if bootstrap.rooms.contains(where: { $0.id == targetRoomID }) || bootstrap.conversations.contains(where: { $0.room.id == targetRoomID }) {
+                    captureUnreadSeparatorAnchor(for: targetRoomID)
                     route = .room(serverID: server.id, roomID: targetRoomID)
                     await loadTimeline(for: targetRoomID, server: server)
                     startRoomEvents(server: server, roomID: targetRoomID)
+                    markCurrentRoomRead()
                 }
             }
         } catch let error as APIError where error.isUnauthorized {
@@ -208,6 +214,7 @@ public final class AppModel {
             return
         }
 
+        captureUnreadSeparatorAnchor(for: roomID)
         route = .room(serverID: server.id, roomID: roomID)
         await loadTimeline(for: roomID, server: server)
         startRoomEvents(server: server, roomID: roomID)
@@ -266,6 +273,7 @@ public final class AppModel {
             } else {
                 timelineState = .loaded([message])
             }
+            clearUnreadSeparator()
             draftMessage = ""
         } catch {
             sendError = error.localizedDescription
@@ -328,12 +336,19 @@ public final class AppModel {
         guard let bootstrap = selectedBootstrap,
               let position = bootstrap.readPositions.first(where: { $0.roomID == roomID })
         else { return false }
+        guard !position.latestMessageID.isEmpty else { return false }
+        if position.lastReadMessageID.isEmpty { return true }
         return extractMsgNumber(position.latestMessageID) > extractMsgNumber(position.lastReadMessageID)
     }
 
     private func extractMsgNumber(_ id: String) -> Int {
-        guard let underscoreIndex = id.lastIndex(of: "_") else { return 0 }
-        return Int(id[id.index(after: underscoreIndex)...]) ?? 0
+        let sequenceText: Substring
+        if id.hasPrefix("msg_"), let underscoreIndex = id.lastIndex(of: "_") {
+            sequenceText = id[id.index(after: underscoreIndex)...]
+        } else {
+            sequenceText = Substring(id)
+        }
+        return Int(sequenceText) ?? 0
     }
 
     public func toggleReaction(emoji: String, messageID: String) async {
@@ -364,23 +379,19 @@ public final class AppModel {
     public func markCurrentRoomRead() {
         guard let roomID,
               let server = selectedServer ?? savedServers.first,
-              case .loaded(var bootstrap) = bootstrapState,
-              let posIdx = bootstrap.readPositions.firstIndex(where: { $0.roomID == roomID })
+              case .loaded(var bootstrap) = bootstrapState
         else { return }
 
-        let latestID = bootstrap.readPositions[posIdx].latestMessageID
-        // Also use timeline's last message if newer
-        let effectiveLatestID: String
-        if case let .loaded(messages) = timelineState, let lastMsg = messages.last {
-            effectiveLatestID = extractMsgNumber(lastMsg.id) > extractMsgNumber(latestID) ? lastMsg.id : latestID
-        } else {
-            effectiveLatestID = latestID
+        let existingLatestID = bootstrap.readPositions.first(where: { $0.roomID == roomID })?.latestMessageID ?? ""
+        guard let effectiveLatestID = latestMessageID(for: roomID, existingLatestID: existingLatestID) else {
+            return
         }
 
-        bootstrap.readPositions[posIdx] = RoomUnread(
+        upsertReadPosition(
             roomID: roomID,
             lastReadMessageID: effectiveLatestID,
-            latestMessageID: effectiveLatestID
+            latestMessageID: effectiveLatestID,
+            in: &bootstrap
         )
         bootstrap.mentionCounts[roomID] = 0
         bootstrapState = .loaded(bootstrap)
@@ -390,6 +401,61 @@ public final class AppModel {
             try? await dependencies.serverService.markRoomRead(
                 roomID: roomID, lastReadMessageID: effectiveLatestID, server: server
             )
+        }
+    }
+
+    private func captureUnreadSeparatorAnchor(for roomID: String) {
+        unreadSeparatorAfterMessageID = nil
+        showsUnreadSeparatorAtTimelineStart = false
+
+        guard let bootstrap = selectedBootstrap,
+              let position = bootstrap.readPositions.first(where: { $0.roomID == roomID }),
+              !position.latestMessageID.isEmpty
+        else { return }
+
+        if position.lastReadMessageID.isEmpty {
+            showsUnreadSeparatorAtTimelineStart = true
+        } else if extractMsgNumber(position.latestMessageID) > extractMsgNumber(position.lastReadMessageID) {
+            unreadSeparatorAfterMessageID = position.lastReadMessageID
+        }
+    }
+
+    private func clearUnreadSeparator() {
+        unreadSeparatorAfterMessageID = nil
+        showsUnreadSeparatorAtTimelineStart = false
+    }
+
+    private func latestMessageID(for roomID: String, existingLatestID: String) -> String? {
+        var effectiveLatestID = existingLatestID
+        if case let .loaded(messages) = timelineState,
+           let lastMessage = messages.last(where: { $0.roomID == roomID }),
+           isMessageID(lastMessage.id, newerThan: effectiveLatestID) {
+            effectiveLatestID = lastMessage.id
+        }
+        return effectiveLatestID.isEmpty ? nil : effectiveLatestID
+    }
+
+    private func isMessageID(_ lhs: String, newerThan rhs: String) -> Bool {
+        guard !lhs.isEmpty else { return false }
+        guard !rhs.isEmpty else { return true }
+        return extractMsgNumber(lhs) > extractMsgNumber(rhs)
+    }
+
+    private func upsertReadPosition(
+        roomID: String,
+        lastReadMessageID: String,
+        latestMessageID: String,
+        in bootstrap: inout ServerBootstrap
+    ) {
+        let position = RoomUnread(
+            roomID: roomID,
+            lastReadMessageID: lastReadMessageID,
+            latestMessageID: latestMessageID
+        )
+        if let posIdx = bootstrap.readPositions.firstIndex(where: { $0.roomID == roomID }) {
+            bootstrap.readPositions[posIdx] = position
+        } else {
+            bootstrap.readPositions.append(position)
         }
     }
 
@@ -511,19 +577,43 @@ public final class AppModel {
         case .serverSettingsUpdated(let settings):
             bootstrap.serverSettings = settings
         case .newMessage(let notification):
-            // Update latestMessageID in readPositions
-            if let posIdx = bootstrap.readPositions.firstIndex(where: { $0.roomID == notification.roomID }) {
-                let pos = bootstrap.readPositions[posIdx]
-                bootstrap.readPositions[posIdx] = RoomUnread(
-                    roomID: pos.roomID,
-                    lastReadMessageID: pos.lastReadMessageID,
-                    latestMessageID: notification.msgID
-                )
+            let currentUserID = bootstrap.user.id
+            let isFromCurrentUser = notification.userID == currentUserID
+            let isCurrentRoom = notification.roomID == roomID
+            let existingPosition = bootstrap.readPositions.first { $0.roomID == notification.roomID }
+            let wasAlreadyUnread: Bool
+            if let existingPosition {
+                wasAlreadyUnread = !existingPosition.latestMessageID.isEmpty
+                    && (existingPosition.lastReadMessageID.isEmpty
+                        || extractMsgNumber(existingPosition.latestMessageID) > extractMsgNumber(existingPosition.lastReadMessageID))
+            } else {
+                wasAlreadyUnread = false
             }
-            if let mentions = notification.mentions, !mentions.isEmpty {
+
+            let shouldMarkRead = isCurrentRoom || (isFromCurrentUser && !wasAlreadyUnread)
+            upsertReadPosition(
+                roomID: notification.roomID,
+                lastReadMessageID: shouldMarkRead ? notification.msgID : (existingPosition?.lastReadMessageID ?? ""),
+                latestMessageID: notification.msgID,
+                in: &bootstrap
+            )
+
+            if isCurrentRoom {
+                bootstrap.mentionCounts[notification.roomID] = 0
+            } else if !isFromCurrentUser,
+                      notification.mentions?.contains(currentUserID) == true {
                 let current = bootstrap.mentionCounts[notification.roomID] ?? 0
-                bootstrap.mentionCounts[notification.roomID] = current + mentions.count
-                updateAppBadge()
+                bootstrap.mentionCounts[notification.roomID] = current + 1
+            }
+
+            if isCurrentRoom, let server = selectedServer ?? savedServers.first {
+                Task {
+                    try? await dependencies.serverService.markRoomRead(
+                        roomID: notification.roomID,
+                        lastReadMessageID: notification.msgID,
+                        server: server
+                    )
+                }
             }
         case .messageDeleted:
             break
@@ -581,6 +671,9 @@ public final class AppModel {
         }
 
         bootstrapState = .loaded(bootstrap)
+        if case .newMessage = event {
+            updateAppBadge()
+        }
     }
 
     private func applyRoomEvent(_ event: RoomEvent) {
@@ -590,6 +683,9 @@ public final class AppModel {
         case .newMessage(let message):
             if !messages.contains(where: { $0.id == message.id }) {
                 messages.append(message)
+                if message.userID == selectedBootstrap?.user.id {
+                    clearUnreadSeparator()
+                }
                 Task { @MainActor in markCurrentRoomRead() }
             }
         case .reactionUpdate(let messageID, let reactions):

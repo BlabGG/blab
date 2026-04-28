@@ -18,14 +18,19 @@ struct BlabApp: App {
         if let fontURL { CTFontManagerRegisterFontsForURL(fontURL, .process, nil) }
         #endif
         let environment = AppEnvironment.load()
-        let dependencies = AppDependencies(
-            environment: environment,
-            sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
-            serverService: LiveServerService(),
-            authService: LiveAuthService(),
-            globalEventsService: LiveGlobalEventsService(),
-            roomEventsService: LiveRoomEventsService()
-        )
+        let dependencies: AppDependencies
+        if ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] == "1" {
+            dependencies = .unreadUITestScaffold(environment: environment)
+        } else {
+            dependencies = AppDependencies(
+                environment: environment,
+                sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
+                serverService: LiveServerService(),
+                authService: LiveAuthService(),
+                globalEventsService: LiveGlobalEventsService(),
+                roomEventsService: LiveRoomEventsService()
+            )
+        }
         _model = State(initialValue: AppModel(dependencies: dependencies))
     }
 
