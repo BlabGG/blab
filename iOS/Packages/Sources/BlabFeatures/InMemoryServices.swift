@@ -92,23 +92,36 @@ public actor InMemoryServerService: ServerService {
 
 public final class InMemoryGlobalEventsService: GlobalEventsService, @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: AsyncStream<GlobalEventsOutput>.Continuation?
+    private var continuations: [String: AsyncStream<GlobalEventsOutput>.Continuation] = [:]
 
     public init() {}
 
     public func events(server: SavedServer) -> AsyncStream<GlobalEventsOutput> {
         let (stream, continuation) = AsyncStream.makeStream(of: GlobalEventsOutput.self)
         lock.lock()
-        self.continuation = continuation
+        continuations[server.id] = continuation
         lock.unlock()
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            self.lock.lock()
+            self.continuations[server.id] = nil
+            self.lock.unlock()
+        }
         return stream
     }
 
     public func send(_ output: GlobalEventsOutput) {
         lock.lock()
-        let cont = continuation
+        let continuations = Array(continuations.values)
         lock.unlock()
-        cont?.yield(output)
+        continuations.forEach { $0.yield(output) }
+    }
+
+    public func send(_ output: GlobalEventsOutput, serverID: String) {
+        lock.lock()
+        let continuation = continuations[serverID]
+        lock.unlock()
+        continuation?.yield(output)
     }
 }
 

@@ -5,6 +5,16 @@ import UserNotifications
 import BlabCore
 import BlabNet
 
+public struct ServerUnreadState: Equatable, Sendable {
+    public var hasUnread: Bool
+    public var mentionCount: Int
+
+    public init(hasUnread: Bool = false, mentionCount: Int = 0) {
+        self.hasUnread = hasUnread
+        self.mentionCount = mentionCount
+    }
+}
+
 @MainActor
 @Observable
 public final class AppModel {
@@ -16,6 +26,7 @@ public final class AppModel {
     public private(set) var hasOlderMessages = false
     public private(set) var unreadSeparatorAfterMessageID: String?
     public private(set) var showsUnreadSeparatorAtTimelineStart = false
+    public private(set) var serverUnreadStates: [String: ServerUnreadState] = [:]
     public let emojiImageCache = EmojiImageCache()
     public var draftMessage = ""
     public var sendError: String? = nil
@@ -24,6 +35,7 @@ public final class AppModel {
 
     private let dependencies: AppDependencies
     private var globalEventsTask: Task<Void, Never>?
+    private var inactiveGlobalEventsTasks: [String: Task<Void, Never>] = [:]
     private var roomEventsTask: Task<Void, Never>?
     private let pageSize = 50
     private var pendingDeepLink: DeepLinkDestination?
@@ -170,6 +182,7 @@ public final class AppModel {
         hasOlderMessages = false
         unreadSeparatorAfterMessageID = nil
         showsUnreadSeparatorAtTimelineStart = false
+        clearServerUnread(for: server.id)
         route = nil
         draftMessage = ""
 
@@ -179,6 +192,7 @@ public final class AppModel {
             emojiImageCache.load(emojis: bootstrap.emojis)
             route = .server(serverID: server.id)
             startGlobalEvents(server: server)
+            refreshInactiveServerEvents()
 
             if let deep = pendingDeepLink, deep.serverURL == server.url {
                 let targetRoomID = deep.roomID
@@ -332,6 +346,15 @@ public final class AppModel {
         selectedBootstrap?.mentionCounts[roomID] ?? 0
     }
 
+    public func serverUnreadCount(for server: SavedServer) -> Int {
+        serverUnreadStates[server.id]?.mentionCount ?? 0
+    }
+
+    public func serverHasUnread(for server: SavedServer) -> Bool {
+        guard server.id != serverID else { return false }
+        return serverUnreadStates[server.id]?.hasUnread == true
+    }
+
     public func hasUnread(for roomID: String) -> Bool {
         guard let bootstrap = selectedBootstrap,
               let position = bootstrap.readPositions.first(where: { $0.roomID == roomID })
@@ -461,7 +484,9 @@ public final class AppModel {
 
     private func updateAppBadge() {
         guard case let .loaded(bootstrap) = bootstrapState else { return }
-        let total = bootstrap.mentionCounts.values.reduce(0, +)
+        let activeMentions = bootstrap.mentionCounts.values.reduce(0, +)
+        let inactiveMentions = serverUnreadStates.values.reduce(0) { $0 + $1.mentionCount }
+        let total = activeMentions + inactiveMentions
         #if !os(macOS)
         Task {
             try? await UNUserNotificationCenter.current().setBadgeCount(total)
@@ -475,6 +500,7 @@ public final class AppModel {
             savedServers.removeAll { $0.url == server.url }
             savedServers.append(server)
             savedServers.sort { $0.order < $1.order }
+            refreshInactiveServerEvents()
             await selectServer(server.id)
         } catch {
             bootstrapState = .failed(error.localizedDescription)
@@ -484,13 +510,22 @@ public final class AppModel {
     public func removeServer(_ url: URL) async {
         do {
             try await dependencies.sessionStore.removeServer(url: url)
+            let removedIDs = savedServers.filter { $0.url == url }.map(\.id)
             savedServers.removeAll { $0.url == url }
+            for id in removedIDs {
+                serverUnreadStates[id] = nil
+                inactiveGlobalEventsTasks[id]?.cancel()
+                inactiveGlobalEventsTasks[id] = nil
+            }
             if selectedServer == nil, let first = savedServers.first {
                 await selectServer(first.id)
             } else if savedServers.isEmpty {
                 bootstrapState = .idle
                 timelineState = .idle
                 route = nil
+                refreshInactiveServerEvents()
+            } else {
+                refreshInactiveServerEvents()
             }
         } catch {
             bootstrapState = .failed(error.localizedDescription)
@@ -518,6 +553,75 @@ public final class AppModel {
                 }
             }
         }
+    }
+
+    private func refreshInactiveServerEvents() {
+        let activeServerID = serverID
+        let inactiveServers = savedServers.filter { $0.id != activeServerID && !$0.token.isEmpty }
+        let inactiveIDs = Set(inactiveServers.map(\.id))
+
+        let staleServerIDs = inactiveGlobalEventsTasks.keys.filter { !inactiveIDs.contains($0) }
+        for serverID in staleServerIDs {
+            inactiveGlobalEventsTasks[serverID]?.cancel()
+            inactiveGlobalEventsTasks[serverID] = nil
+        }
+
+        for server in inactiveServers where inactiveGlobalEventsTasks[server.id] == nil {
+            inactiveGlobalEventsTasks[server.id] = Task { [dependencies] in
+                for await output in dependencies.globalEventsService.events(server: server) {
+                    guard !Task.isCancelled else { return }
+                    switch output {
+                    case .event(let event):
+                        applyInactiveServerEvent(event, server: server)
+                    case .reconnected:
+                        do {
+                            let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+                            updateInactiveServerUnread(server: server, bootstrap: bootstrap)
+                        } catch {
+                            // Keep the existing server unread state if a background refetch fails.
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func clearServerUnread(for serverID: String) {
+        if serverUnreadStates[serverID] != nil {
+            serverUnreadStates[serverID] = nil
+            updateAppBadge()
+        }
+    }
+
+    private func applyInactiveServerEvent(_ event: ServerEvent, server: SavedServer) {
+        guard server.id != serverID else { return }
+        guard case .newMessage(let notification) = event else { return }
+        guard notification.userID != server.userID else { return }
+
+        var unread = serverUnreadStates[server.id] ?? ServerUnreadState()
+        unread.hasUnread = true
+        if notification.mentions?.contains(server.userID) == true {
+            unread.mentionCount += 1
+        }
+        serverUnreadStates[server.id] = unread
+        updateAppBadge()
+    }
+
+    private func updateInactiveServerUnread(server: SavedServer, bootstrap: ServerBootstrap) {
+        guard server.id != serverID else { return }
+
+        let hasUnread = bootstrap.readPositions.contains { position in
+            guard !position.latestMessageID.isEmpty else { return false }
+            if position.lastReadMessageID.isEmpty { return true }
+            return extractMsgNumber(position.latestMessageID) > extractMsgNumber(position.lastReadMessageID)
+        }
+        let mentionCount = bootstrap.mentionCounts.values.reduce(0, +)
+        if hasUnread || mentionCount > 0 {
+            serverUnreadStates[server.id] = ServerUnreadState(hasUnread: hasUnread, mentionCount: mentionCount)
+        } else {
+            serverUnreadStates[server.id] = nil
+        }
+        updateAppBadge()
     }
 
     private func startRoomEvents(server: SavedServer, roomID: String) {
@@ -683,9 +787,7 @@ public final class AppModel {
         case .newMessage(let message):
             if !messages.contains(where: { $0.id == message.id }) {
                 messages.append(message)
-                if message.userID == selectedBootstrap?.user.id {
-                    clearUnreadSeparator()
-                }
+                clearUnreadSeparator()
                 Task { @MainActor in markCurrentRoomRead() }
             }
         case .reactionUpdate(let messageID, let reactions):
@@ -740,6 +842,8 @@ public final class AppModel {
         try? await dependencies.authService.logout(url: server.url, token: server.token)
         globalEventsTask?.cancel()
         globalEventsTask = nil
+        inactiveGlobalEventsTasks.values.forEach { $0.cancel() }
+        inactiveGlobalEventsTasks = [:]
         roomEventsTask?.cancel()
         roomEventsTask = nil
         await removeServer(server.url)
@@ -818,12 +922,15 @@ public final class AppModel {
         case .background:
             globalEventsTask?.cancel()
             globalEventsTask = nil
+            inactiveGlobalEventsTasks.values.forEach { $0.cancel() }
+            inactiveGlobalEventsTasks = [:]
             roomEventsTask?.cancel()
             roomEventsTask = nil
         case .active:
             updateAppBadge()
             if let server = selectedServer {
                 startGlobalEvents(server: server)
+                refreshInactiveServerEvents()
                 if let roomID {
                     startRoomEvents(server: server, roomID: roomID)
                 }
