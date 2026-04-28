@@ -87,6 +87,14 @@ struct BlabAPITests {
             path: "/api/users",
             json: #"[{"id":"u1","username":"dan","createdAt":"\#(stubDate)"}]"#
         )
+        StubURLProtocol.register(
+            path: "/api/roles",
+            json: #"[{"id":"role_everyone","name":"@everyone","color":"","icon":"","position":0,"displaySeparately":false,"mentionable":false,"isSystem":true,"isEveryone":true,"permissions":{"manageChannels":false,"manageServerSettings":false,"manageRoles":false,"manageMessages":false,"manageEmojis":false},"createdAt":"\#(stubDate)"}]"#
+        )
+        StubURLProtocol.register(
+            path: "/api/emojis",
+            json: #"[{"id":"emoji_wave","name":"wave","imageUrl":"/emoji/wave.png","createdAt":"\#(stubDate)"}]"#
+        )
 
         let client = APIClient(
             baseURL: URL(string: "http://localhost:8080")!,
@@ -106,6 +114,10 @@ struct BlabAPITests {
         #expect(bootstrap.mentionCounts.isEmpty)
         #expect(bootstrap.serverSettings.serverName == "Test")
         #expect(bootstrap.users.count == 1)
+        #expect(bootstrap.roles.count == 1)
+        #expect(bootstrap.roles[0].name == "@everyone")
+        #expect(bootstrap.emojis.count == 1)
+        #expect(bootstrap.emojis[0].name == "wave")
     }
 
     @Test("listMessages sends before query param when provided")
