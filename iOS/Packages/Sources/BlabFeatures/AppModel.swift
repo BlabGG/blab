@@ -910,6 +910,39 @@ public final class AppModel {
 
         let roomID = components[2]
 
+        await handleRoomLink(serverURL: serverURL, roomID: roomID)
+    }
+
+    public func handleNotification(_ userInfo: [AnyHashable: Any]) async {
+        await handleNotification(
+            roomID: notificationRoomID(from: userInfo),
+            serverURL: notificationServerURLString(from: userInfo),
+            urlString: userInfo["url"] as? String
+        )
+    }
+
+    public func handleNotification(roomID: String?, serverURL: String?, urlString: String?) async {
+        if let urlString,
+           let url = URL(string: urlString),
+           url.scheme == "blab" {
+            await handleDeepLink(url)
+            return
+        }
+
+        guard let roomID, !roomID.isEmpty else { return }
+        if let serverURL = notificationServerURL(from: serverURL) {
+            await handleRoomLink(serverURL: serverURL, roomID: roomID)
+            return
+        }
+
+        if savedServers.count == 1, let server = savedServers.first {
+            await handleRoomLink(serverURL: server.url, roomID: roomID)
+        } else if let server = selectedServer {
+            await handleRoomLink(serverURL: server.url, roomID: roomID)
+        }
+    }
+
+    private func handleRoomLink(serverURL: URL, roomID: String) async {
         if let server = savedServers.first(where: { $0.url == serverURL }) {
             if !server.token.isEmpty {
                 pendingDeepLink = DeepLinkDestination(serverURL: serverURL, roomID: roomID)
@@ -922,6 +955,34 @@ public final class AppModel {
             pendingDeepLink = DeepLinkDestination(serverURL: serverURL, roomID: roomID)
             presentedSheet = .addServerWithURL(url: serverURL, serverName: nil)
         }
+    }
+
+    private func notificationRoomID(from userInfo: [AnyHashable: Any]) -> String? {
+        if let roomID = userInfo["roomId"] as? String, !roomID.isEmpty {
+            return roomID
+        }
+        if let roomID = userInfo["roomID"] as? String, !roomID.isEmpty {
+            return roomID
+        }
+        guard let urlString = userInfo["url"] as? String,
+              let url = URL(string: urlString, relativeTo: URL(string: "https://blab.invalid"))
+        else { return nil }
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard components.count >= 2, components[0] == "dm" else { return nil }
+        return components[1]
+    }
+
+    private func notificationServerURL(from userInfo: [AnyHashable: Any]) -> URL? {
+        notificationServerURL(from: notificationServerURLString(from: userInfo))
+    }
+
+    private func notificationServerURLString(from userInfo: [AnyHashable: Any]) -> String? {
+        (userInfo["serverUrl"] as? String) ?? (userInfo["serverURL"] as? String)
+    }
+
+    private func notificationServerURL(from raw: String?) -> URL? {
+        guard let raw, !raw.isEmpty else { return nil }
+        return URL(string: raw.trimmingCharacters(in: CharacterSet(charactersIn: "/").union(.whitespacesAndNewlines)))
     }
 
     private func decodeBase64URL(_ string: String) -> URL? {

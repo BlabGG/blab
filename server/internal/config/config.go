@@ -21,6 +21,7 @@ type Config struct {
 	APNSBundleID    string
 	APNSPrivateKey  string
 	APNSEnvironment string
+	PublicURL       string
 
 	DatabaseType  string // "sqlite" (default) or "mysql"
 	MySQLHost     string
@@ -67,6 +68,7 @@ func Load() *Config {
 		APNSBundleID:    getEnv("APNS_BUNDLE_ID", ""),
 		APNSPrivateKey:  getEnv("APNS_PRIVATE_KEY", ""),
 		APNSEnvironment: getEnv("APNS_ENVIRONMENT", "production"),
+		PublicURL:       getEnv("PUBLIC_URL", ""),
 
 		DatabaseType:  getEnv("DATABASE_TYPE", "sqlite"),
 		MySQLHost:     getEnv("MYSQL_HOST", "localhost"),

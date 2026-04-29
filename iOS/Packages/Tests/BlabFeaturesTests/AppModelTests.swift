@@ -363,6 +363,38 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.roomID, "room_general")
     }
 
+    func testNotificationTapRoutesToPayloadServerAndRoom() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = SavedServer(
+            url: URL(string: "https://secondary.test")!,
+            name: "Secondary", token: "secondary-token", username: "dan", userID: "user_1", order: 1
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [primary, secondary]),
+            serverService: InMemoryServerService(
+                bootstraps: [
+                    primary.id: PreviewFixtures.bootstrap,
+                    secondary.id: PreviewFixtures.bootstrap,
+                ],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        await model.handleNotification([
+            "serverUrl": secondary.url.absoluteString,
+            "roomId": "room_general",
+        ])
+
+        XCTAssertEqual(model.selectedServer?.id, secondary.id)
+        XCTAssertEqual(model.roomID, "room_general")
+    }
+
     func testDeepLinkToExpiredSessionPresentsReAuth() async {
         let server = SavedServer(
             url: URL(string: "http://expired.test")!,

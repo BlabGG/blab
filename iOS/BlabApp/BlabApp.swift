@@ -54,8 +54,35 @@ struct BlabApp: App {
     }
 }
 
-final class BlabAppDelegate: NSObject, UIApplicationDelegate {
-    weak var model: AppModel?
+final class BlabAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    private struct NotificationTapPayload: Sendable {
+        let url: String?
+        let roomID: String?
+        let serverURL: String?
+
+        init(userInfo: [AnyHashable: Any]) {
+            url = userInfo["url"] as? String
+            roomID = (userInfo["roomId"] as? String) ?? (userInfo["roomID"] as? String)
+            serverURL = (userInfo["serverUrl"] as? String) ?? (userInfo["serverURL"] as? String)
+        }
+    }
+
+    @MainActor
+    weak var model: AppModel? {
+        didSet {
+            deliverPendingNotification()
+        }
+    }
+    @MainActor
+    private var pendingNotificationPayload: NotificationTapPayload?
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
 
     func application(
         _ application: UIApplication,
@@ -82,6 +109,51 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate {
             UIApplication.shared.registerForRemoteNotifications()
         } catch {
             return
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .badge]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let payload = NotificationTapPayload(userInfo: response.notification.request.content.userInfo)
+        await MainActor.run {
+            handleNotificationPayload(payload)
+        }
+    }
+
+    @MainActor
+    private func handleNotificationPayload(_ payload: NotificationTapPayload) {
+        guard let model else {
+            pendingNotificationPayload = payload
+            return
+        }
+        Task {
+            await model.handleNotification(
+                roomID: payload.roomID,
+                serverURL: payload.serverURL,
+                urlString: payload.url
+            )
+        }
+    }
+
+    @MainActor
+    private func deliverPendingNotification() {
+        guard let model, let payload = pendingNotificationPayload else { return }
+        pendingNotificationPayload = nil
+        Task {
+            await model.handleNotification(
+                roomID: payload.roomID,
+                serverURL: payload.serverURL,
+                urlString: payload.url
+            )
         }
     }
 
