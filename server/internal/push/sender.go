@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -54,6 +55,9 @@ type Sender struct {
 	vapidPrivKey  string
 	apnsConfig    APNSConfig
 	apnsKey       *ecdsa.PrivateKey
+	apnsTokenMu   sync.Mutex
+	apnsToken     string
+	apnsTokenIAT  time.Time
 	httpClient    *http.Client
 }
 
@@ -272,11 +276,15 @@ func (s *Sender) sendAPNS(sub store.PushSubscription, payload Payload, badge int
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	reason := apnsErrorReason(body)
 	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusGone {
 		_ = s.subscriptions.DeleteAPNS(sub.DeviceToken, sub.APNSEnvironment)
 	}
+	if reason == "ExpiredProviderToken" || reason == "InvalidProviderToken" {
+		s.invalidateAPNSToken()
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		slog.Warn("push: apns non-success", "status", resp.StatusCode, "reason", apnsErrorReason(body), "apns_id", resp.Header.Get("apns-id"))
+		slog.Warn("push: apns non-success", "status", resp.StatusCode, "reason", reason, "apns_id", resp.Header.Get("apns-id"))
 	}
 }
 
@@ -291,13 +299,34 @@ func (s *Sender) apnsAuthToken() (string, error) {
 	if s.apnsKey == nil {
 		return "", errors.New("apns private key is not configured")
 	}
+	s.apnsTokenMu.Lock()
+	defer s.apnsTokenMu.Unlock()
+
+	if s.apnsToken != "" && time.Since(s.apnsTokenIAT) < 50*time.Minute {
+		return s.apnsToken, nil
+	}
+
+	now := time.Now()
 	claims := jwt.MapClaims{
 		"iss": s.apnsConfig.TeamID,
-		"iat": time.Now().Unix(),
+		"iat": now.Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	token.Header["kid"] = s.apnsConfig.KeyID
-	return token.SignedString(s.apnsKey)
+	signed, err := token.SignedString(s.apnsKey)
+	if err != nil {
+		return "", err
+	}
+	s.apnsToken = signed
+	s.apnsTokenIAT = now
+	return signed, nil
+}
+
+func (s *Sender) invalidateAPNSToken() {
+	s.apnsTokenMu.Lock()
+	defer s.apnsTokenMu.Unlock()
+	s.apnsToken = ""
+	s.apnsTokenIAT = time.Time{}
 }
 
 type apnsAlert struct {
