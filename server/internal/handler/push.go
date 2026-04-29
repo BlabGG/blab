@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	authmw "github.com/dlett/blab/server/internal/middleware"
 	"github.com/dlett/blab/server/internal/store"
@@ -11,10 +12,11 @@ import (
 type PushHandler struct {
 	subscriptions store.PushSubscriptionStore
 	vapidPubKey   string
+	apnsEnabled   bool
 }
 
-func NewPushHandler(subs store.PushSubscriptionStore, vapidPubKey string) *PushHandler {
-	return &PushHandler{subscriptions: subs, vapidPubKey: vapidPubKey}
+func NewPushHandler(subs store.PushSubscriptionStore, vapidPubKey string, apnsEnabled bool) *PushHandler {
+	return &PushHandler{subscriptions: subs, vapidPubKey: vapidPubKey, apnsEnabled: apnsEnabled}
 }
 
 func (h *PushHandler) GetVAPIDKey(w http.ResponseWriter, r *http.Request) {
@@ -40,12 +42,87 @@ func (h *PushHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.subscriptions.Save(user.ID, req.Endpoint, req.Keys.P256dh, req.Keys.Auth); err != nil {
+	if err := h.subscriptions.SaveWeb(user.ID, req.Endpoint, req.Keys.P256dh, req.Keys.Auth); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save subscription")
 		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *PushHandler) RegisterAPNSToken(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+	if !h.apnsEnabled {
+		writeError(w, http.StatusServiceUnavailable, "apns is not configured")
+		return
+	}
+
+	var req struct {
+		Token       string `json:"token"`
+		Environment string `json:"environment"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	token := strings.ToLower(strings.TrimSpace(req.Token))
+	environment := normalizeAPNSEnvironment(req.Environment)
+	if token == "" || environment == "" {
+		writeError(w, http.StatusBadRequest, "invalid apns token")
+		return
+	}
+
+	if err := h.subscriptions.SaveAPNS(user.ID, token, environment); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to save apns token")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *PushHandler) UnregisterAPNSToken(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r.Context())
+	if user == nil {
+		writeError(w, http.StatusUnauthorized, "not authenticated")
+		return
+	}
+
+	var req struct {
+		Token       string `json:"token"`
+		Environment string `json:"environment"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	token := strings.ToLower(strings.TrimSpace(req.Token))
+	environment := normalizeAPNSEnvironment(req.Environment)
+	if token == "" || environment == "" {
+		writeError(w, http.StatusBadRequest, "invalid apns token")
+		return
+	}
+
+	if err := h.subscriptions.DeleteAPNS(token, environment); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to delete apns token")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func normalizeAPNSEnvironment(environment string) string {
+	switch strings.ToLower(strings.TrimSpace(environment)) {
+	case "sandbox", "development":
+		return "sandbox"
+	case "production", "prod":
+		return "production"
+	default:
+		return ""
+	}
 }
 
 func (h *PushHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {

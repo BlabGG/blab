@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	authmw "github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/internal/push"
 	"github.com/dlett/blab/server/internal/store"
 )
 
@@ -17,10 +18,11 @@ type ReadPositionHandler struct {
 	roomStore    store.RoomStore
 	messageStore store.MessageStore
 	convStore    store.ConversationStore
+	pushSender   *push.Sender
 }
 
-func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms store.MessageStore, cs store.ConversationStore) *ReadPositionHandler {
-	return &ReadPositionHandler{store: s, roomStore: rs, messageStore: ms, convStore: cs}
+func NewReadPositionHandler(s store.ReadPositionStore, rs store.RoomStore, ms store.MessageStore, cs store.ConversationStore, ps *push.Sender) *ReadPositionHandler {
+	return &ReadPositionHandler{store: s, roomStore: rs, messageStore: ms, convStore: cs, pushSender: ps}
 }
 
 func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +122,9 @@ func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID, lastReadSeq); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to set read position")
 		return
+	}
+	if h.pushSender != nil {
+		go h.pushSender.SendBadgeToUser(user.ID)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

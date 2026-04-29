@@ -38,6 +38,9 @@ public final class AppModel {
     private var roomEventsTask: Task<Void, Never>?
     private let pageSize = 50
     private var pendingDeepLink: DeepLinkDestination?
+    private var apnsDeviceToken: String?
+    private var apnsEnvironment = "production"
+    private var registeredAPNSTokens: Set<String> = []
 
     private struct DeepLinkDestination {
         let serverURL: URL
@@ -161,6 +164,7 @@ public final class AppModel {
         do {
             let servers = try await dependencies.sessionStore.loadSavedServers().sorted { $0.order < $1.order }
             savedServers = servers
+            registerAPNSTokenForSavedServers()
             guard !servers.isEmpty else {
                 return
             }
@@ -504,6 +508,7 @@ public final class AppModel {
             savedServers.removeAll { $0.url == server.url }
             savedServers.append(server)
             savedServers.sort { $0.order < $1.order }
+            registerAPNSToken(for: server)
             refreshInactiveServerEvents()
             await selectServer(server.id)
         } catch {
@@ -513,6 +518,9 @@ public final class AppModel {
 
     public func removeServer(_ url: URL) async {
         do {
+            if let server = savedServers.first(where: { $0.url == url }) {
+                await unregisterAPNSToken(for: server)
+            }
             try await dependencies.sessionStore.removeServer(url: url)
             let removedIDs = savedServers.filter { $0.url == url }.map(\.id)
             savedServers.removeAll { $0.url == url }
@@ -850,6 +858,7 @@ public final class AppModel {
 
     public func logout() async {
         guard let server = selectedServer else { return }
+        await unregisterAPNSToken(for: server)
         try? await dependencies.authService.logout(url: server.url, token: server.token)
         globalEventsTask?.cancel()
         globalEventsTask = nil
@@ -884,6 +893,7 @@ public final class AppModel {
             savedServers[index].avatarURL = response.user.avatarURL
             let serverID = savedServers[index].id
             presentedSheet = nil
+            registerAPNSToken(for: savedServers[index])
             await selectServer(serverID)
         }
     }
@@ -939,6 +949,7 @@ public final class AppModel {
             roomEventsTask = nil
         case .active:
             updateAppBadge()
+            registerAPNSTokenForSavedServers()
             if let server = selectedServer {
                 startGlobalEvents(server: server)
                 refreshInactiveServerEvents()
@@ -949,6 +960,46 @@ public final class AppModel {
         default:
             break
         }
+    }
+
+    public func setAPNSDeviceToken(_ token: String, environment: String) {
+        apnsDeviceToken = token.lowercased()
+        apnsEnvironment = environment
+        registerAPNSTokenForSavedServers()
+    }
+
+    private func registerAPNSTokenForSavedServers() {
+        for server in savedServers where !server.token.isEmpty {
+            registerAPNSToken(for: server)
+        }
+    }
+
+    private func registerAPNSToken(for server: SavedServer) {
+        guard let token = apnsDeviceToken, !token.isEmpty, !server.token.isEmpty else { return }
+        let key = apnsRegistrationKey(server: server, token: token, environment: apnsEnvironment)
+        guard !registeredAPNSTokens.contains(key) else { return }
+        registeredAPNSTokens.insert(key)
+
+        Task { [dependencies, token, apnsEnvironment, server] in
+            do {
+                try await dependencies.serverService.registerAPNSDeviceToken(token, environment: apnsEnvironment, server: server)
+            } catch {
+                await MainActor.run {
+                    _ = self.registeredAPNSTokens.remove(key)
+                }
+            }
+        }
+    }
+
+    private func unregisterAPNSToken(for server: SavedServer) async {
+        guard let token = apnsDeviceToken, !token.isEmpty, !server.token.isEmpty else { return }
+        let key = apnsRegistrationKey(server: server, token: token, environment: apnsEnvironment)
+        registeredAPNSTokens.remove(key)
+        try? await dependencies.serverService.unregisterAPNSDeviceToken(token, environment: apnsEnvironment, server: server)
+    }
+
+    private func apnsRegistrationKey(server: SavedServer, token: String, environment: String) -> String {
+        "\(server.url.absoluteString)|\(environment)|\(token)"
     }
 
     private func firstPrimaryRoom(in bootstrap: ServerBootstrap) -> Room? {

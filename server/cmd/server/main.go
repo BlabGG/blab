@@ -25,6 +25,7 @@ import (
 	"github.com/dlett/blab/server/internal/config"
 	"github.com/dlett/blab/server/internal/handler"
 	"github.com/dlett/blab/server/internal/hub"
+	"github.com/dlett/blab/server/internal/push"
 	"github.com/dlett/blab/server/internal/storage"
 	"github.com/dlett/blab/server/internal/store"
 	"github.com/dlett/blab/server/pkg/app"
@@ -199,6 +200,13 @@ func main() {
 			RateLimitEnabled: cfg.RateLimitEnabled,
 			VAPIDPublicKey:   cfg.VAPIDPublicKey,
 			VAPIDPrivateKey:  cfg.VAPIDPrivateKey,
+			APNS: push.APNSConfig{
+				KeyID:       cfg.APNSKeyID,
+				TeamID:      cfg.APNSTeamID,
+				BundleID:    cfg.APNSBundleID,
+				PrivateKey:  cfg.APNSPrivateKey,
+				Environment: cfg.APNSEnvironment,
+			},
 		},
 	})
 	if err != nil {

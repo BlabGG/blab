@@ -28,4 +28,14 @@ public struct LiveServerService: ServerService {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         try await api.markRoomRead(roomID: roomID, lastReadMessageID: lastReadMessageID)
     }
+
+    public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.registerAPNSDeviceToken(token, environment: environment)
+    }
+
+    public func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.unregisterAPNSDeviceToken(token, environment: environment)
+    }
 }

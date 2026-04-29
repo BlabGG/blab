@@ -88,6 +88,10 @@ public actor InMemoryServerService: ServerService {
     }
 
     public func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {}
+
+    public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
+
+    public func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 }
 
 public final class InMemoryGlobalEventsService: GlobalEventsService, @unchecked Sendable {
