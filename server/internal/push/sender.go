@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -270,11 +271,12 @@ func (s *Sender) sendAPNS(sub store.PushSubscription, payload Payload, badge int
 		return
 	}
 	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusGone {
 		_ = s.subscriptions.DeleteAPNS(sub.DeviceToken, sub.APNSEnvironment)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		slog.Warn("push: apns non-success", "status", resp.StatusCode)
+		slog.Warn("push: apns non-success", "status", resp.StatusCode, "reason", apnsErrorReason(body), "apns_id", resp.Header.Get("apns-id"))
 	}
 }
 
@@ -330,6 +332,16 @@ func apnsPayloadFor(payload Payload, badge int) apnsPayload {
 		out.APS.Sound = "default"
 	}
 	return out
+}
+
+func apnsErrorReason(body []byte) string {
+	var payload struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(body, &payload); err == nil && payload.Reason != "" {
+		return payload.Reason
+	}
+	return strings.TrimSpace(string(body))
 }
 
 func parseAPNSPrivateKey(raw string) (*ecdsa.PrivateKey, error) {
