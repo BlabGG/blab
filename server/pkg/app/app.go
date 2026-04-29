@@ -37,13 +37,15 @@ const (
 	messageRateBurst = 10
 )
 
+type APNSConfig = push.APNSConfig
+
 // Config holds settings that do not map to an external dependency.
 type Config struct {
 	DatabaseType     string // "sqlite" or "mysql"
 	RateLimitEnabled bool
 	VAPIDPublicKey   string
 	VAPIDPrivateKey  string
-	APNS             push.APNSConfig
+	APNS             APNSConfig
 }
 
 // Deps contains all external dependencies needed to construct the blab HTTP handler.
