@@ -47,7 +47,7 @@ public actor InMemorySessionStore: SessionStore {
 }
 
 public actor InMemoryServerService: ServerService {
-    private let bootstraps: [String: ServerBootstrap]
+    private var bootstraps: [String: ServerBootstrap]
     private var messagesByServerAndRoom: [String: [String: [Message]]]
 
     public init(bootstraps: [String: ServerBootstrap], messagesByRoom: [String: [Message]]) {
@@ -62,6 +62,10 @@ public actor InMemoryServerService: ServerService {
             throw CocoaError(.fileNoSuchFile)
         }
         return bootstrap
+    }
+
+    public func setBootstrap(_ bootstrap: ServerBootstrap, for serverID: String) {
+        bootstraps[serverID] = bootstrap
     }
 
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {

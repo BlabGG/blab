@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import BlabCore
 import BlabNet
 @testable import BlabFeatures
@@ -90,6 +91,46 @@ final class AppModelTests: XCTestCase {
 
         XCTAssertNil(model.unreadSeparatorAfterMessageID)
         XCTAssertFalse(model.showsUnreadSeparatorAtTimelineStart)
+    }
+
+    func testBecomingActiveRefreshesUnreadState() async {
+        let server = PreviewFixtures.savedServer
+        var readBootstrap = PreviewFixtures.bootstrap
+        readBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_3", latestMessageID: "msg_3"),
+        ]
+        readBootstrap.mentionCounts = [:]
+
+        var unreadBootstrap = PreviewFixtures.bootstrap
+        unreadBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_3", latestMessageID: "msg_8"),
+        ]
+        unreadBootstrap.mentionCounts = ["room_general": 1]
+
+        let serverService = InMemoryServerService(
+            bootstraps: [server.id: readBootstrap],
+            messagesByRoom: PreviewFixtures.messagesByRoom
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: serverService,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        XCTAssertFalse(model.hasUnread(for: "room_general"))
+        XCTAssertEqual(model.unreadCount(for: "room_general"), 0)
+
+        await serverService.setBootstrap(unreadBootstrap, for: server.id)
+        model.handleScenePhase(.active)
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.hasUnread(for: "room_general"))
+        XCTAssertEqual(model.unreadCount(for: "room_general"), 1)
     }
 
     func testStartRestoresActiveServer() async {

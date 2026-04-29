@@ -948,17 +948,35 @@ public final class AppModel {
             roomEventsTask?.cancel()
             roomEventsTask = nil
         case .active:
-            updateAppBadge()
             registerAPNSTokenForSavedServers()
             if let server = selectedServer {
-                startGlobalEvents(server: server)
-                refreshInactiveServerEvents()
-                if let roomID {
-                    startRoomEvents(server: server, roomID: roomID)
+                Task {
+                    await refreshSelectedServerAfterActivation(server)
                 }
+            } else {
+                updateAppBadge()
             }
         default:
             break
+        }
+    }
+
+    private func refreshSelectedServerAfterActivation(_ server: SavedServer) async {
+        do {
+            let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+            guard selectedServer?.id == server.id else { return }
+            bootstrapState = .loaded(bootstrap)
+            emojiImageCache.load(emojis: bootstrap.emojis)
+        } catch {
+            // Keep existing state; restarted sockets can still recover via reconnect.
+        }
+
+        guard selectedServer?.id == server.id else { return }
+        updateAppBadge()
+        startGlobalEvents(server: server)
+        refreshInactiveServerEvents()
+        if let roomID {
+            startRoomEvents(server: server, roomID: roomID)
         }
     }
 
