@@ -46,6 +46,7 @@ type Config struct {
 	VAPIDPublicKey   string
 	VAPIDPrivateKey  string
 	APNS             APNSConfig
+	PublicURL        string
 }
 
 // Deps contains all external dependencies needed to construct the blab HTTP handler.
@@ -104,7 +105,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		deps.Config.APNS,
 	)
 	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
-	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender)
+	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender, deps.Config.PublicURL)
 	conversationHandler := handler.NewConversationHandler(deps.DB.Conversation, deps.DB.Room, deps.DB.User, deps.GlobalHub)
 	mentionHandler := handler.NewMentionHandler(deps.DB.Mention)
 	eventsHandler := handler.NewEventsHandler(deps.GlobalHub)

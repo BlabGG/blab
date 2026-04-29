@@ -24,12 +24,13 @@ import (
 )
 
 type Payload struct {
-	Type   string `json:"type"`
-	Title  string `json:"title"`
-	Body   string `json:"body"`
-	RoomID string `json:"roomId"`
-	Tag    string `json:"tag"`
-	URL    string `json:"url"`
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	RoomID    string `json:"roomId"`
+	ServerURL string `json:"serverUrl"`
+	Tag       string `json:"tag"`
+	URL       string `json:"url"`
 }
 
 type APNSConfig struct {
@@ -341,20 +342,22 @@ type apnsAPS struct {
 }
 
 type apnsPayload struct {
-	APS    apnsAPS `json:"aps"`
-	Type   string  `json:"type,omitempty"`
-	RoomID string  `json:"roomId,omitempty"`
-	Tag    string  `json:"tag,omitempty"`
-	URL    string  `json:"url,omitempty"`
+	APS       apnsAPS `json:"aps"`
+	Type      string  `json:"type,omitempty"`
+	RoomID    string  `json:"roomId,omitempty"`
+	ServerURL string  `json:"serverUrl,omitempty"`
+	Tag       string  `json:"tag,omitempty"`
+	URL       string  `json:"url,omitempty"`
 }
 
 func apnsPayloadFor(payload Payload, badge int) apnsPayload {
 	out := apnsPayload{
-		APS:    apnsAPS{Badge: badge},
-		Type:   payload.Type,
-		RoomID: payload.RoomID,
-		Tag:    payload.Tag,
-		URL:    payload.URL,
+		APS:       apnsAPS{Badge: badge},
+		Type:      payload.Type,
+		RoomID:    payload.RoomID,
+		ServerURL: payload.ServerURL,
+		Tag:       payload.Tag,
+		URL:       payload.URL,
 	}
 	if payload.Title != "" || payload.Body != "" {
 		out.APS.Alert = &apnsAlert{Title: payload.Title, Body: payload.Body}

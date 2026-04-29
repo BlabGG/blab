@@ -49,10 +49,11 @@ type MessageHandler struct {
 	hub           hub.RoomBroadcaster
 	globalHub     hub.GlobalBroadcaster
 	pushSender    *push.Sender
+	serverURL     string
 }
 
-func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender) *MessageHandler {
-	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps}
+func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender, serverURL string) *MessageHandler {
+	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps, serverURL: strings.TrimRight(serverURL, "/")}
 }
 
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
@@ -257,12 +258,13 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 			}
 			if len(targets) > 0 {
 				h.pushSender.SendToUsers(targets, push.Payload{
-					Type:   "dm",
-					Title:  "Message from " + user.Username,
-					Body:   truncated,
-					RoomID: roomID,
-					Tag:    "dm-" + roomID,
-					URL:    "/dm/" + roomID,
+					Type:      "dm",
+					Title:     "Message from " + user.Username,
+					Body:      truncated,
+					RoomID:    roomID,
+					ServerURL: h.serverURL,
+					Tag:       "dm-" + roomID,
+					URL:       "/dm/" + roomID,
 				})
 			}
 		} else if len(mentionedUserIDs) > 0 {
@@ -274,12 +276,13 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 			}
 			if len(targets) > 0 {
 				h.pushSender.SendToUsers(targets, push.Payload{
-					Type:   "mention",
-					Title:  "Mentioned in #" + room.Name,
-					Body:   truncated,
-					RoomID: roomID,
-					Tag:    "mention-" + roomID,
-					URL:    "/channels/" + room.Name,
+					Type:      "mention",
+					Title:     "Mentioned in #" + room.Name,
+					Body:      truncated,
+					RoomID:    roomID,
+					ServerURL: h.serverURL,
+					Tag:       "mention-" + roomID,
+					URL:       "/channels/" + room.Name,
 				})
 			}
 		}

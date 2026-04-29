@@ -207,6 +207,7 @@ func main() {
 				PrivateKey:  cfg.APNSPrivateKey,
 				Environment: cfg.APNSEnvironment,
 			},
+			PublicURL: cfg.PublicURL,
 		},
 	})
 	if err != nil {
