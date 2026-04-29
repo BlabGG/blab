@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import SwiftUI
-import UserNotifications
 import BlabCore
 import BlabNet
 
@@ -191,6 +190,7 @@ public final class AppModel {
             bootstrapState = .loaded(bootstrap)
             emojiImageCache.load(emojis: bootstrap.emojis)
             route = .server(serverID: server.id)
+            updateAppBadge()
             startGlobalEvents(server: server)
             refreshInactiveServerEvents()
 
@@ -486,12 +486,16 @@ public final class AppModel {
         guard case let .loaded(bootstrap) = bootstrapState else { return }
         let activeMentions = bootstrap.mentionCounts.values.reduce(0, +)
         let inactiveMentions = serverUnreadStates.values.reduce(0) { $0 + $1.mentionCount }
-        let total = activeMentions + inactiveMentions
-        #if !os(macOS)
+        let totalMentions = activeMentions + inactiveMentions
+        let hasUnread = bootstrap.readPositions.contains { position in
+            guard !position.latestMessageID.isEmpty else { return false }
+            if position.lastReadMessageID.isEmpty { return true }
+            return extractMsgNumber(position.latestMessageID) > extractMsgNumber(position.lastReadMessageID)
+        } || serverUnreadStates.values.contains(where: \.hasUnread)
+        let badgeCount = totalMentions > 0 ? totalMentions : (hasUnread ? 1 : 0)
         Task {
-            try? await UNUserNotificationCenter.current().setBadgeCount(total)
+            try? await dependencies.appBadgeService.setBadgeCount(badgeCount)
         }
-        #endif
     }
 
     public func addServer(_ server: SavedServer) async {
@@ -568,6 +572,13 @@ public final class AppModel {
 
         for server in inactiveServers where inactiveGlobalEventsTasks[server.id] == nil {
             inactiveGlobalEventsTasks[server.id] = Task { [dependencies] in
+                do {
+                    let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+                    updateInactiveServerUnread(server: server, bootstrap: bootstrap)
+                } catch {
+                    // A later reconnect can refresh this inactive server's unread summary.
+                }
+
                 for await output in dependencies.globalEventsService.events(server: server) {
                     guard !Task.isCancelled else { return }
                     switch output {

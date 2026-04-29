@@ -5,6 +5,17 @@ import BlabNet
 
 @MainActor
 final class AppModelWebSocketTests: XCTestCase {
+    private actor TestAppBadgeService: AppBadgeService {
+        private var counts: [Int] = []
+
+        func setBadgeCount(_ count: Int) async throws {
+            counts.append(count)
+        }
+
+        func recordedCounts() -> [Int] {
+            counts
+        }
+    }
 
     private func makeModel(
         servers: [SavedServer] = [PreviewFixtures.savedServer],
@@ -12,7 +23,8 @@ final class AppModelWebSocketTests: XCTestCase {
         bootstraps: [String: ServerBootstrap]? = nil,
         messagesByRoom: [String: [Message]] = PreviewFixtures.messagesByRoom,
         globalEvents: InMemoryGlobalEventsService = InMemoryGlobalEventsService(),
-        roomEvents: InMemoryRoomEventsService = InMemoryRoomEventsService()
+        roomEvents: InMemoryRoomEventsService = InMemoryRoomEventsService(),
+        appBadgeService: AppBadgeService = TestAppBadgeService()
     ) -> (AppModel, InMemoryGlobalEventsService, InMemoryRoomEventsService) {
         let deps = AppDependencies(
             environment: .preview,
@@ -23,7 +35,8 @@ final class AppModelWebSocketTests: XCTestCase {
             ),
             authService: InMemoryAuthService(),
             globalEventsService: globalEvents,
-            roomEventsService: roomEvents
+            roomEventsService: roomEvents,
+            appBadgeService: appBadgeService
         )
         return (AppModel(dependencies: deps), globalEvents, roomEvents)
     }
@@ -42,6 +55,16 @@ final class AppModelWebSocketTests: XCTestCase {
             userID: "user_1",
             order: 1
         )
+    }
+
+    private func readBootstrap() -> ServerBootstrap {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_3", latestMessageID: "msg_3"),
+            RoomUnread(roomID: "room_ios", lastReadMessageID: "msg_4", latestMessageID: "msg_4"),
+        ]
+        bootstrap.mentionCounts = [:]
+        return bootstrap
     }
 
     // MARK: - Global Events
@@ -204,11 +227,12 @@ final class AppModelWebSocketTests: XCTestCase {
     func testInactiveServerNewMessageShowsServerUnreadDot() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
+        let secondaryBootstrap = readBootstrap()
         let (model, globalEvents, _) = makeModel(
             servers: [primary, secondary],
             bootstraps: [
                 primary.id: PreviewFixtures.bootstrap,
-                secondary.id: PreviewFixtures.bootstrap,
+                secondary.id: secondaryBootstrap,
             ]
         )
         await model.start()
@@ -230,11 +254,12 @@ final class AppModelWebSocketTests: XCTestCase {
     func testInactiveServerMentionShowsServerMentionCount() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
+        let secondaryBootstrap = readBootstrap()
         let (model, globalEvents, _) = makeModel(
             servers: [primary, secondary],
             bootstraps: [
                 primary.id: PreviewFixtures.bootstrap,
-                secondary.id: PreviewFixtures.bootstrap,
+                secondary.id: secondaryBootstrap,
             ]
         )
         await model.start()
@@ -257,11 +282,12 @@ final class AppModelWebSocketTests: XCTestCase {
     func testInactiveServerOwnMessageDoesNotShowUnread() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
+        let secondaryBootstrap = readBootstrap()
         let (model, globalEvents, _) = makeModel(
             servers: [primary, secondary],
             bootstraps: [
                 primary.id: PreviewFixtures.bootstrap,
-                secondary.id: PreviewFixtures.bootstrap,
+                secondary.id: secondaryBootstrap,
             ]
         )
         await model.start()
@@ -284,11 +310,12 @@ final class AppModelWebSocketTests: XCTestCase {
     func testSelectingUnreadServerClearsServerUnreadState() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
+        let secondaryBootstrap = readBootstrap()
         let (model, globalEvents, _) = makeModel(
             servers: [primary, secondary],
             bootstraps: [
                 primary.id: PreviewFixtures.bootstrap,
-                secondary.id: PreviewFixtures.bootstrap,
+                secondary.id: secondaryBootstrap,
             ]
         )
         await model.start()
@@ -336,6 +363,87 @@ final class AppModelWebSocketTests: XCTestCase {
 
         XCTAssertTrue(model.serverHasUnread(for: secondary))
         XCTAssertEqual(model.serverUnreadCount(for: secondary), 2)
+    }
+
+    func testAppBadgeCountsMentionsAcrossActiveAndInactiveServers() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        var primaryBootstrap = PreviewFixtures.bootstrap
+        primaryBootstrap.mentionCounts = ["room_general": 3]
+        var secondaryBootstrap = PreviewFixtures.bootstrap
+        secondaryBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_2", latestMessageID: "msg_8"),
+        ]
+        secondaryBootstrap.mentionCounts = ["room_general": 2]
+        let badgeService = TestAppBadgeService()
+        let (model, _, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: primaryBootstrap,
+                secondary.id: secondaryBootstrap,
+            ],
+            appBadgeService: badgeService
+        )
+
+        await model.start()
+        await waitForEventStreams()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        let counts = await badgeService.recordedCounts()
+        XCTAssertEqual(counts.last, 5)
+    }
+
+    func testAppBadgeShowsAttentionWhenUnreadExistsWithoutMentions() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        var primaryBootstrap = PreviewFixtures.bootstrap
+        primaryBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_3", latestMessageID: "msg_3"),
+        ]
+        primaryBootstrap.mentionCounts = [:]
+        var secondaryBootstrap = PreviewFixtures.bootstrap
+        secondaryBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_2", latestMessageID: "msg_8"),
+        ]
+        secondaryBootstrap.mentionCounts = [:]
+        let badgeService = TestAppBadgeService()
+        let (model, _, _) = makeModel(
+            servers: [primary, secondary],
+            bootstraps: [
+                primary.id: primaryBootstrap,
+                secondary.id: secondaryBootstrap,
+            ],
+            appBadgeService: badgeService
+        )
+
+        await model.start()
+        await waitForEventStreams()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        let counts = await badgeService.recordedCounts()
+        XCTAssertEqual(counts.last, 1)
+    }
+
+    func testAppBadgeClearsWhenNoMentionsOrUnreadRemain() async {
+        let primary = PreviewFixtures.savedServer
+        var primaryBootstrap = PreviewFixtures.bootstrap
+        primaryBootstrap.readPositions = [
+            RoomUnread(roomID: "room_general", lastReadMessageID: "msg_3", latestMessageID: "msg_3"),
+        ]
+        primaryBootstrap.mentionCounts = [:]
+        let badgeService = TestAppBadgeService()
+        let (model, _, _) = makeModel(
+            servers: [primary],
+            bootstrap: primaryBootstrap,
+            appBadgeService: badgeService
+        )
+
+        await model.start()
+        await waitForEventStreams()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        let counts = await badgeService.recordedCounts()
+        XCTAssertEqual(counts.last, 0)
     }
 
     // MARK: - Room Events

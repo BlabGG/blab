@@ -1,5 +1,51 @@
 import Foundation
+import UserNotifications
+#if canImport(UIKit)
+import UIKit
+#endif
 import BlabCore
+
+public protocol AppBadgeService: Sendable {
+    func setBadgeCount(_ count: Int) async throws
+}
+
+public actor LiveAppBadgeService: AppBadgeService {
+    private var hasRequestedAuthorization = false
+
+    public init() {}
+
+    public func setBadgeCount(_ count: Int) async throws {
+        #if !os(macOS)
+        let center = UNUserNotificationCenter.current()
+        if count > 0 {
+            try await requestBadgeAuthorizationIfNeeded(center: center)
+        }
+        let setBadgeError: Error?
+        do {
+            try await center.setBadgeCount(count)
+            setBadgeError = nil
+        } catch {
+            setBadgeError = error
+        }
+        await MainActor.run {
+            UIApplication.shared.applicationIconBadgeNumber = count
+        }
+        if let setBadgeError {
+            throw setBadgeError
+        }
+        #endif
+    }
+
+    #if !os(macOS)
+    private func requestBadgeAuthorizationIfNeeded(center: UNUserNotificationCenter) async throws {
+        let settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined && !hasRequestedAuthorization {
+            hasRequestedAuthorization = true
+            _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+    }
+    #endif
+}
 
 public struct AppDependencies: Sendable {
     public let environment: AppEnvironment
@@ -8,6 +54,7 @@ public struct AppDependencies: Sendable {
     public let authService: AuthService
     public let globalEventsService: GlobalEventsService
     public let roomEventsService: RoomEventsService
+    public let appBadgeService: AppBadgeService
 
     public init(
         environment: AppEnvironment,
@@ -15,7 +62,8 @@ public struct AppDependencies: Sendable {
         serverService: ServerService,
         authService: AuthService,
         globalEventsService: GlobalEventsService,
-        roomEventsService: RoomEventsService
+        roomEventsService: RoomEventsService,
+        appBadgeService: AppBadgeService = LiveAppBadgeService()
     ) {
         self.environment = environment
         self.sessionStore = sessionStore
@@ -23,6 +71,7 @@ public struct AppDependencies: Sendable {
         self.authService = authService
         self.globalEventsService = globalEventsService
         self.roomEventsService = roomEventsService
+        self.appBadgeService = appBadgeService
     }
 
     public static func localScaffold(environment: AppEnvironment) -> AppDependencies {
