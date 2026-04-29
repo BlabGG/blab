@@ -54,7 +54,7 @@ struct BlabApp: App {
     }
 }
 
-final class BlabAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     private struct NotificationTapPayload: Sendable {
         let url: String?
         let roomID: String?
@@ -112,21 +112,24 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         }
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .badge]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .badge])
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         let payload = NotificationTapPayload(userInfo: response.notification.request.content.userInfo)
-        await MainActor.run {
-            handleNotificationPayload(payload)
+        Task { @MainActor [weak self] in
+            self?.handleNotificationPayload(payload)
         }
+        completionHandler()
     }
 
     @MainActor
