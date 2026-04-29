@@ -43,6 +43,7 @@ type Config struct {
 	RateLimitEnabled bool
 	VAPIDPublicKey   string
 	VAPIDPrivateKey  string
+	APNS             push.APNSConfig
 }
 
 // Deps contains all external dependencies needed to construct the blab HTTP handler.
@@ -89,7 +90,17 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 
 	lastSeenDebouncer := authmw.NewLastSeenDebouncer(deps.DB.User, lastSeenDebounceInterval)
 
-	pushSender := push.NewSender(deps.DB.PushSubscription, deps.GlobalHub, deps.Config.VAPIDPublicKey, deps.Config.VAPIDPrivateKey)
+	pushSender := push.NewSender(
+		deps.DB.PushSubscription,
+		deps.DB.Room,
+		deps.DB.Message,
+		deps.DB.ReadPosition,
+		deps.DB.Mention,
+		deps.DB.Conversation,
+		deps.Config.VAPIDPublicKey,
+		deps.Config.VAPIDPrivateKey,
+		deps.Config.APNS,
+	)
 	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
 	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender)
 	conversationHandler := handler.NewConversationHandler(deps.DB.Conversation, deps.DB.Room, deps.DB.User, deps.GlobalHub)
@@ -104,9 +115,9 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	avatarHandler := handler.NewAvatarHandler(deps.DB.User, deps.Storage, deps.GlobalHub)
 	emojiHandler := handler.NewEmojiHandler(deps.DB.Emoji, deps.DB.Role, deps.Storage, deps.GlobalHub)
 	volumePrefsHandler := handler.NewVolumePrefsHandler(deps.DB.VolumePrefs)
-	readPositionHandler := handler.NewReadPositionHandler(deps.DB.ReadPosition, deps.DB.Room, deps.DB.Message, deps.DB.Conversation)
+	readPositionHandler := handler.NewReadPositionHandler(deps.DB.ReadPosition, deps.DB.Room, deps.DB.Message, deps.DB.Conversation, pushSender)
 	linkPreviewHandler := handler.NewLinkPreviewHandler(deps.LinkCache)
-	pushHandler := handler.NewPushHandler(deps.DB.PushSubscription, deps.Config.VAPIDPublicKey)
+	pushHandler := handler.NewPushHandler(deps.DB.PushSubscription, deps.Config.VAPIDPublicKey, deps.Config.APNS.Enabled())
 
 	// Start session cleanup ticker.
 	sessionDone := make(chan struct{})
@@ -255,6 +266,8 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		r.Get("/api/push/vapid-key", pushHandler.GetVAPIDKey)
 		r.Post("/api/push/subscribe", pushHandler.Subscribe)
 		r.Delete("/api/push/subscribe", pushHandler.Unsubscribe)
+		r.Post("/api/push/apns-token", pushHandler.RegisterAPNSToken)
+		r.Delete("/api/push/apns-token", pushHandler.UnregisterAPNSToken)
 	})
 
 	cleanup := func() {

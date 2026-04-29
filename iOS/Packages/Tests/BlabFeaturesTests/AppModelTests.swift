@@ -440,4 +440,12 @@ private actor Unauthorized401ServerService: ServerService {
     func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
+
+    func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
+        throw APIError.httpError(statusCode: 401, body: "Unauthorized")
+    }
+
+    func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
+        throw APIError.httpError(statusCode: 401, body: "Unauthorized")
+    }
 }

@@ -10,10 +10,18 @@ type pushSubscriptionStore struct{ d *DB }
 
 func NewPushSubscriptionStore(d *DB) PushSubscriptionStore { return &pushSubscriptionStore{d: d} }
 
-func (s *pushSubscriptionStore) Save(userID, endpoint, keyP256dh, keyAuth string) error {
-	query := "INSERT INTO push_subscriptions (server_id, user_id, endpoint, key_p256dh, key_auth) VALUES (?, ?, ?, ?, ?) " +
-		s.d.upsert([]string{"endpoint"}, []string{"user_id", "key_p256dh", "key_auth"})
-	_, err := s.d.Exec(query, s.d.ServerID, userID, endpoint, keyP256dh, keyAuth)
+func (s *pushSubscriptionStore) SaveWeb(userID, endpoint, keyP256dh, keyAuth string) error {
+	query := "INSERT INTO push_subscriptions (server_id, user_id, endpoint, key_p256dh, key_auth, platform, device_token, apns_environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+		s.d.upsert([]string{"endpoint"}, []string{"user_id", "key_p256dh", "key_auth", "platform", "device_token", "apns_environment"})
+	_, err := s.d.Exec(query, s.d.ServerID, userID, endpoint, keyP256dh, keyAuth, "web", "", "")
+	return err
+}
+
+func (s *pushSubscriptionStore) SaveAPNS(userID, token, environment string) error {
+	endpoint := apnsEndpoint(token, environment)
+	query := "INSERT INTO push_subscriptions (server_id, user_id, endpoint, key_p256dh, key_auth, platform, device_token, apns_environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+		s.d.upsert([]string{"endpoint"}, []string{"user_id", "key_p256dh", "key_auth", "platform", "device_token", "apns_environment"})
+	_, err := s.d.Exec(query, s.d.ServerID, userID, endpoint, "", "", "apns", token, environment)
 	return err
 }
 
@@ -24,11 +32,15 @@ func (s *pushSubscriptionStore) Delete(endpoint string) error {
 	return err
 }
 
+func (s *pushSubscriptionStore) DeleteAPNS(token, environment string) error {
+	return s.Delete(apnsEndpoint(token, environment))
+}
+
 func (s *pushSubscriptionStore) ListForUser(userID string) ([]PushSubscription, error) {
 	filt, args := s.d.serverFilter()
 	args = append(args, userID)
 	rows, err := s.d.Query(
-		"SELECT id, user_id, endpoint, key_p256dh, key_auth FROM push_subscriptions WHERE "+filt+"user_id = ?",
+		"SELECT id, user_id, endpoint, key_p256dh, key_auth, platform, device_token, apns_environment FROM push_subscriptions WHERE "+filt+"user_id = ?",
 		args...,
 	)
 	if err != nil {
@@ -49,7 +61,7 @@ func (s *pushSubscriptionStore) ListForUsers(userIDs []string) ([]PushSubscripti
 		args = append(args, id)
 	}
 	query := fmt.Sprintf(
-		"SELECT id, user_id, endpoint, key_p256dh, key_auth FROM push_subscriptions WHERE %suser_id IN (%s)",
+		"SELECT id, user_id, endpoint, key_p256dh, key_auth, platform, device_token, apns_environment FROM push_subscriptions WHERE %suser_id IN (%s)",
 		filt, strings.Join(placeholders, ","),
 	)
 	rows, err := s.d.Query(query, args...)
@@ -64,10 +76,14 @@ func scanPushSubs(rows *sql.Rows) ([]PushSubscription, error) {
 	var subs []PushSubscription
 	for rows.Next() {
 		var sub PushSubscription
-		if err := rows.Scan(&sub.ID, &sub.UserID, &sub.Endpoint, &sub.KeyP256dh, &sub.KeyAuth); err != nil {
+		if err := rows.Scan(&sub.ID, &sub.UserID, &sub.Endpoint, &sub.KeyP256dh, &sub.KeyAuth, &sub.Platform, &sub.DeviceToken, &sub.APNSEnvironment); err != nil {
 			return nil, err
 		}
 		subs = append(subs, sub)
 	}
 	return subs, rows.Err()
+}
+
+func apnsEndpoint(token, environment string) string {
+	return "apns:" + environment + ":" + token
 }

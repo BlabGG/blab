@@ -1,11 +1,14 @@
 import SwiftUI
 import CoreText
+import UserNotifications
+import UIKit
 import BlabCore
 import BlabFeatures
 import BlabNet
 
 @main
 struct BlabApp: App {
+    @UIApplicationDelegateAdaptor(BlabAppDelegate.self) private var appDelegate
     @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 
@@ -37,6 +40,10 @@ struct BlabApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView(model: model)
+                .task {
+                    appDelegate.model = model
+                    await appDelegate.requestRemoteNotifications()
+                }
                 .onOpenURL { url in
                     Task { await model.handleDeepLink(url) }
                 }
@@ -44,5 +51,45 @@ struct BlabApp: App {
         .onChange(of: scenePhase) { _, newPhase in
             model.handleScenePhase(newPhase)
         }
+    }
+}
+
+final class BlabAppDelegate: NSObject, UIApplicationDelegate {
+    weak var model: AppModel?
+
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        Task { @MainActor [weak self] in
+            self?.model?.setAPNSDeviceToken(token, environment: Self.apnsEnvironment)
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: Error
+    ) {}
+
+    @MainActor
+    func requestRemoteNotifications() async {
+        guard ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] != "1" else { return }
+        let center = UNUserNotificationCenter.current()
+        do {
+            let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+            guard granted else { return }
+            UIApplication.shared.registerForRemoteNotifications()
+        } catch {
+            return
+        }
+    }
+
+    private static var apnsEnvironment: String {
+        #if DEBUG
+        "sandbox"
+        #else
+        "production"
+        #endif
     }
 }

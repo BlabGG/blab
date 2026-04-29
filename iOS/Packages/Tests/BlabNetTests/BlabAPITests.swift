@@ -55,6 +55,27 @@ private func makeSession() -> URLSession {
     return URLSession(configuration: config)
 }
 
+private func requestBodyData(_ request: URLRequest) -> Data {
+    if let body = request.httpBody {
+        return body
+    }
+    guard let stream = request.httpBodyStream else {
+        return Data()
+    }
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 1024)
+    while stream.hasBytesAvailable {
+        let count = stream.read(&buffer, maxLength: buffer.count)
+        if count <= 0 {
+            break
+        }
+        data.append(buffer, count: count)
+    }
+    return data
+}
+
 private let stubDate = "2024-01-01T00:00:00Z"
 
 // MARK: - Tests
@@ -147,5 +168,26 @@ struct BlabAPITests {
         let withoutBefore = try await api.listMessages(roomID: "r1")
         #expect(withoutBefore[0].id == "msg_50")
         #expect(withoutBefore[0].content == "latest")
+    }
+
+    @Test("registerAPNSDeviceToken posts token payload")
+    func registerAPNSDeviceToken() async throws {
+        StubURLProtocol.registerHandler(path: "/api/push/apns-token") { request in
+            #expect(request.httpMethod == "POST")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""token":"abc123""#))
+            #expect(body.contains(#""environment":"sandbox""#))
+            let response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+            return (Data(), response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        try await api.registerAPNSDeviceToken("abc123", environment: "sandbox")
     }
 }

@@ -100,16 +100,21 @@ type ServerSettingsStore interface {
 }
 
 type PushSubscription struct {
-	ID        int64
-	UserID    string
-	Endpoint  string
-	KeyP256dh string
-	KeyAuth   string
+	ID              int64
+	UserID          string
+	Endpoint        string
+	KeyP256dh       string
+	KeyAuth         string
+	Platform        string
+	DeviceToken     string
+	APNSEnvironment string
 }
 
 type PushSubscriptionStore interface {
-	Save(userID, endpoint, keyP256dh, keyAuth string) error
+	SaveWeb(userID, endpoint, keyP256dh, keyAuth string) error
+	SaveAPNS(userID, token, environment string) error
 	Delete(endpoint string) error
+	DeleteAPNS(token, environment string) error
 	ListForUser(userID string) ([]PushSubscription, error)
 	ListForUsers(userIDs []string) ([]PushSubscription, error)
 }

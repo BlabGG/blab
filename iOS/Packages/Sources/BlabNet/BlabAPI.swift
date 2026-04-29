@@ -97,6 +97,16 @@ public struct BlabAPI: Sendable {
         try await client.requestVoid(.put, path: "/rooms/\(roomID)/read-position", body: body)
     }
 
+    public func registerAPNSDeviceToken(_ token: String, environment: String) async throws {
+        let body = APNSDeviceTokenBody(token: token, environment: environment)
+        try await client.requestVoid(.post, path: "/push/apns-token", body: body)
+    }
+
+    public func unregisterAPNSDeviceToken(_ token: String, environment: String) async throws {
+        let body = APNSDeviceTokenBody(token: token, environment: environment)
+        try await client.requestVoid(.delete, path: "/push/apns-token", body: body)
+    }
+
     public func bootstrap() async throws -> ServerBootstrap {
         async let me = getMe()
         async let rooms = listRooms()
@@ -142,4 +152,9 @@ private struct ToggleReactionBody: Encodable, Sendable {
 
 private struct MarkReadBody: Encodable, Sendable {
     let lastReadMsgId: String
+}
+
+private struct APNSDeviceTokenBody: Encodable, Sendable {
+    let token: String
+    let environment: String
 }

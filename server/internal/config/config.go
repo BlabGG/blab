@@ -16,6 +16,11 @@ type Config struct {
 	DatabasePath    string
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
+	APNSKeyID       string
+	APNSTeamID      string
+	APNSBundleID    string
+	APNSPrivateKey  string
+	APNSEnvironment string
 
 	DatabaseType  string // "sqlite" (default) or "mysql"
 	MySQLHost     string
@@ -57,6 +62,11 @@ func Load() *Config {
 		DatabasePath:    getEnv("DATABASE_PATH", "blab.db"),
 		VAPIDPublicKey:  getEnv("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: getEnv("VAPID_PRIVATE_KEY", ""),
+		APNSKeyID:       getEnv("APNS_KEY_ID", ""),
+		APNSTeamID:      getEnv("APNS_TEAM_ID", ""),
+		APNSBundleID:    getEnv("APNS_BUNDLE_ID", ""),
+		APNSPrivateKey:  getEnv("APNS_PRIVATE_KEY", ""),
+		APNSEnvironment: getEnv("APNS_ENVIRONMENT", "production"),
 
 		DatabaseType:  getEnv("DATABASE_TYPE", "sqlite"),
 		MySQLHost:     getEnv("MYSQL_HOST", "localhost"),
