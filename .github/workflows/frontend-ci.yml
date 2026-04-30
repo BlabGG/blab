@@ -1,0 +1,28 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "package.json"
+      - "package-lock.json"
+      - "web/package.json"
+      - ".github/workflows/cd.yml"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_call:
+
+jobs:
+  check-frontend:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run -w web lint
+      - run: npm run -w web lint:ui-tokens
+      - run: npm run -w web build

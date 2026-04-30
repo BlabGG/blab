@@ -14,11 +14,14 @@ permissions:
   pull-requests: read
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
+  backend-ci:
+    uses: ./.github/workflows/backend-ci.yml
+
+  frontend-ci:
+    uses: ./.github/workflows/frontend-ci.yml
 
   build-and-push:
-    needs: ci
+    needs: [backend-ci, frontend-ci]
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
