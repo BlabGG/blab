@@ -87,6 +87,10 @@ public struct BlabAPI: Sendable {
         return try await client.request(.post, path: "/rooms/\(roomID)/messages", body: body)
     }
 
+    public func deleteMessage(messageID: String, roomID: String) async throws {
+        try await client.requestVoid(.delete, path: "/rooms/\(roomID)/messages/\(messageID)")
+    }
+
     public func toggleReaction(emoji: String, messageID: String, roomID: String) async throws -> ToggleReactionResponse {
         let body = ToggleReactionBody(emoji: emoji)
         return try await client.request(.put, path: "/rooms/\(roomID)/messages/\(messageID)/reactions", body: body)
