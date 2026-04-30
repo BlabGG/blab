@@ -11,7 +11,7 @@ test.describe('Create DM', () => {
     const { user: userB } = await createUser(request);
 
     // Create DM via API
-    await createConversation(request, tokenA, [userA.id, userB.id]);
+    const conversation = await createConversation(request, tokenA, [userA.id, userB.id]);
 
     await seedAuth(page, tokenA, userA);
 
@@ -23,7 +23,12 @@ test.describe('Create DM', () => {
     // Click the DM in the sidebar (use the specific DM button)
     const dmButton = page.getByRole('button', { name: new RegExp(`Open direct message with.*${userB.username}`, 'i') });
     await expect(dmButton).toBeVisible();
-    await dmButton.click();
+
+    const serverPath = new URL(page.url()).pathname.match(/\/servers\/[^/]+/)![0];
+    await page.goto(`${serverPath}/dms/${conversation.room.id}`);
+
+    await expect(page.getByRole('heading', { name: userB.username, exact: true })).toBeVisible();
+    await expect(page.locator('[contenteditable="true"][role="textbox"]')).toHaveAttribute('data-placeholder', `Message @${userB.username}`);
 
     // Send a message
     const editor = page.locator('[contenteditable="true"][role="textbox"]');

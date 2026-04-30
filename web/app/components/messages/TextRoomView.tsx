@@ -41,6 +41,11 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
     messages, setMessages, hasMore, sending, shouldScroll, lastReadRef,
     loadOlder, send, handleToggleReaction,
   } = useRoomMessages({ roomId: room.id, api, lastReadMsgId, onMarkRead: markRead });
+  const effectiveDmRecipient =
+    dmRecipient ??
+    (room.type === "dm" && conversation
+      ? conversation.members.find((m) => m.id !== currentUserId) ?? conversation.members[0]
+      : undefined);
 
   const handleDeleteMessage = useCallback(async (messageId: string) => {
     try {
@@ -110,10 +115,10 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
                 .join(", ")}
             </h2>
           </>
-        ) : dmRecipient ? (
+        ) : effectiveDmRecipient ? (
           <>
-            <Avatar user={dmRecipient} size={24} />
-            <h2 style={styles.title}>{dmRecipient.username}</h2>
+            <Avatar user={effectiveDmRecipient} size={24} />
+            <h2 style={styles.title}>{effectiveDmRecipient.username}</h2>
           </>
         ) : (
           <>
@@ -219,8 +224,8 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
             room.type === "dm"
               ? conversation && conversation.members.length > 2
                 ? "Message group"
-                : dmRecipient
-                  ? `Message @${dmRecipient.username}`
+                : effectiveDmRecipient
+                  ? `Message @${effectiveDmRecipient.username}`
                   : "Message"
               : `Message #${room.name}`
           }
