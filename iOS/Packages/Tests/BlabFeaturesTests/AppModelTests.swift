@@ -33,6 +33,74 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.draftMessage.isEmpty)
     }
 
+    func testMessageDeletePermissionMatchesWebRule() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+        await model.selectRoom("room_general")
+
+        guard case let .loaded(messages) = model.timelineState,
+              let ownMessage = messages.first(where: { $0.userID == "user_1" }),
+              let otherMessage = messages.first(where: { $0.userID != "user_1" })
+        else {
+            return XCTFail("Expected preview messages")
+        }
+
+        XCTAssertTrue(model.canDeleteMessage(ownMessage))
+        XCTAssertFalse(model.canDeleteMessage(otherMessage))
+    }
+
+    func testManageMessagesPermissionCanDeleteOtherUsersMessages() async {
+        let server = PreviewFixtures.savedServer
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.user = User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            roles: [UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1)]
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        await model.selectRoom("room_general")
+
+        guard case let .loaded(messages) = model.timelineState,
+              let otherMessage = messages.first(where: { $0.userID != "user_1" })
+        else {
+            return XCTFail("Expected preview messages")
+        }
+
+        XCTAssertTrue(model.canDeleteMessage(otherMessage))
+    }
+
+    func testDeleteMessageRemovesItFromTimeline() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+        await model.selectRoom("room_general")
+
+        guard case let .loaded(messages) = model.timelineState,
+              let ownMessage = messages.first(where: { $0.userID == "user_1" })
+        else {
+            return XCTFail("Expected preview messages")
+        }
+
+        await model.deleteMessage(ownMessage)
+
+        guard case let .loaded(updated) = model.timelineState else {
+            return XCTFail("Expected loaded timeline")
+        }
+        XCTAssertFalse(updated.contains(where: { $0.id == ownMessage.id }))
+    }
+
     func testOpeningUnreadRoomPreservesUnreadSeparatorAnchorAndMarksRead() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()
@@ -503,6 +571,10 @@ private actor Unauthorized401ServerService: ServerService {
     }
 
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+        throw APIError.httpError(statusCode: 401, body: "Unauthorized")
+    }
+
+    func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
 

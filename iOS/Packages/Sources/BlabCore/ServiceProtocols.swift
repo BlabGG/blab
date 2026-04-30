@@ -13,6 +13,7 @@ public protocol ServerService: Sendable {
     func bootstrap(for server: SavedServer) async throws -> ServerBootstrap
     func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message]
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
+    func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws
     func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse
     func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws
     func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws

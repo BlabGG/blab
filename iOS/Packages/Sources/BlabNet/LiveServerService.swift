@@ -19,6 +19,11 @@ public struct LiveServerService: ServerService {
         return try await api.sendMessage(content, to: roomID)
     }
 
+    public func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.deleteMessage(messageID: messageID, roomID: roomID)
+    }
+
     public func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         return try await api.toggleReaction(emoji: emoji, messageID: messageID, roomID: roomID)
