@@ -19,7 +19,7 @@
     "@livekit/components-styles": "^1.2.0",
     "@react-router/dev": "^7.13.1",
     "emoji-picker-react": "^4.18.0",
-    "livekit-client": "^2.17.2",
+    "livekit-client": "^2.18.8",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
