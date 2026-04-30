@@ -156,17 +156,3 @@ jobs:
           else
             npx electron-builder --config electron-builder.config.js --publish always --${{ matrix.arch }}
           fi
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
-          path: |
-            desktop/release/*.dmg
-            desktop/release/*.zip
-            desktop/release/*.exe
-            desktop/release/*.AppImage
-            desktop/release/*.deb
-            desktop/release/*.yml
-            desktop/release/*.yaml
-          if-no-files-found: ignore
