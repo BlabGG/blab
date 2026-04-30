@@ -3,8 +3,26 @@ name: E2E Tests
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "e2e/**"
+      - "package.json"
+      - "package-lock.json"
+      - "web/package.json"
+      - "e2e/package.json"
+      - ".github/workflows/e2e.yml"
   push:
     branches: [main]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "e2e/**"
+      - "package.json"
+      - "package-lock.json"
+      - "web/package.json"
+      - "e2e/package.json"
+      - ".github/workflows/e2e.yml"
 
 jobs:
   e2e:
