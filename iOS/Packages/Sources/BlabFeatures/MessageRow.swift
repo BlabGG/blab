@@ -10,6 +10,7 @@ struct MessageRow: View {
     var emojiImageCache: EmojiImageCache?
     var onToggleReaction: ((String) -> Void)?
     var onAddReaction: (() -> Void)?
+    var onPresentActions: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -38,6 +39,10 @@ struct MessageRow: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(.quinary)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onLongPressGesture {
+            onPresentActions?()
+        }
     }
 
     private enum ContentSegment {

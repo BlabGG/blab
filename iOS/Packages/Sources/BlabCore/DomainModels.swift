@@ -67,6 +67,7 @@ public struct User: Identifiable, Codable, Equatable, Sendable {
     public let lastSeenAt: Date?
     public let avatarURL: URL?
     public let nameplate: String?
+    public let roles: [UserRole]
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -75,6 +76,7 @@ public struct User: Identifiable, Codable, Equatable, Sendable {
         case lastSeenAt
         case avatarURL = "avatarUrl"
         case nameplate
+        case roles
     }
 
     public init(
@@ -83,7 +85,8 @@ public struct User: Identifiable, Codable, Equatable, Sendable {
         createdAt: Date,
         lastSeenAt: Date? = nil,
         avatarURL: URL? = nil,
-        nameplate: String? = nil
+        nameplate: String? = nil,
+        roles: [UserRole] = []
     ) {
         self.id = id
         self.username = username
@@ -91,6 +94,34 @@ public struct User: Identifiable, Codable, Equatable, Sendable {
         self.lastSeenAt = lastSeenAt
         self.avatarURL = avatarURL
         self.nameplate = nameplate
+        self.roles = roles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        username = try container.decode(String.self, forKey: .username)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        lastSeenAt = try container.decodeIfPresent(Date.self, forKey: .lastSeenAt)
+        avatarURL = try container.decodeIfPresent(URL.self, forKey: .avatarURL)
+        nameplate = try container.decodeIfPresent(String.self, forKey: .nameplate)
+        roles = (try? container.decodeIfPresent([UserRole].self, forKey: .roles)) ?? []
+    }
+}
+
+public struct UserRole: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let color: String
+    public let icon: String
+    public let position: Int
+
+    public init(id: String, name: String, color: String = "", icon: String = "", position: Int = 0) {
+        self.id = id
+        self.name = name
+        self.color = color
+        self.icon = icon
+        self.position = position
     }
 }
 

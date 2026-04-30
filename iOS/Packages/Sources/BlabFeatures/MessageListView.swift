@@ -2,14 +2,22 @@ import SwiftUI
 import BlabCore
 import BlabUI
 
-private struct IdentifiableString: Identifiable {
-    let id: String
+private enum MessageSheetItem: Identifiable {
+    case actions(Message)
+    case emojiPicker(String)
+
+    var id: String {
+        switch self {
+        case .actions(let message): return "actions-\(message.id)"
+        case .emojiPicker(let messageID): return "emoji-\(messageID)"
+        }
+    }
 }
 
 struct MessageListView: View {
     @Bindable var model: AppModel
     @State private var lastScrolledMessageID: String?
-    @State private var emojiPickerMessageID: IdentifiableString?
+    @State private var activeSheet: MessageSheetItem?
 
     private enum TimelineItem: Identifiable {
         case message(Message)
@@ -105,7 +113,10 @@ struct MessageListView: View {
                                             Task { await model.toggleReaction(emoji: emoji, messageID: message.id) }
                                         },
                                         onAddReaction: {
-                                            emojiPickerMessageID = IdentifiableString(id: message.id)
+                                            activeSheet = .emojiPicker(message.id)
+                                        },
+                                        onPresentActions: {
+                                            activeSheet = .actions(message)
                                         }
                                     )
                                 case .unreadSeparator:
@@ -136,15 +147,190 @@ struct MessageListView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .sheet(item: $emojiPickerMessageID) { item in
-                    EmojiPickerView(
-                        customEmojis: model.selectedBootstrap?.emojis ?? []
-                    ) { emoji in
-                        Task { await model.toggleReaction(emoji: emoji, messageID: item.id) }
+                .sheet(item: $activeSheet) { item in
+                    switch item {
+                    case .actions(let message):
+                        MessageActionsSheet(
+                            message: message,
+                            customEmojis: model.selectedBootstrap?.emojis ?? [],
+                            currentUserID: model.selectedBootstrap?.user.id ?? model.selectedServer?.userID ?? "",
+                            canDelete: model.canDeleteMessage(message),
+                            onSelectReaction: { emoji in
+                                activeSheet = nil
+                                Task { await model.toggleReaction(emoji: emoji, messageID: message.id) }
+                            },
+                            onAddReaction: {
+                                activeSheet = .emojiPicker(message.id)
+                            },
+                            onDelete: {
+                                activeSheet = nil
+                                Task { await model.deleteMessage(message) }
+                            }
+                        )
+                    case .emojiPicker(let messageID):
+                        EmojiPickerView(
+                            customEmojis: model.selectedBootstrap?.emojis ?? []
+                        ) { emoji in
+                            Task { await model.toggleReaction(emoji: emoji, messageID: messageID) }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private struct MessageActionsSheet: View {
+    let message: Message
+    let customEmojis: [Emoji]
+    let currentUserID: String
+    let canDelete: Bool
+    let onSelectReaction: (String) -> Void
+    let onAddReaction: () -> Void
+    let onDelete: () -> Void
+
+    @StateObject private var recents = RecentEmojis.shared
+
+    private var quickEmojis: [String] {
+        let fallback = ["❤️", "😂", "😭", "👌", "👍", "🙏"]
+        var values: [String] = []
+        for emoji in recents.emojis + fallback where !values.contains(emoji) {
+            values.append(emoji)
+            if values.count == 5 { break }
+        }
+        return values
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            dragHandle
+
+            quickReactionRow
+
+            if canDelete {
+                actionGroup {
+                    actionButton(title: "Delete Message", systemImage: "trash", role: .destructive, action: onDelete)
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 12)
+        .presentationDetents([.height(canDelete ? 195 : 115), .medium])
+    }
+
+    private var dragHandle: some View {
+        Capsule()
+            .fill(.tertiary)
+            .frame(width: 36, height: 5)
+            .padding(.top, 10)
+    }
+
+    private var quickReactionRow: some View {
+        HStack(spacing: 5) {
+            ForEach(quickEmojis, id: \.self) { emoji in
+                QuickReactionButton(
+                    emoji: emoji,
+                    customEmoji: customEmoji(forCode: emoji),
+                    isSelected: isSelectedReaction(emoji)
+                ) {
+                    recents.record(emoji)
+                    onSelectReaction(emoji)
+                }
+            }
+
+            Button(action: onAddReaction) {
+                Image(systemName: "face.smiling")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.quaternary))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add reaction")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 2)
+    }
+
+    private func actionGroup<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .padding(.horizontal, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.quaternary)
+        )
+    }
+
+    private func actionButton(
+        title: String,
+        systemImage: String,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(role: role, action: action) {
+            Label {
+                Text(title)
+                    .font(.body.weight(.semibold))
+            } icon: {
+                Image(systemName: systemImage)
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 28)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func customEmoji(forCode code: String) -> Emoji? {
+        guard code.hasPrefix(":"), code.hasSuffix(":"), code.count > 2 else { return nil }
+        let name = String(code.dropFirst().dropLast())
+        return customEmojis.first { $0.name == name }
+    }
+
+    private func isSelectedReaction(_ emoji: String) -> Bool {
+        message.reactions.contains { reaction in
+            reaction.emoji == emoji && reaction.userIDs.contains(currentUserID)
+        }
+    }
+}
+
+private struct QuickReactionButton: View {
+    let emoji: String
+    let customEmoji: Emoji?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let customEmoji, let url = URL(string: customEmoji.imageUrl) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFit()
+                    } placeholder: {
+                        Text(emoji)
+                            .font(.caption2)
+                    }
+                    .frame(width: 30, height: 30)
+                } else {
+                    Text(emoji)
+                        .font(.title2)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .background(
+                Circle().fill(isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(.quaternary))
+            )
+            .overlay(
+                Circle().strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("React with \(emoji)")
     }
 }
 
