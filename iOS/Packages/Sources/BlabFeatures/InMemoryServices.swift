@@ -87,6 +87,10 @@ public actor InMemoryServerService: ServerService {
         return message
     }
 
+    public func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {
+        messagesByServerAndRoom[server.id, default: [:]][roomID, default: []].removeAll { $0.id == messageID }
+    }
+
     public func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse {
         ToggleReactionResponse(added: true, reactions: [Reaction(emoji: emoji, count: 1, userIDs: [server.userID])])
     }

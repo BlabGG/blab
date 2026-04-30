@@ -403,6 +403,43 @@ public final class AppModel {
         }
     }
 
+    public func canDeleteMessage(_ message: Message) -> Bool {
+        let currentUserID = selectedBootstrap?.user.id ?? selectedServer?.userID
+        if message.userID == currentUserID {
+            return true
+        }
+        return currentUserHasPermission(\.manageMessages)
+    }
+
+    public func deleteMessage(_ message: Message) async {
+        guard canDeleteMessage(message),
+              let server = selectedServer ?? savedServers.first,
+              let roomID
+        else { return }
+
+        do {
+            try await dependencies.serverService.deleteMessage(
+                messageID: message.id,
+                roomID: roomID,
+                server: server
+            )
+            if case .loaded(var messages) = timelineState {
+                messages.removeAll { $0.id == message.id }
+                timelineState = .loaded(messages)
+            }
+        } catch {
+            // Keep the message visible; the server remains the source of truth.
+        }
+    }
+
+    private func currentUserHasPermission(_ permission: KeyPath<RolePermissions, Bool>) -> Bool {
+        guard let bootstrap = selectedBootstrap else { return false }
+        let roleIDs = Set(bootstrap.user.roles.map(\.id))
+        return bootstrap.roles.contains { role in
+            roleIDs.contains(role.id) && role.permissions[keyPath: permission]
+        }
+    }
+
     public func markCurrentRoomRead() {
         guard let roomID,
               let server = selectedServer ?? savedServers.first,

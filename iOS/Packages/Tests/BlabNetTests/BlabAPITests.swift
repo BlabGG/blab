@@ -90,7 +90,7 @@ struct BlabAPITests {
     func bootstrapAssembly() async throws {
         StubURLProtocol.register(
             path: "/api/auth/me",
-            json: #"{"id":"u1","username":"dan","createdAt":"\#(stubDate)"}"#
+            json: #"{"id":"u1","username":"dan","createdAt":"\#(stubDate)","roles":[{"id":"role_everyone","name":"@everyone","color":"","icon":"","position":0}]}"#
         )
         StubURLProtocol.register(
             path: "/api/rooms",
@@ -127,6 +127,7 @@ struct BlabAPITests {
 
         #expect(bootstrap.user.id == "u1")
         #expect(bootstrap.user.username == "dan")
+        #expect(bootstrap.user.roles.map(\.id) == ["role_everyone"])
         #expect(bootstrap.rooms.count == 1)
         #expect(bootstrap.rooms[0].name == "general")
         #expect(bootstrap.categories.isEmpty)
@@ -168,6 +169,24 @@ struct BlabAPITests {
         let withoutBefore = try await api.listMessages(roomID: "r1")
         #expect(withoutBefore[0].id == "msg_50")
         #expect(withoutBefore[0].content == "latest")
+    }
+
+    @Test("deleteMessage sends DELETE request")
+    func deleteMessage() async throws {
+        StubURLProtocol.registerHandler(path: "/api/rooms/r1/messages/msg_1") { request in
+            #expect(request.httpMethod == "DELETE")
+            let response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+            return (Data(), response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        try await api.deleteMessage(messageID: "msg_1", roomID: "r1")
     }
 
     @Test("registerAPNSDeviceToken posts token payload")
