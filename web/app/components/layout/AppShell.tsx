@@ -82,16 +82,20 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const layoutRef = useRef<HTMLDivElement>(null);
 
   // Derive current room ID from URL
-  const currentRoomId = (() => {
+  const currentRoute = (() => {
     const path = location.pathname;
     const channelMatch = path.match(/\/channels\/([^/]+)/);
-    if (channelMatch) return channelMatch[1];
+    if (channelMatch) return { type: "channel" as const, roomId: channelMatch[1] };
     const dmMatch = path.match(/\/dms\/([^/]+)/);
-    if (dmMatch) return dmMatch[1];
+    if (dmMatch) return { type: "dm" as const, roomId: dmMatch[1] };
     return null;
   })();
 
-  const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
+  const currentRoomId = currentRoute?.roomId ?? null;
+  const currentRoom =
+    currentRoute?.type === "dm"
+      ? conversations.find((c) => c.room.id === currentRoomId)?.room ?? null
+      : rooms.find((r) => r.id === currentRoomId) ?? null;
   useTabTitle({ currentRoom, conversations, userId: user?.id ?? "" });
 
   const mobileSidebarWidth = 320;
