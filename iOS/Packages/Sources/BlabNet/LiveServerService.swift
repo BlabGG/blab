@@ -19,6 +19,16 @@ public struct LiveServerService: ServerService {
         return try await api.sendMessage(content, to: roomID)
     }
 
+    public func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.findOrCreateConversation(memberIDs: memberIDs)
+    }
+
+    public func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.addConversationMembers(roomID: roomID, userIDs: userIDs)
+    }
+
     public func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         try await api.deleteMessage(messageID: messageID, roomID: roomID)

@@ -28,6 +28,7 @@ desktop/release/
 
 # IDE
 .claude/
+.codex/
 .vscode/
 .idea/
 *.swp

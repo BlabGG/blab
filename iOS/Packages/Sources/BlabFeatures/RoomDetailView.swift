@@ -12,13 +12,14 @@ struct RoomDetailView: View {
             }
             .navigationTitle(model.selectedRoom.map { model.displayName(for: $0) } ?? "")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        // Future: show member list
-                    } label: {
-                        Image(systemName: "person.2")
+                if let conversation = model.selectedConversation {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            model.presentedSheet = .addDMMembers(roomID: conversation.room.id)
+                        } label: {
+                            Image(systemName: "person.badge.plus")
+                        }
                     }
-                    .disabled(model.selectedRoom == nil)
                 }
             }
         } else {

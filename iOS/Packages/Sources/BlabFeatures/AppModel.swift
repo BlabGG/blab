@@ -88,17 +88,42 @@ public final class AppModel {
         return bootstrap.rooms.first(where: { $0.id == roomID }) ?? bootstrap.conversations.first(where: { $0.room.id == roomID })?.room
     }
 
+    public var selectedConversation: Conversation? {
+        guard let roomID, let bootstrap = selectedBootstrap else { return nil }
+        return bootstrap.conversations.first(where: { $0.room.id == roomID })
+    }
+
     public func displayName(for room: Room) -> String {
         guard room.type == .dm, let bootstrap = selectedBootstrap else {
             return room.name
         }
         if let conversation = bootstrap.conversations.first(where: { $0.room.id == room.id }) {
-            let otherMembers = conversation.members.filter { $0.id != bootstrap.user.id }
-            if !otherMembers.isEmpty {
-                return otherMembers.map(\.username).joined(separator: ", ")
-            }
+            return displayName(for: conversation)
         }
         return room.name
+    }
+
+    public func displayName(for conversation: Conversation) -> String {
+        guard let bootstrap = selectedBootstrap else { return conversation.room.name }
+        let otherMembers = conversation.members.filter { $0.id != bootstrap.user.id }
+        let visibleMembers = otherMembers.isEmpty ? conversation.members : otherMembers
+        guard !visibleMembers.isEmpty else { return conversation.room.name }
+        return visibleMembers.map(\.username).joined(separator: ", ")
+    }
+
+    public func otherMembers(in conversation: Conversation) -> [User] {
+        guard let currentUserID = selectedBootstrap?.user.id else { return conversation.members }
+        let others = conversation.members.filter { $0.id != currentUserID }
+        return others.isEmpty ? conversation.members : others
+    }
+
+    public func candidateDMUsers(excluding excludedIDs: Set<String> = []) -> [User] {
+        guard let bootstrap = selectedBootstrap else { return [] }
+        var hiddenIDs = excludedIDs
+        hiddenIDs.insert(bootstrap.user.id)
+        return bootstrap.users
+            .filter { !hiddenIDs.contains($0.id) }
+            .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
     }
 
     public var serverID: String? {
@@ -152,10 +177,9 @@ public final class AppModel {
                 return lhsPosition < rhsPosition
             }
 
-        let dmRooms = bootstrap.conversations.map(\.room).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        if dmRooms.isEmpty {
-            return categorySections
-        }
+        let dmRooms = bootstrap.conversations
+            .sorted { displayName(for: $0).localizedCaseInsensitiveCompare(displayName(for: $1)) == .orderedAscending }
+            .map(\.room)
 
         return categorySections + [RoomListSection(id: "dms", title: "Direct Messages", rooms: dmRooms)]
     }
@@ -301,6 +325,51 @@ public final class AppModel {
     public func retrySend() async {
         sendError = nil
         await sendDraft()
+    }
+
+    @discardableResult
+    public func findOrCreateConversation(with userIDs: Set<String>) async -> Bool {
+        guard !userIDs.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else { return false }
+
+        do {
+            let memberIDs = Array(userIDs.union([bootstrap.user.id])).sorted()
+            let conversation = try await dependencies.serverService.findOrCreateConversation(
+                memberIDs: memberIDs,
+                server: server
+            )
+            upsertConversation(conversation, in: &bootstrap)
+            bootstrapState = .loaded(bootstrap)
+            presentedSheet = nil
+            await selectRoom(conversation.room.id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    @discardableResult
+    public func addMembers(_ userIDs: Set<String>, to conversation: Conversation) async -> Bool {
+        guard !userIDs.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else { return false }
+
+        do {
+            let updated = try await dependencies.serverService.addConversationMembers(
+                roomID: conversation.room.id,
+                userIDs: Array(userIDs).sorted(),
+                server: server
+            )
+            upsertConversation(updated, in: &bootstrap)
+            bootstrapState = .loaded(bootstrap)
+            presentedSheet = nil
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: - Mention Suggestions
@@ -520,6 +589,14 @@ public final class AppModel {
             bootstrap.readPositions[posIdx] = position
         } else {
             bootstrap.readPositions.append(position)
+        }
+    }
+
+    private func upsertConversation(_ conversation: Conversation, in bootstrap: inout ServerBootstrap) {
+        if let idx = bootstrap.conversations.firstIndex(where: { $0.room.id == conversation.room.id }) {
+            bootstrap.conversations[idx] = conversation
+        } else {
+            bootstrap.conversations.insert(conversation, at: 0)
         }
     }
 

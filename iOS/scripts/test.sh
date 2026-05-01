@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 PROJECT_PATH="$ROOT_DIR/iOS/Blab.xcodeproj"
 SCHEME="BlabApp"
-DESTINATION="${IOS_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 16,OS=latest}"
+DESTINATION="${IOS_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17,OS=latest}"
 
 xcodebuild \
   -project "$PROJECT_PATH" \

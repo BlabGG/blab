@@ -46,5 +46,5 @@ The test shortcut defaults to an iPhone 16 simulator using the latest installed 
 different installed runtime locally or in CI:
 
 ```sh
-IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 16,OS=<version>' ./iOS/scripts/test.sh
+IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=<version>' ./iOS/scripts/test.sh
 ```
