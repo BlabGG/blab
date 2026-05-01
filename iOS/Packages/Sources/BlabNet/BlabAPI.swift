@@ -87,6 +87,16 @@ public struct BlabAPI: Sendable {
         return try await client.request(.post, path: "/rooms/\(roomID)/messages", body: body)
     }
 
+    public func findOrCreateConversation(memberIDs: [String]) async throws -> Conversation {
+        let body = FindOrCreateConversationBody(memberIds: memberIDs)
+        return try await client.request(.post, path: "/conversations", body: body)
+    }
+
+    public func addConversationMembers(roomID: String, userIDs: [String]) async throws -> Conversation {
+        let body = AddConversationMembersBody(userIds: userIDs)
+        return try await client.request(.post, path: "/conversations/\(roomID)/members", body: body)
+    }
+
     public func deleteMessage(messageID: String, roomID: String) async throws {
         try await client.requestVoid(.delete, path: "/rooms/\(roomID)/messages/\(messageID)")
     }
@@ -148,6 +158,14 @@ private struct LoginBody: Encodable, Sendable {
 
 private struct SendMessageBody: Encodable, Sendable {
     let content: String
+}
+
+private struct FindOrCreateConversationBody: Encodable, Sendable {
+    let memberIds: [String]
+}
+
+private struct AddConversationMembersBody: Encodable, Sendable {
+    let userIds: [String]
 }
 
 private struct ToggleReactionBody: Encodable, Sendable {

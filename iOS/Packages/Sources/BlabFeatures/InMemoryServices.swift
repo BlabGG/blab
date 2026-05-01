@@ -87,6 +87,54 @@ public actor InMemoryServerService: ServerService {
         return message
     }
 
+    public func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let normalizedIDs = Set(memberIDs + [server.userID])
+        if let existing = bootstrap.conversations.first(where: { Set($0.members.map(\.id)) == normalizedIDs }) {
+            return existing
+        }
+
+        let members = bootstrap.users
+            .filter { normalizedIDs.contains($0.id) }
+            .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
+        let otherNames = members
+            .filter { $0.id != server.userID }
+            .map(\.username)
+        let roomID = "room_dm_\(bootstrap.conversations.count + 1)"
+        let room = Room(
+            id: roomID,
+            name: otherNames.isEmpty ? "Direct Message" : otherNames.joined(separator: ", "),
+            type: .dm,
+            position: bootstrap.conversations.count,
+            createdAt: .now
+        )
+        let conversation = Conversation(room: room, members: members)
+        bootstrap.conversations.append(conversation)
+        bootstraps[server.id] = bootstrap
+        messagesByServerAndRoom[server.id, default: [:]][room.id] = []
+        return conversation
+    }
+
+    public func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation {
+        guard var bootstrap = bootstraps[server.id],
+              let index = bootstrap.conversations.firstIndex(where: { $0.room.id == roomID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let existingIDs = Set(bootstrap.conversations[index].members.map(\.id))
+        let addedMembers = bootstrap.users.filter { userIDs.contains($0.id) && !existingIDs.contains($0.id) }
+        let members = (bootstrap.conversations[index].members + addedMembers)
+            .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
+        let updated = Conversation(room: bootstrap.conversations[index].room, members: members)
+        bootstrap.conversations[index] = updated
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
     public func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {
         messagesByServerAndRoom[server.id, default: [:]][roomID, default: []].removeAll { $0.id == messageID }
     }

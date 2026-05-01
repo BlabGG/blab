@@ -7,10 +7,20 @@ struct RoomRowView: View {
     let unreadCount: Int
     let isSelected: Bool
     var hasUnread: Bool = false
+    var conversation: Conversation?
+    var currentUserID: String?
 
     var body: some View {
-        HStack {
-            Label(displayName, systemImage: symbol(for: room.type))
+        HStack(spacing: 10) {
+            if room.type == .dm {
+                DMIconView(conversation: conversation, currentUserID: currentUserID)
+            } else {
+                Image(systemName: symbol(for: room.type))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            Text(displayName)
+                .lineLimit(1)
             Spacer()
             if unreadCount > 0 {
                 Text("\(unreadCount)")
@@ -52,6 +62,71 @@ struct RoomRowView: View {
             return "Unread"
         }
         return "Read"
+    }
+}
+
+private struct DMIconView: View {
+    let conversation: Conversation?
+    let currentUserID: String?
+
+    private var otherMembers: [User] {
+        guard let conversation else { return [] }
+        guard let currentUserID else { return conversation.members }
+        let others = conversation.members.filter { $0.id != currentUserID }
+        return others.isEmpty ? conversation.members : others
+    }
+
+    private var individual: User? {
+        otherMembers.count == 1 ? otherMembers[0] : nil
+    }
+
+    var body: some View {
+        if let individual {
+            UserAvatar(user: individual, size: 24)
+        } else {
+            ZStack {
+                Circle()
+                    .fill(Color.accentColor)
+                Image(systemName: "person.2.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 24, height: 24)
+        }
+    }
+}
+
+struct UserAvatar: View {
+    let user: User
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let url = user.avatarURL {
+                AsyncImage(url: url) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } placeholder: {
+                    initials
+                }
+            } else {
+                initials
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+
+    private var initials: some View {
+        Circle()
+            .fill(Color.secondary.opacity(0.18))
+            .overlay(
+                Text(String(user.username.prefix(1)).uppercased())
+                    .font(.system(size: max(11, size * 0.38), weight: .bold))
+                    .foregroundStyle(.secondary)
+            )
     }
 }
 
