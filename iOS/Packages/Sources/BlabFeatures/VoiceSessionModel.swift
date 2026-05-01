@@ -91,8 +91,11 @@ public final class VoiceSessionModel {
 
         do {
             async let tokenResponse = service.voiceToken(roomName: room.name, server: server)
-            async let volumePreferences = service.listVolumePreferences(server: server)
-            let (token, prefs) = try await (tokenResponse, volumePreferences)
+            async let volumePreferences = bestEffortVoiceVolumePreferences {
+                try await service.listVolumePreferences(server: server)
+            }
+            let token = try await tokenResponse
+            let prefs = await volumePreferences
             guard generation == joinGeneration else { return }
 
             self.volumePreferences = Dictionary(uniqueKeysWithValues: prefs.map { ($0.targetUsername, $0.volume) })
@@ -431,6 +434,12 @@ public final class VoiceSessionModel {
             AudioEncoding(maxBitrate: 48_000)
         }
     }
+}
+
+func bestEffortVoiceVolumePreferences(
+    _ load: @escaping @Sendable () async throws -> [VolumePreference]
+) async -> [VolumePreference] {
+    (try? await load()) ?? []
 }
 
 private final class VoiceRoomDelegate: NSObject, RoomDelegate, @unchecked Sendable {
