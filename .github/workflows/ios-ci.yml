@@ -1,0 +1,28 @@
+name: iOS CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "iOS/**"
+      - ".github/workflows/ios-ci.yml"
+      - ".github/workflows/cd.yml"
+  workflow_call:
+
+jobs:
+  build-ios:
+    name: Build (iOS Simulator)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: ./iOS/scripts/build.sh
+
+  test-ios:
+    name: Unit + UI tests
+    runs-on: macos-26
+    needs: build-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: ./iOS/scripts/test.sh
