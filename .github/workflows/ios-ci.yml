@@ -1,0 +1,133 @@
+name: iOS CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "iOS/**"
+      - ".github/workflows/ios-ci.yml"
+      - ".github/workflows/cd.yml"
+  workflow_dispatch:
+    inputs:
+      run_ui_tests:
+        description: Run UI interaction tests
+        type: boolean
+        default: true
+      run_launch_screenshots:
+        description: Run launch screenshot matrix
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      run_ui_tests:
+        type: boolean
+        default: false
+      run_launch_screenshots:
+        type: boolean
+        default: false
+
+env:
+  IOS_DERIVED_DATA_PATH: /Users/runner/Library/Developer/Xcode/DerivedData/Blab
+  IOS_TEST_DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=latest
+
+jobs:
+  package-tests:
+    name: Package tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore SwiftPM cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            iOS/Packages/.build
+          key: ios-swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved') }}
+          restore-keys: |
+            ios-swiftpm-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run package tests
+        run: swift test --package-path iOS/Packages
+
+  build-ios:
+    name: Build (iOS Simulator)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Xcode cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            ~/Library/Developer/Xcode/DerivedData/Blab
+          key: ios-xcode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved', 'iOS/Blab.xcodeproj/project.pbxproj', 'iOS/Blab.xcodeproj/xcshareddata/xcschemes/*.xcscheme', 'iOS/Config/*.xcconfig', 'iOS/scripts/*.sh') }}
+          restore-keys: |
+            ios-xcode-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build app
+        run: ./iOS/scripts/build.sh
+
+  app-unit-tests:
+    name: App unit tests
+    runs-on: macos-26
+    needs: build-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Xcode cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            ~/Library/Developer/Xcode/DerivedData/Blab
+          key: ios-xcode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved', 'iOS/Blab.xcodeproj/project.pbxproj', 'iOS/Blab.xcodeproj/xcshareddata/xcschemes/*.xcscheme', 'iOS/Config/*.xcconfig', 'iOS/scripts/*.sh') }}
+          restore-keys: |
+            ios-xcode-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run app unit tests
+        env:
+          IOS_ONLY_TESTING: BlabAppTests
+        run: ./iOS/scripts/test.sh
+
+  ui-tests:
+    name: UI interaction tests
+    runs-on: macos-26
+    needs: build-ios
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_ui_tests) || (github.event_name == 'workflow_call' && inputs.run_ui_tests) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Xcode cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            ~/Library/Developer/Xcode/DerivedData/Blab
+          key: ios-xcode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved', 'iOS/Blab.xcodeproj/project.pbxproj', 'iOS/Blab.xcodeproj/xcshareddata/xcschemes/*.xcscheme', 'iOS/Config/*.xcconfig', 'iOS/scripts/*.sh') }}
+          restore-keys: |
+            ios-xcode-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run UI interaction tests
+        env:
+          IOS_ONLY_TESTING: BlabAppUITests/BlabAppUITests
+        run: ./iOS/scripts/test.sh
+
+  launch-screenshot-tests:
+    name: Launch screenshot tests
+    runs-on: macos-26
+    needs: build-ios
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_launch_screenshots) || (github.event_name == 'workflow_call' && inputs.run_launch_screenshots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Xcode cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            ~/Library/Developer/Xcode/DerivedData/Blab
+          key: ios-xcode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved', 'iOS/Blab.xcodeproj/project.pbxproj', 'iOS/Blab.xcodeproj/xcshareddata/xcschemes/*.xcscheme', 'iOS/Config/*.xcconfig', 'iOS/scripts/*.sh') }}
+          restore-keys: |
+            ios-xcode-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run launch screenshot tests
+        env:
+          IOS_ONLY_TESTING: BlabAppUITests/BlabAppUITestsLaunchTests
+        run: ./iOS/scripts/test.sh

@@ -12,7 +12,7 @@ final class BlabAppTests: XCTestCase {
 
         XCTAssertEqual(environment.appName, "Blab for iOS")
         XCTAssertEqual(environment.environmentName, "Local Development")
-        XCTAssertEqual(environment.apiBaseURL.absoluteString, "http://127.0.0.1:8080")
+        XCTAssertEqual(environment.apiBaseURL.absoluteString, "http://127.0.0.1:8081")
         XCTAssertEqual(environment.bundleIdentifier, "gg.blab.app")
         XCTAssertTrue(environment.supportsMultiServer)
     }
