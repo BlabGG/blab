@@ -284,6 +284,13 @@ public final class AppModel {
     }
 
     public func leaveVoice() async {
+        let leavingRoomID = voiceSession.activeRoom?.id ?? (selectedRoom?.type == .voice ? selectedRoom?.id : nil)
+        let leavingIdentity = selectedServer?.username
+
+        if let leavingRoomID, let leavingIdentity {
+            removeVoiceParticipant(identity: leavingIdentity, from: leavingRoomID)
+        }
+
         await voiceSession.leave()
         if selectedRoom?.type == .voice, let serverID {
             route = .server(serverID: serverID)
@@ -820,6 +827,12 @@ public final class AppModel {
         await refreshVoiceParticipants(for: server)
     }
 
+    private func removeVoiceParticipant(identity: String, from roomID: String) {
+        var participants = voiceParticipantsByRoom[roomID] ?? []
+        participants.removeAll { $0.identity == identity }
+        voiceParticipantsByRoom[roomID] = participants
+    }
+
     private func startRoomEvents(server: SavedServer, roomID: String) {
         roomEventsTask?.cancel()
         roomEventsTask = Task { [dependencies] in
@@ -973,9 +986,7 @@ public final class AppModel {
             voiceSession.applyVoiceParticipantJoined(payload)
             return
         case .voiceParticipantLeft(let payload):
-            var participants = voiceParticipantsByRoom[payload.roomID] ?? []
-            participants.removeAll { $0.identity == payload.identity }
-            voiceParticipantsByRoom[payload.roomID] = participants
+            removeVoiceParticipant(identity: payload.identity, from: payload.roomID)
             voiceSession.applyVoiceParticipantLeft(payload)
             return
         case .voiceTrackStatusChanged(let payload):

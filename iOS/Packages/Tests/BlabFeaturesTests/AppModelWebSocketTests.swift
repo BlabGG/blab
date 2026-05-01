@@ -189,6 +189,18 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertFalse(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "sam" }) == true)
     }
 
+    func testLeavingSelectedVoiceRoomRemovesCurrentUserFromParticipantCount() async {
+        let (model, _, _) = makeModel()
+        await model.start()
+        model.configureForPreview(roomID: "room_voice")
+
+        XCTAssertEqual(model.voiceParticipantsByRoom["room_voice"]?.map(\.identity), ["dan", "alex"])
+
+        await model.leaveVoice()
+
+        XCTAssertEqual(model.voiceParticipantsByRoom["room_voice"]?.map(\.identity), ["alex"])
+    }
+
     func testVoiceParticipantRefreshIgnoresStaleServerResults() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
