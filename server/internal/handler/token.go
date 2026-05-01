@@ -37,21 +37,8 @@ func (h *TokenHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	wsUrl := h.lk.WSURL()
-	if host := r.Host; host != "" {
-		scheme := "wss://"
-		if r.TLS == nil {
-			if proto := r.Header.Get("X-Forwarded-Proto"); proto == "https" {
-				scheme = "wss://"
-			} else if proto == "" {
-				scheme = "ws://"
-			}
-		}
-		wsUrl = scheme + host
-	}
-
 	writeJSON(w, http.StatusOK, map[string]string{
 		"token": token,
-		"wsUrl": wsUrl,
+		"wsUrl": h.lk.WSURL(),
 	})
 }

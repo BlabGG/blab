@@ -44,6 +44,41 @@ public struct LiveServerService: ServerService {
         try await api.markRoomRead(roomID: roomID, lastReadMessageID: lastReadMessageID)
     }
 
+    public func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.voiceToken(roomName: roomName)
+    }
+
+    public func listVoiceParticipants(roomID: String, server: SavedServer) async throws -> [VoiceParticipant] {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.listVoiceParticipants(roomID: roomID)
+    }
+
+    public func joinVoice(roomID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.joinVoice(roomID: roomID)
+    }
+
+    public func leaveVoice(roomID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.leaveVoice(roomID: roomID)
+    }
+
+    public func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.reportVoiceTrackStatus(roomID: roomID, status: status)
+    }
+
+    public func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference] {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.listVolumePreferences()
+    }
+
+    public func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.setVolumePreference(targetUsername: targetUsername, volume: volume)
+    }
+
     public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         try await api.registerAPNSDeviceToken(token, environment: environment)

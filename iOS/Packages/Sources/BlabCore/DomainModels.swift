@@ -225,6 +225,84 @@ public struct RoomUnread: Codable, Equatable, Sendable {
     }
 }
 
+public struct VoiceTokenResponse: Codable, Equatable, Sendable {
+    public let token: String
+    public let wsURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case token
+        case wsURL = "wsUrl"
+    }
+
+    public init(token: String, wsURL: String) {
+        self.token = token
+        self.wsURL = wsURL
+    }
+}
+
+public struct VoiceParticipant: Identifiable, Codable, Equatable, Sendable {
+    public var id: String { sid.isEmpty ? identity : sid }
+
+    public let identity: String
+    public let sid: String
+    public var isMuted: Bool
+    public var isCameraOn: Bool
+    public var isScreenSharing: Bool
+    public var isDeafened: Bool
+
+    public init(
+        identity: String,
+        sid: String,
+        isMuted: Bool = true,
+        isCameraOn: Bool = false,
+        isScreenSharing: Bool = false,
+        isDeafened: Bool = false
+    ) {
+        self.identity = identity
+        self.sid = sid
+        self.isMuted = isMuted
+        self.isCameraOn = isCameraOn
+        self.isScreenSharing = isScreenSharing
+        self.isDeafened = isDeafened
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        identity = try container.decode(String.self, forKey: .identity)
+        sid = try container.decode(String.self, forKey: .sid)
+        isMuted = (try? container.decodeIfPresent(Bool.self, forKey: .isMuted)) ?? true
+        isCameraOn = (try? container.decodeIfPresent(Bool.self, forKey: .isCameraOn)) ?? false
+        isScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .isScreenSharing)) ?? false
+        isDeafened = (try? container.decodeIfPresent(Bool.self, forKey: .isDeafened)) ?? false
+    }
+}
+
+public struct VoiceTrackStatus: Codable, Equatable, Sendable {
+    public let identity: String
+    public let isMuted: Bool
+    public let isCameraOn: Bool
+    public let isScreenSharing: Bool
+    public let isDeafened: Bool
+
+    public init(identity: String, isMuted: Bool, isCameraOn: Bool, isScreenSharing: Bool, isDeafened: Bool) {
+        self.identity = identity
+        self.isMuted = isMuted
+        self.isCameraOn = isCameraOn
+        self.isScreenSharing = isScreenSharing
+        self.isDeafened = isDeafened
+    }
+}
+
+public struct VolumePreference: Codable, Equatable, Sendable {
+    public let targetUsername: String
+    public let volume: Int
+
+    public init(targetUsername: String, volume: Int) {
+        self.targetUsername = targetUsername
+        self.volume = volume
+    }
+}
+
 public struct Conversation: Identifiable, Codable, Equatable, Sendable {
     public let room: Room
     public let members: [User]

@@ -7,6 +7,8 @@ struct RoomRowView: View {
     let unreadCount: Int
     let isSelected: Bool
     var hasUnread: Bool = false
+    var voiceParticipantCount = 0
+    var isConnectedVoiceRoom = false
     var conversation: Conversation?
     var currentUserID: String?
 
@@ -22,7 +24,15 @@ struct RoomRowView: View {
             Text(displayName)
                 .lineLimit(1)
             Spacer()
-            if unreadCount > 0 {
+            if room.type == .voice && voiceParticipantCount > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: isConnectedVoiceRoom ? "waveform.circle.fill" : "person.2.fill")
+                    Text("\(voiceParticipantCount)")
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(isConnectedVoiceRoom ? Color.accentColor : Color.secondary)
+                .accessibilityIdentifier("room-voice-count-\(room.id)")
+            } else if unreadCount > 0 {
                 Text("\(unreadCount)")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 8)
@@ -42,8 +52,6 @@ struct RoomRowView: View {
         .accessibilityIdentifier("room-row-\(room.id)")
         .accessibilityValue(accessibilityValue)
         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-        .opacity(room.type == .voice ? 0.5 : 1.0)
-        .disabled(room.type == .voice)
     }
 
     private func symbol(for roomKind: RoomKind) -> String {

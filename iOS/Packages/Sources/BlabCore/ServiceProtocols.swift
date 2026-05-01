@@ -18,8 +18,37 @@ public protocol ServerService: Sendable {
     func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws
     func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse
     func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws
+    func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse
+    func listVoiceParticipants(roomID: String, server: SavedServer) async throws -> [VoiceParticipant]
+    func joinVoice(roomID: String, server: SavedServer) async throws
+    func leaveVoice(roomID: String, server: SavedServer) async throws
+    func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws
+    func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference]
+    func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws
     func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws
     func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws
+}
+
+public extension ServerService {
+    func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func listVoiceParticipants(roomID: String, server: SavedServer) async throws -> [VoiceParticipant] {
+        []
+    }
+
+    func joinVoice(roomID: String, server: SavedServer) async throws {}
+
+    func leaveVoice(roomID: String, server: SavedServer) async throws {}
+
+    func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws {}
+
+    func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference] {
+        []
+    }
+
+    func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws {}
 }
 
 public protocol AuthService: Sendable {

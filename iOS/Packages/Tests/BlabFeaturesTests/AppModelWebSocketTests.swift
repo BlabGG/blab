@@ -155,6 +155,40 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertEqual(bootstrap.serverSettings.serverName, "Renamed Server")
     }
 
+    func testVoiceEventsUpdateParticipantPresence() async {
+        let (model, globalEvents, _) = makeModel()
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.voiceParticipantJoined(VoiceParticipantPayload(roomID: "room_voice", identity: "sam"))))
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertTrue(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "sam" }) == true)
+
+        globalEvents.send(.event(.voiceTrackStatusChanged(VoiceTrackStatusPayload(
+            roomID: "room_voice",
+            identity: "sam",
+            isMuted: true,
+            isCameraOn: true,
+            isScreenSharing: false,
+            isDeafened: true
+        ))))
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        let updated = model.voiceParticipantsByRoom["room_voice"]?.first { $0.identity == "sam" }
+        XCTAssertEqual(updated?.isMuted, true)
+        XCTAssertEqual(updated?.isCameraOn, true)
+        XCTAssertEqual(updated?.isDeafened, true)
+
+        globalEvents.send(.event(.voiceParticipantLeft(VoiceParticipantPayload(roomID: "room_voice", identity: "sam"))))
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "sam" }) == true)
+    }
+
     func testGlobalNewMessageMarksInactiveRoomUnreadWithNumericIDs() async {
         var bootstrap = PreviewFixtures.bootstrap
         bootstrap.readPositions = [

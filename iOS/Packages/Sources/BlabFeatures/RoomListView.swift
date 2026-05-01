@@ -60,6 +60,8 @@ struct RoomListView: View {
             unreadCount: model.unreadCount(for: room.id),
             isSelected: model.roomID == room.id,
             hasUnread: model.hasUnread(for: room.id),
+            voiceParticipantCount: model.voiceParticipantsByRoom[room.id]?.count ?? 0,
+            isConnectedVoiceRoom: model.voiceSession.activeRoom?.id == room.id,
             conversation: model.selectedBootstrap?.conversations.first { $0.room.id == room.id },
             currentUserID: model.selectedBootstrap?.user.id
         )
