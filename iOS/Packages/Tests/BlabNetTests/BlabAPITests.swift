@@ -189,6 +189,51 @@ struct BlabAPITests {
         try await api.deleteMessage(messageID: "msg_1", roomID: "r1")
     }
 
+    @Test("findOrCreateConversation posts member ids")
+    func findOrCreateConversation() async throws {
+        StubURLProtocol.registerHandler(path: "/api/conversations") { request in
+            #expect(request.httpMethod == "POST")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""memberIds":["u1","u2"]"#))
+            let json = #"{"room":{"id":"dm1","name":"u2","type":"dm","position":0,"createdAt":"\#(stubDate)"},"members":[{"id":"u1","username":"dan","createdAt":"\#(stubDate)"},{"id":"u2","username":"alex","createdAt":"\#(stubDate)"}],"created":true}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let conversation = try await api.findOrCreateConversation(memberIDs: ["u1", "u2"])
+        #expect(conversation.room.id == "dm1")
+        #expect(conversation.members.map(\.username) == ["dan", "alex"])
+    }
+
+    @Test("addConversationMembers posts selected ids")
+    func addConversationMembers() async throws {
+        StubURLProtocol.registerHandler(path: "/api/conversations/dm1/members") { request in
+            #expect(request.httpMethod == "POST")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""userIds":["u3"]"#))
+            let json = #"{"room":{"id":"dm1","name":"u2","type":"dm","position":0,"createdAt":"\#(stubDate)"},"members":[{"id":"u1","username":"dan","createdAt":"\#(stubDate)"},{"id":"u2","username":"alex","createdAt":"\#(stubDate)"},{"id":"u3","username":"sam","createdAt":"\#(stubDate)"}]}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let conversation = try await api.addConversationMembers(roomID: "dm1", userIDs: ["u3"])
+        #expect(conversation.members.map(\.username) == ["dan", "alex", "sam"])
+    }
+
     @Test("registerAPNSDeviceToken posts token payload")
     func registerAPNSDeviceToken() async throws {
         StubURLProtocol.registerHandler(path: "/api/push/apns-token") { request in

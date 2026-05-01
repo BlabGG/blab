@@ -119,6 +119,7 @@ public enum AppSheet: Identifiable, Hashable, Sendable {
     case createCategory
     case createChannel(categoryID: String?)
     case createDM
+    case addDMMembers(roomID: String)
     case addServer
     case addServerWithURL(url: URL, serverName: String?)
     case reAuth(serverURL: URL, serverName: String)

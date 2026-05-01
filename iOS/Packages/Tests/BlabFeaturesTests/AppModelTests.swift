@@ -559,6 +559,58 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.roomID, "room_general")
         XCTAssertNil(model.presentedSheet)
     }
+
+    func testFindOrCreateConversationAddsAndSelectsDM() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        let succeeded = await model.findOrCreateConversation(with: ["user_3"])
+
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(model.displayName(for: model.selectedConversation!), "sam")
+        XCTAssertEqual(model.selectedRoom?.type, .dm)
+    }
+
+    func testFindOrCreateConversationReusesExistingDM() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        let succeeded = await model.findOrCreateConversation(with: ["user_2"])
+
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(model.roomID, "room_dm_1")
+        XCTAssertEqual(model.selectedBootstrap?.conversations.count, PreviewFixtures.bootstrap.conversations.count)
+    }
+
+    func testAddMembersUpdatesExistingConversation() async {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+        await model.selectRoom("room_dm_1")
+
+        guard let conversation = model.selectedConversation else {
+            return XCTFail("Expected preview DM")
+        }
+
+        let succeeded = await model.addMembers(["user_3"], to: conversation)
+
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(model.selectedConversation?.members.map(\.username).sorted(), ["alex", "dan", "sam"])
+        XCTAssertEqual(model.displayName(for: model.selectedConversation!), "alex, sam")
+    }
+
+    func testDMUserSearchMatchesUsernameMentionAndNameplate() {
+        let user = User(
+            id: "user_4",
+            username: "casey",
+            createdAt: .distantPast,
+            nameplate: "Design Systems"
+        )
+
+        XCTAssertEqual(DMUserSearch.normalized("  @case  "), "case")
+        XCTAssertTrue(DMUserSearch.matches(user, query: "CASE"))
+        XCTAssertTrue(DMUserSearch.matches(user, query: "systems"))
+        XCTAssertFalse(DMUserSearch.matches(user, query: "alex"))
+    }
 }
 
 private actor Unauthorized401ServerService: ServerService {
@@ -571,6 +623,14 @@ private actor Unauthorized401ServerService: ServerService {
     }
 
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+        throw APIError.httpError(statusCode: 401, body: "Unauthorized")
+    }
+
+    func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {
+        throw APIError.httpError(statusCode: 401, body: "Unauthorized")
+    }
+
+    func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
 

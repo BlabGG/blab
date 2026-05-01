@@ -8,14 +8,32 @@ final class BlabAppTests: XCTestCase {
     }
 
     func testEnvironmentLoadsFromMainBundle() throws {
-        let bundle = Bundle(identifier: "io.dlett.blab.ios")
-        XCTAssertNotNil(bundle)
-
-        let environment = AppEnvironment.load(bundle: try XCTUnwrap(bundle))
+        let environment = AppEnvironment.load(bundle: try hostApplicationBundle(), processInfo: EmptyEnvironmentSource())
 
         XCTAssertEqual(environment.appName, "Blab for iOS")
         XCTAssertEqual(environment.environmentName, "Local Development")
         XCTAssertEqual(environment.apiBaseURL.absoluteString, "http://127.0.0.1:8080")
+        XCTAssertEqual(environment.bundleIdentifier, "gg.blab.app")
         XCTAssertTrue(environment.supportsMultiServer)
     }
+
+    private func hostApplicationBundle() throws -> Bundle {
+        let testBundleURL = Bundle(for: Self.self).bundleURL
+        let pluginHostURL = testBundleURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let siblingHostURL = testBundleURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("BlabApp.app")
+        let candidates = [pluginHostURL, siblingHostURL]
+
+        let appBundleURL = try XCTUnwrap(candidates.first { url in
+            url.pathExtension == "app" && FileManager.default.fileExists(atPath: url.path)
+        })
+        return try XCTUnwrap(Bundle(url: appBundleURL))
+    }
+}
+
+private struct EmptyEnvironmentSource: AppEnvironmentVariableSource {
+    let appEnvironment: [String: String] = [:]
 }

@@ -42,9 +42,9 @@ CI-friendly shortcuts:
 ./iOS/scripts/test.sh
 ```
 
-The test shortcut defaults to an iPhone 16 simulator running iOS 26.4. To use a
+The test shortcut defaults to an iPhone 17 simulator running iOS 26.4.1. To use a
 different installed runtime locally or in CI:
 
 ```sh
-IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 16,OS=<version>' ./iOS/scripts/test.sh
+IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=<version>' ./iOS/scripts/test.sh
 ```

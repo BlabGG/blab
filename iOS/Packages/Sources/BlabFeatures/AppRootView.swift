@@ -52,8 +52,16 @@ public struct AppRootView: View {
                 Text("Create Channel in \(categoryID ?? "default")")
                     .navigationTitle("New Channel")
             case .createDM:
-                Text("New Direct Message")
+                DMComposerSheet(model: model, mode: .create)
                     .navigationTitle("New DM")
+            case .addDMMembers(let roomID):
+                if let conversation = model.selectedBootstrap?.conversations.first(where: { $0.room.id == roomID }) {
+                    DMComposerSheet(model: model, mode: .addMembers(conversation))
+                        .navigationTitle("Add Members")
+                } else {
+                    ContentUnavailableView("Conversation Missing", systemImage: "person.2.slash", description: Text("This direct message is no longer available."))
+                        .navigationTitle("Add Members")
+                }
             case .addServer:
                 AddServerView(model: model)
                     .interactiveDismissDisabled(model.savedServers.isEmpty)

@@ -154,6 +154,7 @@ struct MessageListView: View {
                             message: message,
                             customEmojis: model.selectedBootstrap?.emojis ?? [],
                             currentUserID: model.selectedBootstrap?.user.id ?? model.selectedServer?.userID ?? "",
+                            canStartDM: message.userID != (model.selectedBootstrap?.user.id ?? model.selectedServer?.userID ?? ""),
                             canDelete: model.canDeleteMessage(message),
                             onSelectReaction: { emoji in
                                 activeSheet = nil
@@ -161,6 +162,10 @@ struct MessageListView: View {
                             },
                             onAddReaction: {
                                 activeSheet = .emojiPicker(message.id)
+                            },
+                            onStartDM: {
+                                activeSheet = nil
+                                Task { await model.findOrCreateConversation(with: [message.userID]) }
                             },
                             onDelete: {
                                 activeSheet = nil
@@ -184,9 +189,11 @@ private struct MessageActionsSheet: View {
     let message: Message
     let customEmojis: [Emoji]
     let currentUserID: String
+    let canStartDM: Bool
     let canDelete: Bool
     let onSelectReaction: (String) -> Void
     let onAddReaction: () -> Void
+    let onStartDM: () -> Void
     let onDelete: () -> Void
 
     @StateObject private var recents = RecentEmojis.shared
@@ -207,15 +214,25 @@ private struct MessageActionsSheet: View {
 
             quickReactionRow
 
-            if canDelete {
+            if canStartDM || canDelete {
                 actionGroup {
-                    actionButton(title: "Delete Message", systemImage: "trash", role: .destructive, action: onDelete)
+                    if canStartDM {
+                        actionButton(title: "Send Message", systemImage: "bubble.left.and.bubble.right", action: onStartDM)
+                    }
+                    if canDelete {
+                        actionButton(title: "Delete Message", systemImage: "trash", role: .destructive, action: onDelete)
+                    }
                 }
             }
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
-        .presentationDetents([.height(canDelete ? 195 : 115), .medium])
+        .presentationDetents([.height(sheetHeight), .medium])
+    }
+
+    private var sheetHeight: CGFloat {
+        let actionCount = [canStartDM, canDelete].filter { $0 }.count
+        return actionCount == 0 ? 115 : 145 + CGFloat(actionCount * 57)
     }
 
     private var dragHandle: some View {
