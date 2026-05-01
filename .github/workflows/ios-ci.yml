@@ -70,7 +70,6 @@ jobs:
   app-unit-tests:
     name: App unit tests
     runs-on: macos-26
-    needs: build-ios
     steps:
       - uses: actions/checkout@v4
       - name: Restore Xcode cache
