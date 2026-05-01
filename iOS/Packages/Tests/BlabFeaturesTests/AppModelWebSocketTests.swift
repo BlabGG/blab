@@ -189,6 +189,45 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertFalse(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "sam" }) == true)
     }
 
+    func testVoiceParticipantRefreshIgnoresStaleServerResults() async {
+        let primary = PreviewFixtures.savedServer
+        let secondary = secondaryServer()
+        let service = DelayedVoiceParticipantsService(
+            bootstraps: [
+                primary.id: PreviewFixtures.bootstrap,
+                secondary.id: PreviewFixtures.bootstrap,
+            ],
+            participantsByServerAndRoom: [
+                primary.id: [
+                    "room_voice": [VoiceParticipant(identity: "stale", sid: "stale")],
+                ],
+                secondary.id: [
+                    "room_voice": [VoiceParticipant(identity: "current", sid: "current")],
+                ],
+            ],
+            delayedServerID: primary.id
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [primary, secondary]),
+            serverService: service,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+        model.configureForPreview(servers: [primary, secondary], bootstrap: PreviewFixtures.bootstrap, roomID: nil, messages: nil)
+
+        let staleRefresh = Task {
+            await model.selectServer(primary.id)
+        }
+        await service.waitForDelayedList()
+        await model.selectServer(secondary.id)
+        await staleRefresh.value
+
+        XCTAssertEqual(model.selectedServer?.id, secondary.id)
+        XCTAssertEqual(model.voiceParticipantsByRoom["room_voice"]?.map(\.identity), ["current"])
+    }
+
     func testGlobalNewMessageMarksInactiveRoomUnreadWithNumericIDs() async {
         var bootstrap = PreviewFixtures.bootstrap
         bootstrap.readPositions = [
@@ -620,4 +659,90 @@ final class AppModelWebSocketTests: XCTestCase {
             return XCTFail("Expected loaded bootstrap after reconnect")
         }
     }
+}
+
+private actor DelayedVoiceParticipantsService: ServerService {
+    private let bootstraps: [String: ServerBootstrap]
+    private let participantsByServerAndRoom: [String: [String: [VoiceParticipant]]]
+    private let delayedServerID: String
+    private var delayedListContinuations: [CheckedContinuation<Void, Never>] = []
+    private var didStartDelayedList = false
+
+    init(
+        bootstraps: [String: ServerBootstrap],
+        participantsByServerAndRoom: [String: [String: [VoiceParticipant]]],
+        delayedServerID: String
+    ) {
+        self.bootstraps = bootstraps
+        self.participantsByServerAndRoom = participantsByServerAndRoom
+        self.delayedServerID = delayedServerID
+    }
+
+    func bootstrap(for server: SavedServer) async throws -> ServerBootstrap {
+        guard let bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return bootstrap
+    }
+
+    func waitForDelayedList() async {
+        if didStartDelayedList { return }
+        await withCheckedContinuation { continuation in
+            delayedListContinuations.append(continuation)
+        }
+    }
+
+    func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message] {
+        []
+    }
+
+    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+        Message(id: "sent", roomID: roomID, userID: server.userID, username: server.username, content: content, createdAt: .now)
+    }
+
+    func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {}
+
+    func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse {
+        ToggleReactionResponse(added: true, reactions: [])
+    }
+
+    func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {}
+
+    func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse {
+        VoiceTokenResponse(token: "token", wsURL: "ws://127.0.0.1:7880")
+    }
+
+    func listVoiceParticipants(roomID: String, server: SavedServer) async throws -> [VoiceParticipant] {
+        if server.id == delayedServerID {
+            didStartDelayedList = true
+            delayedListContinuations.forEach { $0.resume() }
+            delayedListContinuations = []
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        return participantsByServerAndRoom[server.id]?[roomID] ?? []
+    }
+
+    func joinVoice(roomID: String, server: SavedServer) async throws {}
+
+    func leaveVoice(roomID: String, server: SavedServer) async throws {}
+
+    func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws {}
+
+    func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference] {
+        []
+    }
+
+    func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws {}
+
+    func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
+
+    func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 }

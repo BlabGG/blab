@@ -260,16 +260,16 @@ public final class VoiceSessionModel {
             status = .disconnecting
         case .disconnected:
             if activeRoom != nil {
-                status = .idle
+                clearActiveSession(status: .idle)
             }
         }
     }
 
     func handleRoomDisconnected(error: Error?) {
         if let error, activeRoom != nil {
-            status = .failed(error.localizedDescription)
+            clearActiveSession(status: .failed(error.localizedDescription))
         } else if activeRoom != nil {
-            status = .idle
+            clearActiveSession(status: .idle)
         }
     }
 
@@ -333,23 +333,11 @@ public final class VoiceSessionModel {
     }
 
     private func mergeParticipants(_ incoming: [VoiceParticipant]) {
-        var byIdentity = Dictionary(uniqueKeysWithValues: participants.map { ($0.identity, $0) })
-        for participant in incoming {
-            let existing = byIdentity[participant.identity]
-            byIdentity[participant.identity] = VoiceParticipant(
-                identity: participant.identity,
-                sid: participant.sid,
-                isMuted: participant.isMuted,
-                isCameraOn: participant.isCameraOn,
-                isScreenSharing: participant.isScreenSharing,
-                isDeafened: participant.isDeafened || (existing?.isDeafened ?? false)
-            )
-        }
-        participants = byIdentity.values.sorted {
-            if $0.identity == currentServer?.username { return true }
-            if $1.identity == currentServer?.username { return false }
-            return $0.identity.localizedCaseInsensitiveCompare($1.identity) == .orderedAscending
-        }
+        participants = mergedVoiceParticipants(
+            existing: participants,
+            incoming: incoming,
+            currentUsername: currentServer?.username
+        )
     }
 
     private func upsertParticipant(_ participant: VoiceParticipant) {
@@ -366,6 +354,26 @@ public final class VoiceSessionModel {
         } else {
             participants.append(participant)
         }
+    }
+
+    private func clearActiveSession(status terminalStatus: VoiceConnectionStatus) {
+        joinGeneration += 1
+        statusReportTask?.cancel()
+        statusReportTask = nil
+        volumeSaveTasks.values.forEach { $0.cancel() }
+        volumeSaveTasks = [:]
+
+        activeRoom = nil
+        currentRoomID = nil
+        currentServer = nil
+        currentService = nil
+        liveKitRoom = nil
+        participants = []
+        activeSpeakerIdentities = []
+        isMicrophoneEnabled = false
+        isCameraEnabled = false
+        isOutputMuted = false
+        status = terminalStatus
     }
 
     private func scheduleTrackStatusReport() {
@@ -440,6 +448,31 @@ func bestEffortVoiceVolumePreferences(
     _ load: @escaping @Sendable () async throws -> [VolumePreference]
 ) async -> [VolumePreference] {
     (try? await load()) ?? []
+}
+
+func mergedVoiceParticipants(
+    existing: [VoiceParticipant],
+    incoming: [VoiceParticipant],
+    currentUsername: String?
+) -> [VoiceParticipant] {
+    let existingByIdentity = Dictionary(uniqueKeysWithValues: existing.map { ($0.identity, $0) })
+    var byIdentity: [String: VoiceParticipant] = [:]
+    for participant in incoming {
+        let existing = existingByIdentity[participant.identity]
+        byIdentity[participant.identity] = VoiceParticipant(
+            identity: participant.identity,
+            sid: participant.sid,
+            isMuted: participant.isMuted,
+            isCameraOn: participant.isCameraOn,
+            isScreenSharing: participant.isScreenSharing,
+            isDeafened: participant.isDeafened || (existing?.isDeafened ?? false)
+        )
+    }
+    return byIdentity.values.sorted {
+        if $0.identity == currentUsername { return true }
+        if $1.identity == currentUsername { return false }
+        return $0.identity.localizedCaseInsensitiveCompare($1.identity) == .orderedAscending
+    }
 }
 
 private final class VoiceRoomDelegate: NSObject, RoomDelegate, @unchecked Sendable {

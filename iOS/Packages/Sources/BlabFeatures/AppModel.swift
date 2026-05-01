@@ -795,6 +795,7 @@ public final class AppModel {
         for room in sourceRooms where room.type == .voice {
             do {
                 let participants = try await dependencies.serverService.listVoiceParticipants(roomID: room.id, server: server)
+                guard selectedServer?.id == server.id else { return }
                 voiceParticipantsByRoom[room.id] = participants
                 voiceSession.updateParticipants(participants, for: room.id)
             } catch {
