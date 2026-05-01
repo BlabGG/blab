@@ -12,21 +12,17 @@ on:
 jobs:
   build-ios:
     name: Build (iOS Simulator)
-    runs-on: macos-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
       - name: Build app
         run: ./iOS/scripts/build.sh
 
   test-ios:
     name: Unit + UI tests
-    runs-on: macos-latest
+    runs-on: self-hosted
     needs: build-ios
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
       - name: Run tests
         run: ./iOS/scripts/test.sh
