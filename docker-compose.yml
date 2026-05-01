@@ -15,7 +15,7 @@ services:
       MYSQL_DATABASE: blab
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_API_KEY: devkey
-      LIVEKIT_API_SECRET: devsecret
+      LIVEKIT_API_SECRET: secret
       LIVEKIT_WS_URL: ws://localhost:7880
       PUBSUB_TYPE: redis
       REDIS_URL: redis://redis:6379
@@ -66,7 +66,7 @@ services:
     environment:
       LIVEKIT_CONFIG: |
         keys:
-          devkey: devsecret
+          devkey: secret
     ports:
       - "7880:7880"
       - "7882:7882/udp"

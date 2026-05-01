@@ -26,6 +26,8 @@ public final class AppModel {
     public private(set) var unreadSeparatorAfterMessageID: String?
     public private(set) var showsUnreadSeparatorAtTimelineStart = false
     public private(set) var serverUnreadStates: [String: ServerUnreadState] = [:]
+    public private(set) var voiceParticipantsByRoom: [String: [VoiceParticipant]] = [:]
+    public let voiceSession = VoiceSessionModel()
     public let emojiImageCache = EmojiImageCache()
     public var draftMessage = ""
     public var sendError: String? = nil
@@ -36,6 +38,7 @@ public final class AppModel {
     private var globalEventsTask: Task<Void, Never>?
     private var inactiveGlobalEventsTasks: [String: Task<Void, Never>] = [:]
     private var roomEventsTask: Task<Void, Never>?
+    private var voiceParticipantsPollingTask: Task<Void, Never>?
     private let pageSize = 50
     private var pendingDeepLink: DeepLinkDestination?
     private var apnsDeviceToken: String?
@@ -154,14 +157,14 @@ public final class AppModel {
     public var roomSections: [RoomListSection] {
         guard let bootstrap = selectedBootstrap else { return [] }
 
-        let textRooms = bootstrap.rooms.filter { $0.type == .text }.sorted { lhs, rhs in
+        let channelRooms = bootstrap.rooms.filter { $0.type == .text || $0.type == .voice }.sorted { lhs, rhs in
             if lhs.categoryID == rhs.categoryID {
                 return lhs.position < rhs.position
             }
             return (lhs.categoryID ?? "") < (rhs.categoryID ?? "")
         }
         let categoriesByID = Dictionary(uniqueKeysWithValues: bootstrap.categories.map { ($0.id, $0) })
-        let grouped = Dictionary(grouping: textRooms, by: { $0.categoryID ?? "uncategorized" })
+        let grouped = Dictionary(grouping: channelRooms, by: { $0.categoryID ?? "uncategorized" })
 
         let categorySections = grouped
             .map { key, rooms in
@@ -203,6 +206,12 @@ public final class AppModel {
     public func selectServer(_ serverID: String) async {
         guard let server = savedServers.first(where: { $0.id == serverID }) else { return }
 
+        if selectedServer?.id != server.id {
+            await voiceSession.leave()
+        }
+        voiceParticipantsPollingTask?.cancel()
+        voiceParticipantsPollingTask = nil
+        voiceParticipantsByRoom = [:]
         bootstrapState = .loading
         timelineState = .idle
         isLoadingOlderMessages = false
@@ -221,16 +230,14 @@ public final class AppModel {
             updateAppBadge()
             startGlobalEvents(server: server)
             refreshInactiveServerEvents()
+            await refreshVoiceParticipants(for: server, rooms: bootstrap.rooms)
+            startVoiceParticipantsPolling(server: server)
 
             if let deep = pendingDeepLink, deep.serverURL == server.url {
                 let targetRoomID = deep.roomID
                 pendingDeepLink = nil
                 if bootstrap.rooms.contains(where: { $0.id == targetRoomID }) || bootstrap.conversations.contains(where: { $0.room.id == targetRoomID }) {
-                    captureUnreadSeparatorAnchor(for: targetRoomID)
-                    route = .room(serverID: server.id, roomID: targetRoomID)
-                    await loadTimeline(for: targetRoomID, server: server)
-                    startRoomEvents(server: server, roomID: targetRoomID)
-                    markCurrentRoomRead()
+                    await selectRoom(targetRoomID)
                 }
             }
         } catch let error as APIError where error.isUnauthorized {
@@ -256,11 +263,31 @@ public final class AppModel {
             return
         }
 
+        let room = bootstrap.rooms.first(where: { $0.id == roomID }) ?? bootstrap.conversations.first(where: { $0.room.id == roomID })?.room
+
         captureUnreadSeparatorAnchor(for: roomID)
         route = .room(serverID: server.id, roomID: roomID)
+        draftMessage = ""
+
+        if let room, room.type == .voice {
+            timelineState = .idle
+            roomEventsTask?.cancel()
+            roomEventsTask = nil
+            await voiceSession.join(room: room, server: server, service: dependencies.serverService)
+            await refreshVoiceParticipants(for: server, rooms: [room])
+            return
+        }
+
         await loadTimeline(for: roomID, server: server)
         startRoomEvents(server: server, roomID: roomID)
         markCurrentRoomRead()
+    }
+
+    public func leaveVoice() async {
+        await voiceSession.leave()
+        if selectedRoom?.type == .voice, let serverID {
+            route = .server(serverID: serverID)
+        }
     }
 
     private func loadTimeline(for roomID: String, server: SavedServer) async {
@@ -633,6 +660,12 @@ public final class AppModel {
     public func removeServer(_ url: URL) async {
         do {
             if let server = savedServers.first(where: { $0.url == url }) {
+                if selectedServer?.id == server.id {
+                    await voiceSession.leave()
+                    voiceParticipantsPollingTask?.cancel()
+                    voiceParticipantsPollingTask = nil
+                    voiceParticipantsByRoom = [:]
+                }
                 await unregisterAPNSToken(for: server)
             }
             try await dependencies.sessionStore.removeServer(url: url)
@@ -755,6 +788,36 @@ public final class AppModel {
             serverUnreadStates[server.id] = nil
         }
         updateAppBadge()
+    }
+
+    private func refreshVoiceParticipants(for server: SavedServer, rooms: [Room]? = nil) async {
+        let sourceRooms = rooms ?? selectedBootstrap?.rooms ?? []
+        for room in sourceRooms where room.type == .voice {
+            do {
+                let participants = try await dependencies.serverService.listVoiceParticipants(roomID: room.id, server: server)
+                guard selectedServer?.id == server.id else { return }
+                voiceParticipantsByRoom[room.id] = participants
+                voiceSession.updateParticipants(participants, for: room.id)
+            } catch {
+                // LiveKit participant listing can fail while the media server is unavailable; realtime events can still repair state.
+            }
+        }
+    }
+
+    private func startVoiceParticipantsPolling(server: SavedServer) {
+        voiceParticipantsPollingTask?.cancel()
+        voiceParticipantsPollingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled else { return }
+                await self?.refreshVoiceParticipantsIfCurrent(server)
+            }
+        }
+    }
+
+    private func refreshVoiceParticipantsIfCurrent(_ server: SavedServer) async {
+        guard selectedServer?.id == server.id else { return }
+        await refreshVoiceParticipants(for: server)
     }
 
     private func startRoomEvents(server: SavedServer, roomID: String) {
@@ -901,8 +964,47 @@ public final class AppModel {
             bootstrap.roles = reordered
         case .roleMemberAdded, .roleMemberRemoved:
             return // No member list in bootstrap roles
+        case .voiceParticipantJoined(let payload):
+            var participants = voiceParticipantsByRoom[payload.roomID] ?? []
+            if !participants.contains(where: { $0.identity == payload.identity }) {
+                participants.append(VoiceParticipant(identity: payload.identity, sid: payload.identity))
+                voiceParticipantsByRoom[payload.roomID] = participants
+            }
+            voiceSession.applyVoiceParticipantJoined(payload)
+            return
+        case .voiceParticipantLeft(let payload):
+            var participants = voiceParticipantsByRoom[payload.roomID] ?? []
+            participants.removeAll { $0.identity == payload.identity }
+            voiceParticipantsByRoom[payload.roomID] = participants
+            voiceSession.applyVoiceParticipantLeft(payload)
+            return
+        case .voiceTrackStatusChanged(let payload):
+            var participants = voiceParticipantsByRoom[payload.roomID] ?? []
+            let participant = VoiceParticipant(
+                identity: payload.identity,
+                sid: payload.identity,
+                isMuted: payload.isMuted,
+                isCameraOn: payload.isCameraOn,
+                isScreenSharing: payload.isScreenSharing,
+                isDeafened: payload.isDeafened
+            )
+            if let idx = participants.firstIndex(where: { $0.identity == payload.identity }) {
+                let existing = participants[idx]
+                participants[idx] = VoiceParticipant(
+                    identity: existing.identity,
+                    sid: existing.sid,
+                    isMuted: participant.isMuted,
+                    isCameraOn: participant.isCameraOn,
+                    isScreenSharing: participant.isScreenSharing,
+                    isDeafened: participant.isDeafened
+                )
+            } else {
+                participants.append(participant)
+            }
+            voiceParticipantsByRoom[payload.roomID] = participants
+            voiceSession.applyVoiceTrackStatus(payload)
+            return
         case .reactionUpdate,
-             .voiceParticipantJoined, .voiceParticipantLeft, .voiceTrackStatusChanged,
              .unknown:
             return // No state mutation needed
         }
@@ -980,6 +1082,9 @@ public final class AppModel {
         inactiveGlobalEventsTasks = [:]
         roomEventsTask?.cancel()
         roomEventsTask = nil
+        voiceParticipantsPollingTask?.cancel()
+        voiceParticipantsPollingTask = nil
+        await voiceSession.leave()
         await removeServer(server.url)
     }
 
@@ -1122,6 +1227,8 @@ public final class AppModel {
             inactiveGlobalEventsTasks = [:]
             roomEventsTask?.cancel()
             roomEventsTask = nil
+            voiceParticipantsPollingTask?.cancel()
+            voiceParticipantsPollingTask = nil
         case .active:
             registerAPNSTokenForSavedServers()
             if let server = selectedServer {
@@ -1137,11 +1244,13 @@ public final class AppModel {
     }
 
     private func refreshSelectedServerAfterActivation(_ server: SavedServer) async {
+        var refreshedRooms: [Room]?
         do {
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
             guard selectedServer?.id == server.id else { return }
             bootstrapState = .loaded(bootstrap)
             emojiImageCache.load(emojis: bootstrap.emojis)
+            refreshedRooms = bootstrap.rooms
         } catch {
             // Keep existing state; restarted sockets can still recover via reconnect.
         }
@@ -1150,7 +1259,9 @@ public final class AppModel {
         updateAppBadge()
         startGlobalEvents(server: server)
         refreshInactiveServerEvents()
-        if let roomID {
+        await refreshVoiceParticipants(for: server, rooms: refreshedRooms)
+        startVoiceParticipantsPolling(server: server)
+        if let roomID, selectedRoom?.type != .voice {
             startRoomEvents(server: server, roomID: roomID)
         }
     }

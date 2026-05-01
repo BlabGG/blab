@@ -111,6 +111,36 @@ public struct BlabAPI: Sendable {
         try await client.requestVoid(.put, path: "/rooms/\(roomID)/read-position", body: body)
     }
 
+    public func voiceToken(roomName: String) async throws -> VoiceTokenResponse {
+        let body = VoiceTokenBody(roomName: roomName)
+        return try await client.request(.post, path: "/token", body: body)
+    }
+
+    public func listVoiceParticipants(roomID: String) async throws -> [VoiceParticipant] {
+        try await client.request(.get, path: "/rooms/\(roomID)/participants")
+    }
+
+    public func joinVoice(roomID: String) async throws {
+        try await client.requestVoid(.post, path: "/rooms/\(roomID)/voice-join")
+    }
+
+    public func leaveVoice(roomID: String) async throws {
+        try await client.requestVoid(.post, path: "/rooms/\(roomID)/voice-leave")
+    }
+
+    public func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus) async throws {
+        try await client.requestVoid(.post, path: "/rooms/\(roomID)/voice-track-status", body: status)
+    }
+
+    public func listVolumePreferences() async throws -> [VolumePreference] {
+        try await client.request(.get, path: "/volume-prefs")
+    }
+
+    public func setVolumePreference(targetUsername: String, volume: Int) async throws {
+        let body = VolumePreferenceBody(targetUsername: targetUsername, volume: volume)
+        try await client.requestVoid(.put, path: "/volume-prefs", body: body)
+    }
+
     public func registerAPNSDeviceToken(_ token: String, environment: String) async throws {
         let body = APNSDeviceTokenBody(token: token, environment: environment)
         try await client.requestVoid(.post, path: "/push/apns-token", body: body)
@@ -174,6 +204,15 @@ private struct ToggleReactionBody: Encodable, Sendable {
 
 private struct MarkReadBody: Encodable, Sendable {
     let lastReadMsgId: String
+}
+
+private struct VoiceTokenBody: Encodable, Sendable {
+    let roomName: String
+}
+
+private struct VolumePreferenceBody: Encodable, Sendable {
+    let targetUsername: String
+    let volume: Int
 }
 
 private struct APNSDeviceTokenBody: Encodable, Sendable {

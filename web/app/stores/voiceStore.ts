@@ -24,6 +24,33 @@ let activeServerUrl: string | null = null;
 let activeToken: string | null = null;
 let requestId = 0;
 
+function defaultWsUrl(serverUrl: string | null) {
+  if (serverUrl) {
+    const url = new URL(serverUrl);
+    return `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
+  }
+  return `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
+}
+
+export function browserLiveKitWsUrl(wsUrl: string | null | undefined, serverUrl: string | null) {
+  const fallback = defaultWsUrl(serverUrl);
+  if (!wsUrl) return fallback;
+
+  try {
+    const url = new URL(wsUrl);
+    const path = url.pathname.replace(/\/+$/, "");
+    if (path === "/rtc") {
+      url.pathname = "";
+      url.search = "";
+      url.hash = "";
+      return url.toString().replace(/\/$/, "");
+    }
+    return wsUrl;
+  } catch {
+    return fallback;
+  }
+}
+
 // Register beforeunload handler once
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", () => {
@@ -84,9 +111,7 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
         );
         set({
           token: data.token,
-          wsUrl: serverUrl
-            ? `${new URL(serverUrl).protocol === "https:" ? "wss:" : "ws:"}//${new URL(serverUrl).host}`
-            : `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`,
+          wsUrl: browserLiveKitWsUrl(data.wsUrl, serverUrl),
           connecting: false,
         });
       })

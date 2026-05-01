@@ -5,7 +5,10 @@ struct RoomDetailView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        if model.selectedRoom != nil {
+        if let room = model.selectedRoom, room.type == .voice {
+            VoiceRoomView(model: model, room: room)
+                .navigationTitle(model.displayName(for: room))
+        } else if model.selectedRoom != nil {
             VStack(spacing: 0) {
                 MessageListView(model: model)
                 MessageComposerView(model: model)

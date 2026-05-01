@@ -1,0 +1,552 @@
+import Foundation
+import Observation
+import BlabCore
+@preconcurrency import LiveKit
+
+public enum VoiceConnectionStatus: Equatable, Sendable {
+    case idle
+    case connecting
+    case connected
+    case reconnecting
+    case disconnecting
+    case failed(String)
+
+    public var label: String {
+        switch self {
+        case .idle:
+            "Not connected"
+        case .connecting:
+            "Connecting"
+        case .connected:
+            "Connected"
+        case .reconnecting:
+            "Reconnecting"
+        case .disconnecting:
+            "Disconnecting"
+        case .failed:
+            "Connection failed"
+        }
+    }
+}
+
+@MainActor
+@Observable
+public final class VoiceSessionModel {
+    public private(set) var activeRoom: BlabCore.Room?
+    public private(set) var status: VoiceConnectionStatus = .idle
+    public private(set) var participants: [VoiceParticipant] = []
+    public private(set) var activeSpeakerIdentities: Set<String> = []
+    public private(set) var isMicrophoneEnabled = false
+    public private(set) var isCameraEnabled = false
+    public private(set) var isOutputMuted = false
+    public private(set) var volumePreferences: [String: Int] = [:]
+
+    @ObservationIgnored private var liveKitRoom: LiveKit.Room?
+    @ObservationIgnored private let roomDelegate = VoiceRoomDelegate()
+    @ObservationIgnored private var joinGeneration = 0
+    @ObservationIgnored private var currentServer: SavedServer?
+    @ObservationIgnored private var currentService: ServerService?
+    @ObservationIgnored private var currentRoomID: String?
+    @ObservationIgnored private var statusReportTask: Task<Void, Never>?
+    @ObservationIgnored private var volumeSaveTasks: [String: Task<Void, Never>] = [:]
+
+    public init() {
+        roomDelegate.owner = self
+    }
+
+    public var isActive: Bool {
+        activeRoom != nil
+    }
+
+    public func participantVolume(identity: String) -> Int {
+        volumePreferences[identity] ?? 100
+    }
+
+    public func join(room: BlabCore.Room, server: SavedServer, service: ServerService) async {
+        if activeRoom?.id == room.id, case .connected = status {
+            return
+        }
+
+        if activeRoom?.id != room.id {
+            await leave()
+        }
+
+        joinGeneration += 1
+        let generation = joinGeneration
+        activeRoom = room
+        currentRoomID = room.id
+        currentServer = server
+        currentService = service
+        status = .connecting
+        participants = [
+            VoiceParticipant(
+                identity: server.username,
+                sid: server.userID,
+                isMuted: false
+            ),
+        ]
+        activeSpeakerIdentities = []
+        isMicrophoneEnabled = false
+        isCameraEnabled = false
+
+        do {
+            async let tokenResponse = service.voiceToken(roomName: room.name, server: server)
+            async let volumePreferences = bestEffortVoiceVolumePreferences {
+                try await service.listVolumePreferences(server: server)
+            }
+            let token = try await tokenResponse
+            let prefs = await volumePreferences
+            guard generation == joinGeneration else { return }
+
+            self.volumePreferences = Dictionary(uniqueKeysWithValues: prefs.map { ($0.targetUsername, $0.volume) })
+
+            let audioPublishOptions = AudioPublishOptions(encoding: audioEncoding(for: room.audioQuality))
+            let roomOptions = RoomOptions(defaultAudioPublishOptions: audioPublishOptions)
+            let lkRoom = LiveKit.Room(delegate: roomDelegate, roomOptions: roomOptions)
+            liveKitRoom = lkRoom
+
+            try await lkRoom.connect(url: token.wsURL, token: token.token, roomOptions: roomOptions)
+            guard generation == joinGeneration else {
+                await lkRoom.disconnect()
+                return
+            }
+
+            try await lkRoom.localParticipant.setMicrophone(enabled: true, publishOptions: audioPublishOptions)
+            try? await service.joinVoice(roomID: room.id, server: server)
+
+            isMicrophoneEnabled = true
+            status = .connected
+            syncParticipants(from: lkRoom)
+            applySavedVolumes()
+            scheduleTrackStatusReport()
+        } catch {
+            guard generation == joinGeneration else { return }
+            status = .failed(error.localizedDescription)
+            activeRoom = nil
+            currentRoomID = nil
+            currentServer = nil
+            currentService = nil
+            participants = []
+            liveKitRoom = nil
+        }
+    }
+
+    public func leave() async {
+        joinGeneration += 1
+        statusReportTask?.cancel()
+        statusReportTask = nil
+        volumeSaveTasks.values.forEach { $0.cancel() }
+        volumeSaveTasks = [:]
+
+        let roomID = currentRoomID
+        let server = currentServer
+        let service = currentService
+        let lkRoom = liveKitRoom
+
+        status = activeRoom == nil ? .idle : .disconnecting
+        activeRoom = nil
+        currentRoomID = nil
+        currentServer = nil
+        currentService = nil
+        liveKitRoom = nil
+        participants = []
+        activeSpeakerIdentities = []
+        isMicrophoneEnabled = false
+        isCameraEnabled = false
+        isOutputMuted = false
+
+        if let lkRoom {
+            await lkRoom.disconnect()
+        }
+
+        if let roomID, let server, let service {
+            try? await service.leaveVoice(roomID: roomID, server: server)
+        }
+
+        status = .idle
+    }
+
+    public func setMicrophoneEnabled(_ enabled: Bool) async {
+        guard let lkRoom = liveKitRoom else { return }
+        do {
+            try await lkRoom.localParticipant.setMicrophone(enabled: enabled)
+            isMicrophoneEnabled = enabled
+            syncParticipants(from: lkRoom)
+            scheduleTrackStatusReport()
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    public func toggleMicrophone() async {
+        await setMicrophoneEnabled(!isMicrophoneEnabled)
+    }
+
+    public func toggleOutputMuted() async {
+        if !isOutputMuted {
+            await setMicrophoneEnabled(false)
+        }
+        isOutputMuted.toggle()
+        applySavedVolumes()
+        scheduleTrackStatusReport()
+    }
+
+    public func toggleCamera() async {
+        guard let lkRoom = liveKitRoom else { return }
+        do {
+            try await lkRoom.localParticipant.setCamera(enabled: !isCameraEnabled)
+            isCameraEnabled.toggle()
+            syncParticipants(from: lkRoom)
+            scheduleTrackStatusReport()
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    public func setParticipantVolume(identity: String, volume: Int) {
+        let bounded = min(200, max(0, volume))
+        volumePreferences[identity] = bounded
+        applyVolume(identity: identity, volume: bounded)
+
+        volumeSaveTasks[identity]?.cancel()
+        volumeSaveTasks[identity] = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await self?.saveVolume(identity: identity, volume: bounded)
+        }
+    }
+
+    public func updateParticipants(_ participants: [VoiceParticipant], for roomID: String) {
+        guard activeRoom?.id == roomID else { return }
+        mergeParticipants(participants)
+    }
+
+    public func applyVoiceParticipantJoined(_ payload: VoiceParticipantPayload) {
+        guard activeRoom?.id == payload.roomID else { return }
+        if !participants.contains(where: { $0.identity == payload.identity }) {
+            participants.append(VoiceParticipant(identity: payload.identity, sid: payload.identity))
+        }
+    }
+
+    public func applyVoiceParticipantLeft(_ payload: VoiceParticipantPayload) {
+        guard activeRoom?.id == payload.roomID else { return }
+        participants.removeAll { $0.identity == payload.identity }
+        activeSpeakerIdentities.remove(payload.identity)
+    }
+
+    public func applyVoiceTrackStatus(_ payload: VoiceTrackStatusPayload) {
+        guard activeRoom?.id == payload.roomID else { return }
+        upsertParticipant(
+            VoiceParticipant(
+                identity: payload.identity,
+                sid: payload.identity,
+                isMuted: payload.isMuted,
+                isCameraOn: payload.isCameraOn,
+                isScreenSharing: payload.isScreenSharing,
+                isDeafened: payload.isDeafened
+            )
+        )
+    }
+
+    func handleRoomStateChanged(_ state: ConnectionState) {
+        switch state {
+        case .connected:
+            status = .connected
+        case .connecting:
+            status = .connecting
+        case .reconnecting:
+            status = .reconnecting
+        case .disconnecting:
+            status = .disconnecting
+        case .disconnected:
+            if activeRoom != nil {
+                clearActiveSession(status: .idle)
+            }
+        }
+    }
+
+    func handleRoomDisconnected(error: Error?) {
+        if let error, activeRoom != nil {
+            clearActiveSession(status: .failed(error.localizedDescription))
+        } else if activeRoom != nil {
+            clearActiveSession(status: .idle)
+        }
+    }
+
+    func syncParticipants() {
+        guard let liveKitRoom else { return }
+        syncParticipants(from: liveKitRoom)
+        applySavedVolumes()
+    }
+
+    func updateActiveSpeakers(_ speakers: [Participant]) {
+        activeSpeakerIdentities = Set(speakers.compactMap { $0.identity?.stringValue })
+    }
+
+    private func syncParticipants(from lkRoom: LiveKit.Room) {
+        let local = lkRoom.localParticipant
+        var next: [VoiceParticipant] = [
+            VoiceParticipant(
+                identity: local.identity?.stringValue ?? currentServer?.username ?? "You",
+                sid: local.sid?.stringValue ?? currentServer?.userID ?? "local",
+                isMuted: !isMicrophoneEnabled,
+                isCameraOn: isCameraEnabled,
+                isScreenSharing: false,
+                isDeafened: isOutputMuted
+            ),
+        ]
+
+        next.append(contentsOf: lkRoom.remoteParticipants.values.map { participant in
+            participantSnapshot(participant)
+        })
+
+        mergeParticipants(next)
+    }
+
+    private func participantSnapshot(_ participant: RemoteParticipant) -> VoiceParticipant {
+        let mic = trackPublication(for: participant, source: .microphone)
+        let camera = trackPublication(for: participant, source: .camera)
+        let screen = trackPublication(for: participant, source: .screenShareVideo)
+        return VoiceParticipant(
+            identity: participant.identity?.stringValue ?? participant.sid?.stringValue ?? "Unknown",
+            sid: participant.sid?.stringValue ?? participant.identity?.stringValue ?? UUID().uuidString,
+            isMuted: mic?.isMuted ?? true,
+            isCameraOn: camera.map { !$0.isMuted } ?? false,
+            isScreenSharing: screen.map { !$0.isMuted } ?? false,
+            isDeafened: participants.first(where: { $0.identity == participant.identity?.stringValue })?.isDeafened ?? false
+        )
+    }
+
+    private func trackPublication(for participant: Participant, source: Track.Source) -> TrackPublication? {
+        participant.trackPublications.values.first { publication in
+            if publication.source == source {
+                return true
+            }
+            if publication.source == .unknown {
+                return (source == .microphone && publication.kind == .audio) ||
+                    (source == .camera && publication.kind == .video && publication.name != Track.screenShareVideoName) ||
+                    (source == .screenShareVideo && publication.kind == .video && publication.name == Track.screenShareVideoName) ||
+                    (source == .screenShareAudio && publication.kind == .audio && publication.name == Track.screenShareVideoName)
+            }
+            return false
+        }
+    }
+
+    private func mergeParticipants(_ incoming: [VoiceParticipant]) {
+        participants = mergedVoiceParticipants(
+            existing: participants,
+            incoming: incoming,
+            currentUsername: currentServer?.username
+        )
+    }
+
+    private func upsertParticipant(_ participant: VoiceParticipant) {
+        if let index = participants.firstIndex(where: { $0.identity == participant.identity }) {
+            let existing = participants[index]
+            participants[index] = VoiceParticipant(
+                identity: existing.identity,
+                sid: existing.sid,
+                isMuted: participant.isMuted,
+                isCameraOn: participant.isCameraOn,
+                isScreenSharing: participant.isScreenSharing,
+                isDeafened: participant.isDeafened
+            )
+        } else {
+            participants.append(participant)
+        }
+    }
+
+    private func clearActiveSession(status terminalStatus: VoiceConnectionStatus) {
+        joinGeneration += 1
+        statusReportTask?.cancel()
+        statusReportTask = nil
+        volumeSaveTasks.values.forEach { $0.cancel() }
+        volumeSaveTasks = [:]
+
+        activeRoom = nil
+        currentRoomID = nil
+        currentServer = nil
+        currentService = nil
+        liveKitRoom = nil
+        participants = []
+        activeSpeakerIdentities = []
+        isMicrophoneEnabled = false
+        isCameraEnabled = false
+        isOutputMuted = false
+        status = terminalStatus
+    }
+
+    private func scheduleTrackStatusReport() {
+        statusReportTask?.cancel()
+        statusReportTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await self?.reportLocalTrackStatus()
+        }
+    }
+
+    private func reportLocalTrackStatus() async {
+        guard let roomID = currentRoomID,
+              let server = currentServer,
+              let service = currentService,
+              let identity = currentServer?.username
+        else { return }
+
+        let status = VoiceTrackStatus(
+            identity: identity,
+            isMuted: !isMicrophoneEnabled,
+            isCameraOn: isCameraEnabled,
+            isScreenSharing: false,
+            isDeafened: isOutputMuted
+        )
+        try? await service.reportVoiceTrackStatus(roomID: roomID, status: status, server: server)
+    }
+
+    private func applySavedVolumes() {
+        guard let liveKitRoom else { return }
+        for participant in liveKitRoom.remoteParticipants.values {
+            let identity = participant.identity?.stringValue ?? ""
+            let volume = isOutputMuted ? 0 : volumePreferences[identity, default: 100]
+            applyVolume(participant: participant, volume: volume)
+        }
+    }
+
+    private func applyVolume(identity: String, volume: Int) {
+        guard !isOutputMuted,
+              let participant = liveKitRoom?.remoteParticipants.values.first(where: { $0.identity?.stringValue == identity })
+        else { return }
+        applyVolume(participant: participant, volume: volume)
+    }
+
+    private func applyVolume(participant: RemoteParticipant, volume: Int) {
+        let normalized = Double(volume) / 100.0
+        for publication in participant.audioTracks {
+            if let track = publication.track as? RemoteAudioTrack {
+                track.volume = normalized
+            }
+        }
+    }
+
+    private func saveVolume(identity: String, volume: Int) async {
+        guard let service = currentService, let server = currentServer else { return }
+        try? await service.setVolumePreference(targetUsername: identity, volume: volume, server: server)
+    }
+
+    private func audioEncoding(for quality: String?) -> AudioEncoding {
+        switch quality {
+        case "low":
+            AudioEncoding(maxBitrate: 24_000)
+        case "high":
+            AudioEncoding(maxBitrate: 96_000)
+        default:
+            AudioEncoding(maxBitrate: 48_000)
+        }
+    }
+}
+
+func bestEffortVoiceVolumePreferences(
+    _ load: @escaping @Sendable () async throws -> [VolumePreference]
+) async -> [VolumePreference] {
+    (try? await load()) ?? []
+}
+
+func mergedVoiceParticipants(
+    existing: [VoiceParticipant],
+    incoming: [VoiceParticipant],
+    currentUsername: String?
+) -> [VoiceParticipant] {
+    let existingByIdentity = Dictionary(uniqueKeysWithValues: existing.map { ($0.identity, $0) })
+    var byIdentity: [String: VoiceParticipant] = [:]
+    for participant in incoming {
+        let existing = existingByIdentity[participant.identity]
+        byIdentity[participant.identity] = VoiceParticipant(
+            identity: participant.identity,
+            sid: participant.sid,
+            isMuted: participant.isMuted,
+            isCameraOn: participant.isCameraOn,
+            isScreenSharing: participant.isScreenSharing,
+            isDeafened: participant.isDeafened || (existing?.isDeafened ?? false)
+        )
+    }
+    return byIdentity.values.sorted {
+        if $0.identity == currentUsername { return true }
+        if $1.identity == currentUsername { return false }
+        return $0.identity.localizedCaseInsensitiveCompare($1.identity) == .orderedAscending
+    }
+}
+
+private final class VoiceRoomDelegate: NSObject, RoomDelegate, @unchecked Sendable {
+    weak var owner: VoiceSessionModel?
+
+    nonisolated func room(_ room: LiveKit.Room, didUpdateConnectionState connectionState: ConnectionState, from oldConnectionState: ConnectionState) {
+        Task { @MainActor [weak owner] in
+            owner?.handleRoomStateChanged(connectionState)
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, didDisconnectWithError error: LiveKitError?) {
+        Task { @MainActor [weak owner] in
+            owner?.handleRoomDisconnected(error: error)
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participantDidConnect participant: RemoteParticipant) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participantDidDisconnect participant: RemoteParticipant) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, didUpdateSpeakingParticipants participants: [Participant]) {
+        Task { @MainActor [weak owner] in
+            owner?.updateActiveSpeakers(participants)
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: Participant, trackPublication: TrackPublication, didUpdateIsMuted isMuted: Bool) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: LocalParticipant, didPublishTrack publication: LocalTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: LocalParticipant, didUnpublishTrack publication: LocalTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: RemoteParticipant, didPublishTrack publication: RemoteTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: RemoteParticipant, didUnpublishTrack publication: RemoteTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: RemoteParticipant, didUnsubscribeTrack publication: RemoteTrackPublication) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+}
