@@ -49,6 +49,8 @@ public actor InMemorySessionStore: SessionStore {
 public actor InMemoryServerService: ServerService {
     private var bootstraps: [String: ServerBootstrap]
     private var messagesByServerAndRoom: [String: [String: [Message]]]
+    private var voiceParticipantsByServerAndRoom: [String: [String: [VoiceParticipant]]] = [:]
+    private var volumePreferencesByServer: [String: [String: Int]] = [:]
 
     public init(bootstraps: [String: ServerBootstrap], messagesByRoom: [String: [Message]]) {
         self.bootstraps = bootstraps
@@ -144,6 +146,61 @@ public actor InMemoryServerService: ServerService {
     }
 
     public func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {}
+
+    public func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse {
+        VoiceTokenResponse(token: "preview-livekit-token", wsURL: "ws://127.0.0.1:7880")
+    }
+
+    public func listVoiceParticipants(roomID: String, server: SavedServer) async throws -> [VoiceParticipant] {
+        if let participants = voiceParticipantsByServerAndRoom[server.id]?[roomID] {
+            return participants
+        }
+        guard let bootstrap = bootstraps[server.id],
+              bootstrap.rooms.contains(where: { $0.id == roomID && $0.type == .voice })
+        else { return [] }
+        return [
+            VoiceParticipant(identity: server.username, sid: server.userID, isMuted: false),
+            VoiceParticipant(identity: "alex", sid: "preview-alex", isMuted: true),
+        ]
+    }
+
+    public func joinVoice(roomID: String, server: SavedServer) async throws {
+        let participant = VoiceParticipant(identity: server.username, sid: server.userID, isMuted: false)
+        var participants = voiceParticipantsByServerAndRoom[server.id, default: [:]][roomID, default: []]
+        participants.removeAll { $0.identity == participant.identity }
+        participants.append(participant)
+        voiceParticipantsByServerAndRoom[server.id, default: [:]][roomID] = participants
+    }
+
+    public func leaveVoice(roomID: String, server: SavedServer) async throws {
+        voiceParticipantsByServerAndRoom[server.id, default: [:]][roomID, default: []]
+            .removeAll { $0.identity == server.username }
+    }
+
+    public func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws {
+        var participants = voiceParticipantsByServerAndRoom[server.id, default: [:]][roomID, default: []]
+        if let index = participants.firstIndex(where: { $0.identity == status.identity }) {
+            participants[index] = VoiceParticipant(
+                identity: participants[index].identity,
+                sid: participants[index].sid,
+                isMuted: status.isMuted,
+                isCameraOn: status.isCameraOn,
+                isScreenSharing: status.isScreenSharing,
+                isDeafened: status.isDeafened
+            )
+        }
+        voiceParticipantsByServerAndRoom[server.id, default: [:]][roomID] = participants
+    }
+
+    public func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference] {
+        volumePreferencesByServer[server.id, default: [:]].map {
+            VolumePreference(targetUsername: $0.key, volume: $0.value)
+        }
+    }
+
+    public func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws {
+        volumePreferencesByServer[server.id, default: [:]][targetUsername] = volume
+    }
 
     public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 

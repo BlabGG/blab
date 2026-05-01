@@ -14,6 +14,9 @@ let package = Package(
         .library(name: "BlabNet", targets: ["BlabNet"]),
         .library(name: "BlabFeatures", targets: ["BlabFeatures"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/livekit/client-sdk-swift.git", from: "2.13.0"),
+    ],
     targets: [
         .target(name: "BlabCore"),
         .target(
@@ -27,7 +30,12 @@ let package = Package(
         ),
         .target(
             name: "BlabFeatures",
-            dependencies: ["BlabCore", "BlabUI", "BlabNet"]
+            dependencies: [
+                "BlabCore",
+                "BlabUI",
+                "BlabNet",
+                .product(name: "LiveKit", package: "client-sdk-swift"),
+            ]
         ),
         .testTarget(
             name: "BlabCoreTests",
