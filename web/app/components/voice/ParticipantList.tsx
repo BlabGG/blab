@@ -14,14 +14,19 @@ export default function ParticipantList() {
   const serverUsers = useServerStore((s) => s.users);
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
 
-  const cameraTracks = useMemo(
-    () => allTracks.filter((t) => t.source === Track.Source.Camera),
+  const activeVideoTracks = useMemo(
+    () => allTracks.filter((t) => !t.publication.isMuted),
     [allTracks]
   );
 
+  const cameraTracks = useMemo(
+    () => activeVideoTracks.filter((t) => t.source === Track.Source.Camera),
+    [activeVideoTracks]
+  );
+
   const screenShareTracks = useMemo(
-    () => allTracks.filter((t) => t.source === Track.Source.ScreenShare),
-    [allTracks]
+    () => activeVideoTracks.filter((t) => t.source === Track.Source.ScreenShare),
+    [activeVideoTracks]
   );
 
   useEffect(() => {
@@ -44,8 +49,8 @@ export default function ParticipantList() {
   );
 
   const videoParticipantIds = useMemo(
-    () => new Set(allTracks.map((t) => t.participant.identity)),
-    [allTracks]
+    () => new Set(activeVideoTracks.map((t) => t.participant.identity)),
+    [activeVideoTracks]
   );
 
   const videoParticipants = participants.filter((p) => videoParticipantIds.has(p.identity));
