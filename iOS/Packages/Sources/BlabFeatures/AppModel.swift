@@ -303,6 +303,11 @@ public final class AppModel {
         }
     }
 
+    public func leaveVoiceForAppTermination() async {
+        guard voiceSession.isActive else { return }
+        await leaveVoice()
+    }
+
     private func loadTimeline(for roomID: String, server: SavedServer) async {
         timelineState = .loading
         isLoadingOlderMessages = false
