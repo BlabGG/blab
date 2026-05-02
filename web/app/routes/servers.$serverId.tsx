@@ -7,7 +7,7 @@ import { useMultiServerStore } from "../stores/multiServerStore";
 import { useServerStore } from "../stores/serverStore";
 import { useVoiceStore } from "../stores/voiceStore";
 import { useUIStore } from "../stores/uiStore";
-import { ServerApiClient, createScopedApi } from "../services/api/client";
+import { ServerApiClient, ServerNetworkError, createScopedApi } from "../services/api/client";
 import type { ScopedApi } from "../services/api/client";
 import { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import { ServerEventsManager } from "../services/websocket/ServerEventsManager";
@@ -54,6 +54,10 @@ let eventsManager: ServerEventsManager | null = null;
 
 function isUnauthorizedError(err: unknown): boolean {
   return err instanceof Error && err.message.startsWith("API error 401:");
+}
+
+function isNetworkError(err: unknown): boolean {
+  return err instanceof ServerNetworkError;
 }
 
 async function exchangeTokenFromCookie(serverUrl: string): Promise<string | null> {
@@ -127,6 +131,11 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
   try {
     bootstrap = await loadServerBootstrap(api);
   } catch (err) {
+    if (isNetworkError(err)) {
+      multiStore.removeServer(serverUrl);
+      return redirect("/add-server");
+    }
+
     if (!isUnauthorizedError(err)) {
       throw err;
     }
