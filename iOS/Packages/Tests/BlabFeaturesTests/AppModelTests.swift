@@ -234,6 +234,78 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedServer?.name, "Server B")
     }
 
+    func testSwitchingServersKeepsActiveVoiceSession() async {
+        let serverA = SavedServer(
+            url: URL(string: "http://a.test")!,
+            name: "Server A", token: "t1", username: "u1", userID: "id1", order: 0
+        )
+        let serverB = SavedServer(
+            url: URL(string: "http://b.test")!,
+            name: "Server B", token: "t2", username: "u2", userID: "id2", order: 1
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [serverA, serverB]),
+            serverService: InMemoryServerService(
+                bootstraps: [
+                    serverA.id: PreviewFixtures.bootstrap,
+                    serverB.id: PreviewFixtures.bootstrap,
+                ],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        let voiceRoom = PreviewFixtures.bootstrap.rooms.first { $0.id == "room_voice" }!
+        model.voiceSession.configureActiveSessionForPreview(room: voiceRoom, server: serverA)
+
+        await model.selectServer(serverB.id)
+
+        XCTAssertEqual(model.selectedServer?.id, serverB.id)
+        XCTAssertEqual(model.voiceSession.activeServer?.id, serverA.id)
+        XCTAssertEqual(model.voiceSession.activeRoom?.id, voiceRoom.id)
+        XCTAssertTrue(model.voiceSession.isActive)
+    }
+
+    func testJumpToActiveVoiceChannelReturnsToVoiceServerAndRoom() async {
+        let serverA = SavedServer(
+            url: URL(string: "http://a.test")!,
+            name: "Server A", token: "t1", username: "u1", userID: "id1", order: 0
+        )
+        let serverB = SavedServer(
+            url: URL(string: "http://b.test")!,
+            name: "Server B", token: "t2", username: "u2", userID: "id2", order: 1
+        )
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [serverA, serverB]),
+            serverService: InMemoryServerService(
+                bootstraps: [
+                    serverA.id: PreviewFixtures.bootstrap,
+                    serverB.id: PreviewFixtures.bootstrap,
+                ],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        let voiceRoom = PreviewFixtures.bootstrap.rooms.first { $0.id == "room_voice" }!
+        model.voiceSession.configureActiveSessionForPreview(room: voiceRoom, server: serverA)
+        await model.selectServer(serverB.id)
+
+        await model.jumpToActiveVoiceChannel()
+
+        XCTAssertEqual(model.selectedServer?.id, serverA.id)
+        XCTAssertEqual(model.roomID, voiceRoom.id)
+        XCTAssertEqual(model.voiceSession.activeServer?.id, serverA.id)
+    }
+
     func testSelectServerHandles401AndPresentsReAuthSheet() async {
         let server = PreviewFixtures.savedServer
         let store = InMemorySessionStore(servers: [server])

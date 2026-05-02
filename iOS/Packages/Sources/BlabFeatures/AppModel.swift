@@ -207,9 +207,6 @@ public final class AppModel {
     public func selectServer(_ serverID: String) async {
         guard let server = savedServers.first(where: { $0.id == serverID }) else { return }
 
-        if selectedServer?.id != server.id {
-            await voiceSession.leave()
-        }
         voiceParticipantsPollingTask?.cancel()
         voiceParticipantsPollingTask = nil
         voiceParticipantsByRoom = [:]
@@ -288,11 +285,30 @@ public final class AppModel {
         markCurrentRoomRead()
     }
 
+    public func isConnectedVoiceRoom(_ room: Room) -> Bool {
+        voiceSession.activeRoom?.id == room.id && voiceSession.activeServer?.id == selectedServer?.id
+    }
+
+    public func jumpToActiveVoiceChannel() async {
+        guard let voiceServer = voiceSession.activeServer,
+              let voiceRoom = voiceSession.activeRoom
+        else { return }
+
+        if selectedServer?.id == voiceServer.id {
+            await selectRoom(voiceRoom.id)
+        } else {
+            pendingDeepLink = DeepLinkDestination(serverURL: voiceServer.url, roomID: voiceRoom.id)
+            await selectServer(voiceServer.id)
+        }
+        columnVisibility = .detailOnly
+    }
+
     public func leaveVoice() async {
         let leavingRoomID = voiceSession.activeRoom?.id ?? (selectedRoom?.type == .voice ? selectedRoom?.id : nil)
-        let leavingIdentity = selectedServer?.username
+        let voiceServer = voiceSession.activeServer ?? selectedServer
+        let leavingIdentity = voiceServer?.username
 
-        if let leavingRoomID, let leavingIdentity {
+        if let leavingRoomID, let leavingIdentity, voiceServer?.id == selectedServer?.id {
             hideVoiceParticipant(identity: leavingIdentity, from: leavingRoomID)
             removeVoiceParticipant(identity: leavingIdentity, from: leavingRoomID)
         }
@@ -678,8 +694,10 @@ public final class AppModel {
     public func removeServer(_ url: URL) async {
         do {
             if let server = savedServers.first(where: { $0.url == url }) {
-                if selectedServer?.id == server.id {
+                if voiceSession.activeServer?.id == server.id {
                     await voiceSession.leave()
+                }
+                if selectedServer?.id == server.id {
                     voiceParticipantsPollingTask?.cancel()
                     voiceParticipantsPollingTask = nil
                     voiceParticipantsByRoom = [:]
