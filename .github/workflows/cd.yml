@@ -73,3 +73,24 @@ jobs:
           docker compose -f docker-compose.prod.yml pull blab-server
           docker compose -f docker-compose.prod.yml up -d
           EOF
+
+  notify-blab-hosting:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger blab-hosting build and deploy
+        env:
+          GH_TOKEN: ${{ secrets.BLAB_HOSTING_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::error::BLAB_HOSTING_DISPATCH_TOKEN is required to trigger dlett/blab-hosting"
+            exit 1
+          fi
+
+          gh api repos/dlett/blab-hosting/dispatches \
+            --method POST \
+            --silent \
+            -F event_type=blab-main-updated \
+            -F client_payload[blab_sha]="${{ github.sha }}" \
+            -F client_payload[blab_run_id]="${{ github.run_id }}" \
+            -F client_payload[blab_run_url]="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
