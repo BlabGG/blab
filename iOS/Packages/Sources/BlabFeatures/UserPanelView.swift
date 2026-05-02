@@ -68,19 +68,35 @@ private struct VoiceStatusStrip: View {
             } label: {
                 Image(systemName: model.voiceSession.isMicrophoneEnabled ? "mic.fill" : "mic.slash.fill")
                     .foregroundStyle(model.voiceSession.isMicrophoneEnabled ? Color.secondary : Color.red)
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(model.voiceSession.isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone")
+
             Button(role: .destructive) {
                 Task { await model.leaveVoice() }
             } label: {
                 Image(systemName: "phone.down.fill")
                     .foregroundStyle(.red)
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Leave voice")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .padding(.vertical, 6)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(.separator.opacity(0.18), lineWidth: 1)
+                }
+        }
     }
 
     private var statusColor: Color {

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BUNDLE_ID="gg.blab.app"
+
+DEVICE_LIST_JSON="$(mktemp)"
+DEVICE_LIST_LOG="$(mktemp)"
+
+cleanup() {
+  rm -f "$DEVICE_LIST_JSON" "$DEVICE_LIST_LOG"
+}
+trap cleanup EXIT
+
+DEVICE_FILTER="hardwareProperties.platform == 'iOS' AND hardwareProperties.reality == 'physical'"
+
+if ! xcrun devicectl list devices \
+  --filter "$DEVICE_FILTER" \
+  --json-output "$DEVICE_LIST_JSON" \
+  >/dev/null 2>"$DEVICE_LIST_LOG"; then
+  cat "$DEVICE_LIST_LOG" >&2
+  exit 1
+fi
+
+if [[ -n "${IOS_DEVICE_UDID:-}" ]]; then
+  DEVICE_SELECTOR="$IOS_DEVICE_UDID"
+elif [[ -n "${IOS_DEVICE_NAME:-}" ]]; then
+  DEVICE_SELECTOR="$IOS_DEVICE_NAME"
+else
+  DEVICE_SELECTOR="$(plutil -extract result.devices.0.hardwareProperties.udid raw "$DEVICE_LIST_JSON" 2>/dev/null || true)"
+  DEVICE_NAME="$(plutil -extract result.devices.0.deviceProperties.name raw "$DEVICE_LIST_JSON" 2>/dev/null || true)"
+  SECOND_DEVICE="$(plutil -extract result.devices.1.hardwareProperties.udid raw "$DEVICE_LIST_JSON" 2>/dev/null || true)"
+
+  if [[ -z "$DEVICE_SELECTOR" ]]; then
+    echo "No physical iOS device was found. Connect your iPhone, unlock it, and make sure Developer Mode is enabled." >&2
+    exit 1
+  fi
+
+  if [[ -n "$SECOND_DEVICE" ]]; then
+    echo "More than one physical iOS device was found. Pick one with IOS_DEVICE_UDID or IOS_DEVICE_NAME:" >&2
+    xcrun devicectl list devices --filter "$DEVICE_FILTER" >&2
+    exit 1
+  fi
+
+  echo "Using $DEVICE_NAME ($DEVICE_SELECTOR)"
+fi
+
+xcrun devicectl device uninstall app --device "$DEVICE_SELECTOR" "$BUNDLE_ID"

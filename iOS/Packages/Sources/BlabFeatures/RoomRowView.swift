@@ -7,51 +7,105 @@ struct RoomRowView: View {
     let unreadCount: Int
     let isSelected: Bool
     var hasUnread: Bool = false
-    var voiceParticipantCount = 0
+    var voiceParticipants: [VoiceParticipant] = []
+    var activeSpeakerIdentities: Set<String> = []
     var isConnectedVoiceRoom = false
+    var usersByUsername: [String: User] = [:]
     var conversation: Conversation?
     var currentUserID: String?
 
     var body: some View {
-        HStack(spacing: 10) {
-            if room.type == .dm {
-                DMIconView(conversation: conversation, currentUserID: currentUserID)
-            } else {
-                Image(systemName: symbol(for: room.type))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-            }
-            Text(displayName)
-                .lineLimit(1)
-            Spacer()
-            if room.type == .voice && voiceParticipantCount > 0 {
-                HStack(spacing: 4) {
-                    Image(systemName: isConnectedVoiceRoom ? "waveform.circle.fill" : "person.2.fill")
-                    Text("\(voiceParticipantCount)")
+        HStack(alignment: .top, spacing: 12) {
+            leadingIcon
+                .padding(.top, room.type == .voice && !voiceParticipants.isEmpty ? 8 : 0)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 10) {
+                    Text(displayName)
+                        .font(.body.weight(isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                    Spacer()
+                    trailingIndicator
                 }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(isConnectedVoiceRoom ? Color.accentColor : Color.secondary)
-                .accessibilityIdentifier("room-voice-count-\(room.id)")
-            } else if unreadCount > 0 {
-                Text("\(unreadCount)")
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.red))
-                    .foregroundStyle(.white)
-                    .accessibilityIdentifier("room-mention-count-\(room.id)")
-            } else if hasUnread && !isSelected {
-                Circle()
-                    .fill(.red)
-                    .frame(width: 8, height: 8)
-                    .accessibilityElement()
-                    .accessibilityLabel("Unread")
-                    .accessibilityIdentifier("room-unread-dot-\(room.id)")
+                .frame(minHeight: 32)
+                if room.type == .voice && !voiceParticipants.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(voiceParticipants) { participant in
+                            VoiceChannelParticipantRow(
+                                participant: participant,
+                                user: usersByUsername[participant.identity],
+                                isSpeaking: isConnectedVoiceRoom && activeSpeakerIdentities.contains(participant.identity)
+                            )
+                            .accessibilityIdentifier("room-voice-participant-\(room.id)-\(participant.identity)")
+                        }
+                    }
+                    .padding(.top, 3)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, room.type == .voice && !voiceParticipants.isEmpty ? 8 : 6)
+        .background(rowBackground)
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("room-row-\(room.id)")
         .accessibilityValue(accessibilityValue)
-        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+        .foregroundStyle(Color.primary)
+    }
+
+    @ViewBuilder
+    private var leadingIcon: some View {
+        if room.type == .dm {
+            DMIconView(conversation: conversation, currentUserID: currentUserID)
+        } else {
+            Image(systemName: symbol(for: room.type))
+                .font(.title3.weight(.medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                .frame(width: 28, height: 28)
+        }
+    }
+
+    @ViewBuilder
+    private var rowBackground: some View {
+        if isSelected {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(.separator.opacity(0.18), lineWidth: 1)
+                }
+        } else if hasUnread && room.type != .voice {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.accentColor.opacity(0.08))
+        }
+    }
+
+    @ViewBuilder
+    private var trailingIndicator: some View {
+        if room.type == .voice && !voiceParticipants.isEmpty {
+            HStack(spacing: 4) {
+                Image(systemName: isConnectedVoiceRoom ? "waveform.circle.fill" : "person.2.fill")
+                Text("\(voiceParticipants.count)")
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(isConnectedVoiceRoom ? Color.accentColor : Color.secondary)
+            .accessibilityIdentifier("room-voice-count-\(room.id)")
+        } else if unreadCount > 0 {
+            Text("\(unreadCount)")
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.red))
+                .foregroundStyle(.white)
+                .accessibilityIdentifier("room-mention-count-\(room.id)")
+        } else if hasUnread && !isSelected {
+            Circle()
+                .fill(.red)
+                .frame(width: 8, height: 8)
+                .accessibilityElement()
+                .accessibilityLabel("Unread")
+                .accessibilityIdentifier("room-unread-dot-\(room.id)")
+        }
     }
 
     private func symbol(for roomKind: RoomKind) -> String {
@@ -63,6 +117,10 @@ struct RoomRowView: View {
     }
 
     private var accessibilityValue: String {
+        if room.type == .voice && !voiceParticipants.isEmpty {
+            let names = voiceParticipants.map(\.identity).joined(separator: ", ")
+            return "\(voiceParticipants.count) voice participants: \(names)"
+        }
         if unreadCount > 0 {
             return "\(unreadCount) unread mentions"
         }
@@ -70,6 +128,57 @@ struct RoomRowView: View {
             return "Unread"
         }
         return "Read"
+    }
+}
+
+private struct VoiceChannelParticipantRow: View {
+    let participant: VoiceParticipant
+    let user: User?
+    let isSpeaking: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            UserAvatar(user: user ?? User(id: participant.sid, username: participant.identity, createdAt: .now), size: 28)
+                .overlay(
+                    Circle()
+                        .stroke(isSpeaking ? Color.accentColor : Color.clear, lineWidth: 2.5)
+                )
+            Text(participant.identity)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            VoiceParticipantStatusIcons(participant: participant)
+        }
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct VoiceParticipantStatusIcons: View {
+    let participant: VoiceParticipant
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if participant.isMuted {
+                Image(systemName: "mic.slash.fill")
+                    .foregroundStyle(.red)
+            }
+            if participant.isDeafened {
+                Image(systemName: "speaker.slash.fill")
+                    .foregroundStyle(.red)
+            }
+            if participant.isCameraOn {
+                Image(systemName: "video.fill")
+                    .foregroundStyle(.green)
+            }
+            if participant.isScreenSharing {
+                Image(systemName: "rectangle.on.rectangle")
+                    .foregroundStyle(.green)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .accessibilityHidden(true)
     }
 }
 
@@ -142,6 +251,18 @@ struct UserAvatar: View {
     List {
         RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 3, isSelected: false)
         RoomRowView(room: PreviewFixtures.bootstrap.rooms[0], displayName: "general", unreadCount: 0, isSelected: true)
-        RoomRowView(room: PreviewFixtures.bootstrap.rooms[2], displayName: "standup", unreadCount: 0, isSelected: false, hasUnread: true)
+        RoomRowView(
+            room: PreviewFixtures.bootstrap.rooms[2],
+            displayName: "standup",
+            unreadCount: 0,
+            isSelected: false,
+            hasUnread: true,
+            voiceParticipants: [
+                VoiceParticipant(identity: "dan", sid: "user_1", isMuted: false),
+                VoiceParticipant(identity: "alex", sid: "user_2", isMuted: true, isCameraOn: true),
+            ],
+            activeSpeakerIdentities: ["dan"],
+            isConnectedVoiceRoom: true
+        )
     }
 }

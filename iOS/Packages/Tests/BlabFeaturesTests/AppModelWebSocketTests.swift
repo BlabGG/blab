@@ -189,6 +189,42 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertFalse(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "sam" }) == true)
     }
 
+    func testLeavingSelectedVoiceRoomRemovesCurrentUserFromParticipantCount() async {
+        let (model, _, _) = makeModel()
+        await model.start()
+        model.configureForPreview(roomID: "room_voice")
+
+        XCTAssertEqual(model.voiceParticipantsByRoom["room_voice"]?.map(\.identity), ["dan", "alex"])
+
+        await model.leaveVoice()
+
+        XCTAssertEqual(model.voiceParticipantsByRoom["room_voice"]?.map(\.identity), ["alex"])
+    }
+
+    func testLeavingVoiceRoomIgnoresStaleCurrentUserVoiceEvents() async {
+        let (model, globalEvents, _) = makeModel()
+        await model.start()
+        await waitForEventStreams()
+        model.configureForPreview(roomID: "room_voice")
+
+        await model.leaveVoice()
+
+        globalEvents.send(.event(.voiceTrackStatusChanged(VoiceTrackStatusPayload(
+            roomID: "room_voice",
+            identity: "dan",
+            isMuted: true,
+            isCameraOn: false,
+            isScreenSharing: false,
+            isDeafened: false
+        ))))
+        globalEvents.send(.event(.voiceParticipantJoined(VoiceParticipantPayload(roomID: "room_voice", identity: "dan"))))
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(model.voiceParticipantsByRoom["room_voice"]?.contains(where: { $0.identity == "dan" }) == true)
+    }
+
     func testVoiceParticipantRefreshIgnoresStaleServerResults() async {
         let primary = PreviewFixtures.savedServer
         let secondary = secondaryServer()
