@@ -2,6 +2,9 @@ import Foundation
 import Observation
 import BlabCore
 @preconcurrency import LiveKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public enum VoiceConnectionStatus: Equatable, Sendable {
     case idle
@@ -49,6 +52,7 @@ public final class VoiceSessionModel {
     @ObservationIgnored private var currentRoomID: String?
     @ObservationIgnored private var statusReportTask: Task<Void, Never>?
     @ObservationIgnored private var volumeSaveTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var orientationObserver: NSObjectProtocol?
 
     public init() {
         roomDelegate.owner = self
@@ -161,6 +165,7 @@ public final class VoiceSessionModel {
         statusReportTask = nil
         volumeSaveTasks.values.forEach { $0.cancel() }
         volumeSaveTasks = [:]
+        stopCameraOrientationObservation()
 
         let roomID = currentRoomID
         let server = currentServer
@@ -218,8 +223,15 @@ public final class VoiceSessionModel {
     public func toggleCamera() async {
         guard let lkRoom = liveKitRoom else { return }
         do {
-            try await lkRoom.localParticipant.setCamera(enabled: !isCameraEnabled)
-            isCameraEnabled.toggle()
+            let nextEnabled = !isCameraEnabled
+            try await lkRoom.localParticipant.setCamera(enabled: nextEnabled)
+            isCameraEnabled = nextEnabled
+            if nextEnabled {
+                startCameraOrientationObservation()
+                await publishLocalCameraOrientation()
+            } else {
+                stopCameraOrientationObservation()
+            }
             syncParticipants(from: lkRoom)
             scheduleTrackStatusReport()
         } catch {
@@ -400,9 +412,17 @@ public final class VoiceSessionModel {
                 track: track,
                 kind: kind,
                 isLocal: isLocal,
+                orientation: kind == .camera ? cameraOrientation(for: participant, isLocal: isLocal) : .landscape,
                 isSpeaking: activeSpeakerIdentities.contains(identity)
             )
         )
+    }
+
+    private func cameraOrientation(for participant: Participant, isLocal: Bool) -> VoiceVideoOrientation {
+        if isLocal, isCameraEnabled {
+            return currentCameraOrientation
+        }
+        return VoiceVideoOrientation(rawValue: participant.attributes[cameraOrientationAttributeKey] ?? "") ?? .landscape
     }
 
     private func mergeParticipants(_ incoming: [VoiceParticipant]) {
@@ -435,6 +455,7 @@ public final class VoiceSessionModel {
         statusReportTask = nil
         volumeSaveTasks.values.forEach { $0.cancel() }
         volumeSaveTasks = [:]
+        stopCameraOrientationObservation()
 
         activeRoom = nil
         currentRoomID = nil
@@ -473,6 +494,70 @@ public final class VoiceSessionModel {
             isDeafened: isOutputMuted
         )
         try? await service.reportVoiceTrackStatus(roomID: roomID, status: status, server: server)
+    }
+
+    private func startCameraOrientationObservation() {
+        #if canImport(UIKit)
+        guard orientationObserver == nil else { return }
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        orientationObserver = NotificationCenter.default.addObserver(
+            forName: UIDevice.orientationDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.isCameraEnabled else { return }
+                await self.publishLocalCameraOrientation()
+                self.syncParticipants()
+            }
+        }
+        #endif
+    }
+
+    private func stopCameraOrientationObservation() {
+        #if canImport(UIKit)
+        if let orientationObserver {
+            NotificationCenter.default.removeObserver(orientationObserver)
+            self.orientationObserver = nil
+        }
+        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        #endif
+    }
+
+    private func publishLocalCameraOrientation() async {
+        guard let lkRoom = liveKitRoom else { return }
+        try? await lkRoom.localParticipant.set(attributes: [
+            cameraOrientationAttributeKey: currentCameraOrientation.rawValue,
+        ])
+    }
+
+    private var currentCameraOrientation: VoiceVideoOrientation {
+        #if canImport(UIKit)
+        switch UIDevice.current.orientation {
+        case .portrait, .portraitUpsideDown:
+            return .portrait
+        case .landscapeLeft, .landscapeRight:
+            return .landscape
+        default:
+            break
+        }
+
+        let interfaceOrientation = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.interfaceOrientation }
+            .first { $0 != .unknown }
+
+        switch interfaceOrientation {
+        case .portrait, .portraitUpsideDown:
+            return .portrait
+        case .landscapeLeft, .landscapeRight:
+            return .landscape
+        default:
+            let bounds = UIScreen.main.bounds
+            return bounds.height > bounds.width ? .portrait : .landscape
+        }
+        #else
+        return .landscape
+        #endif
     }
 
     private func applySavedVolumes() {
@@ -517,6 +602,13 @@ public final class VoiceSessionModel {
     }
 }
 
+private let cameraOrientationAttributeKey = "blab.cameraOrientation"
+
+enum VoiceVideoOrientation: String {
+    case landscape
+    case portrait
+}
+
 struct VoiceVideoTile: Identifiable {
     enum Kind {
         case camera
@@ -528,6 +620,7 @@ struct VoiceVideoTile: Identifiable {
     let track: VideoTrack
     let kind: Kind
     let isLocal: Bool
+    let orientation: VoiceVideoOrientation
     let isSpeaking: Bool
 }
 
@@ -612,6 +705,12 @@ private final class VoiceRoomDelegate: NSObject, RoomDelegate, @unchecked Sendab
     }
 
     nonisolated func room(_ room: LiveKit.Room, participant: Participant, trackPublication: TrackPublication, didUpdateIsMuted isMuted: Bool) {
+        Task { @MainActor [weak owner] in
+            owner?.syncParticipants()
+        }
+    }
+
+    nonisolated func room(_ room: LiveKit.Room, participant: Participant, didUpdateAttributes attributes: [String: String]) {
         Task { @MainActor [weak owner] in
             owner?.syncParticipants()
         }

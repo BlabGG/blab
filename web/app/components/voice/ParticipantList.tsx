@@ -1,12 +1,15 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParticipants, useTracks, VideoTrack } from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { useParticipants, useRoomContext, useTracks, VideoTrack } from "@livekit/components-react";
+import { RoomEvent, Track } from "livekit-client";
 import { useServerStore } from "../../stores/serverStore";
 import type { User } from "../../types";
+import { cameraOrientationForParticipant } from "../../utils/videoOrientation";
 import ParticipantTile from "./ParticipantTile";
 
 export default function ParticipantList() {
   const participants = useParticipants();
+  const lkRoom = useRoomContext();
+  const [, setOrientationVersion] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
   const serverUsers = useServerStore((s) => s.users);
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
@@ -24,6 +27,16 @@ export default function ParticipantList() {
   useEffect(() => {
     setUsers(serverUsers);
   }, [serverUsers]);
+
+  useEffect(() => {
+    const refreshOrientation = () => setOrientationVersion((v) => v + 1);
+    lkRoom.on(RoomEvent.ParticipantAttributesChanged, refreshOrientation);
+    lkRoom.on(RoomEvent.TrackSubscribed, refreshOrientation);
+    return () => {
+      lkRoom.off(RoomEvent.ParticipantAttributesChanged, refreshOrientation);
+      lkRoom.off(RoomEvent.TrackSubscribed, refreshOrientation);
+    };
+  }, [lkRoom]);
 
   const usersByName = useMemo(
     () => new Map(users.map((u) => [u.username, u])),
@@ -70,11 +83,13 @@ export default function ParticipantList() {
             })}
             {cameraTracks.map((trackRef) => {
               const p = trackRef.participant;
+              const orientation = cameraOrientationForParticipant(p, trackRef.publication);
               return (
                 <div
                   key={trackRef.publication.trackSid}
                   style={{
                     ...styles.videoTile,
+                    ...(orientation === "portrait" ? styles.portraitVideoTile : null),
                     borderColor: p.isSpeaking ? "var(--success)" : "var(--border)",
                   }}
                 >
@@ -112,6 +127,7 @@ const styles: Record<string, React.CSSProperties> = {
   header: { padding: "var(--space-3) var(--space-4) var(--space-2)", fontSize: "var(--font-size-md)", color: "var(--text-muted)", fontWeight: 650 },
   videoGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: "var(--space-3)", paddingLeft: "var(--space-4)", paddingRight: "var(--space-4)" },
   videoTile: { position: "relative", borderRadius: "var(--radius-md)", border: "2px solid var(--border)", overflow: "hidden", background: "var(--surface-1)", aspectRatio: "16 / 9", transition: "border-color var(--motion-normal) var(--ease-standard)" },
+  portraitVideoTile: { aspectRatio: "9 / 16", maxHeight: "min(70vh, 560px)", justifySelf: "center", width: "min(100%, 360px)" },
   video: { width: "100%", height: "100%", objectFit: "cover" },
   screenShareVideo: { width: "100%", height: "100%", objectFit: "contain" },
   videoPlaceholder: { width: "100%", height: "100%", background: "var(--surface-2)" },
