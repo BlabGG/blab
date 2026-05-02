@@ -162,6 +162,7 @@ private struct VoiceParticipantRow: View {
 
 private struct VoiceControlBar: View {
     @Bindable var model: AppModel
+    @Environment(\.dismiss) private var dismiss
 
     private var voice: VoiceSessionModel {
         model.voiceSession
@@ -196,7 +197,10 @@ private struct VoiceControlBar: View {
             Spacer()
 
             Button(role: .destructive) {
-                Task { await model.leaveVoice() }
+                Task {
+                    await model.leaveVoice()
+                    dismiss()
+                }
             } label: {
                 Image(systemName: "phone.down.fill")
                     .font(.title3.weight(.semibold))
