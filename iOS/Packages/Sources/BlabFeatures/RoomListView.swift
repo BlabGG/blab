@@ -10,8 +10,7 @@ struct RoomListView: View {
     var body: some View {
         Group {
             if case let .failed(message) = model.bootstrapState {
-                BlabFeatureCard(title: "Server bootstrap failed", detail: message, systemImage: "exclamationmark.triangle")
-                    .padding()
+                bootstrapFailureView(message: message)
             } else if model.roomSections.isEmpty {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -19,6 +18,47 @@ struct RoomListView: View {
                 roomList
             }
         }
+    }
+
+    private func bootstrapFailureView(message: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            BlabFeatureCard(title: "Server bootstrap failed", detail: message, systemImage: "exclamationmark.triangle")
+
+            if shouldShowReAuthAction(message: message) {
+                Button {
+                    model.presentReAuthForSelectedServer()
+                } label: {
+                    Label("Log In Again", systemImage: "person.crop.circle.badge.checkmark")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await model.retrySelectedServerBootstrap() }
+                } label: {
+                    Label("Retry", systemImage: "arrow.clockwise")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+
+                if let server = model.selectedServer {
+                    Button(role: .destructive) {
+                        Task { await model.removeServer(server.url) }
+                    } label: {
+                        Label("Remove", systemImage: "trash")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+        .padding()
+    }
+
+    private func shouldShowReAuthAction(message: String) -> Bool {
+        model.selectedServer?.token.isEmpty == true || message.localizedCaseInsensitiveContains("session expired")
     }
 
     private var roomList: some View {

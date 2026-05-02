@@ -1,4 +1,4 @@
-.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop build-ios run-ios test-ios package-desktop install e2e e2e-ui
+.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop build-ios run-ios run-ios-device reset-ios-device test-ios package-desktop install e2e e2e-ui
 
 # Development
 dev-server:
@@ -35,6 +35,12 @@ build-ios:
 
 run-ios:
 	./iOS/scripts/run.sh
+
+run-ios-device:
+	./iOS/scripts/run-device.sh
+
+reset-ios-device:
+	./iOS/scripts/reset-device.sh
 
 test-ios:
 	./iOS/scripts/test.sh

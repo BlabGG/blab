@@ -1123,6 +1123,19 @@ public final class AppModel {
         await removeServer(server.url)
     }
 
+    public func presentReAuthForSelectedServer() {
+        guard let server = selectedServer else {
+            presentedSheet = .addServer
+            return
+        }
+        presentedSheet = .reAuth(serverURL: server.url, serverName: server.name)
+    }
+
+    public func retrySelectedServerBootstrap() async {
+        guard let server = selectedServer else { return }
+        await selectServer(server.id)
+    }
+
     public func reAuthenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode) async throws {
         let response: LoginResponse
         switch mode {
