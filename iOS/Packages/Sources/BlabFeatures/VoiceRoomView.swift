@@ -1,9 +1,10 @@
 import SwiftUI
 import BlabCore
+import LiveKit
 
 struct VoiceRoomView: View {
     @Bindable var model: AppModel
-    let room: Room
+    let room: BlabCore.Room
     @State private var volumeParticipant: VoiceParticipant?
 
     private var voice: VoiceSessionModel {
@@ -15,6 +16,16 @@ struct VoiceRoomView: View {
             return voice.participants
         }
         return model.voiceParticipantsByRoom[room.id] ?? []
+    }
+
+    private var videoTiles: [VoiceVideoTile] {
+        guard voice.activeRoom?.id == room.id else { return [] }
+        return voice.videoTiles
+    }
+
+    private var audioOnlyParticipants: [VoiceParticipant] {
+        let videoIdentities = Set(videoTiles.map(\.identity))
+        return participants.filter { !videoIdentities.contains($0.identity) }
     }
 
     var body: some View {
@@ -58,25 +69,26 @@ struct VoiceRoomView: View {
             } else if participants.isEmpty {
                 ContentUnavailableView("No One Here", systemImage: "person.2.slash", description: Text("Join the channel to start voice."))
             } else {
-                List {
-                    Section("In Call") {
-                        ForEach(participants) { participant in
-                            VoiceParticipantRow(
-                                participant: participant,
-                                user: user(for: participant.identity),
-                                isSpeaking: voice.activeSpeakerIdentities.contains(participant.identity),
-                                isLocal: participant.identity == model.selectedBootstrap?.user.username
-                            )
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                if participant.identity != model.selectedBootstrap?.user.username {
-                                    volumeParticipant = participant
-                                }
-                            }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if !videoTiles.isEmpty {
+                            VideoParticipantsSection(tiles: videoTiles)
                         }
+
+                        VoiceParticipantSection(
+                            title: videoTiles.isEmpty ? "In Call" : "Audio Only",
+                            participants: videoTiles.isEmpty ? participants : audioOnlyParticipants,
+                            currentUsername: model.selectedBootstrap?.user.username,
+                            activeSpeakerIdentities: voice.activeSpeakerIdentities,
+                            userProvider: user,
+                            onParticipantSelected: { participant in
+                                volumeParticipant = participant
+                            }
+                        )
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
                 }
-                .listStyle(.plain)
             }
         }
     }
@@ -105,6 +117,129 @@ struct VoiceRoomView: View {
 
     private func user(for identity: String) -> User? {
         model.selectedBootstrap?.users.first { $0.username == identity }
+    }
+}
+
+private struct VideoParticipantsSection: View {
+    let tiles: [VoiceVideoTile]
+
+    private var screenShareTiles: [VoiceVideoTile] {
+        tiles.filter { $0.kind == .screenShare }
+    }
+
+    private var cameraTiles: [VoiceVideoTile] {
+        tiles.filter { $0.kind == .camera }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Video")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+
+            ForEach(screenShareTiles) { tile in
+                VoiceVideoTileView(tile: tile)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+            }
+
+            if !cameraTiles.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+                    ForEach(cameraTiles) { tile in
+                        VoiceVideoTileView(tile: tile)
+                            .aspectRatio(16 / 9, contentMode: .fit)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct VoiceVideoTileView: View {
+    let tile: VoiceVideoTile
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            SwiftUIVideoView(
+                tile.track,
+                layoutMode: tile.kind == .screenShare ? .fit : .fill,
+                mirrorMode: tile.isLocal && tile.kind == .camera ? .auto : .off
+            )
+            .background(Color.black)
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.62)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 72)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+
+            HStack(spacing: 6) {
+                if tile.kind == .screenShare {
+                    Image(systemName: "rectangle.on.rectangle")
+                }
+                Text(tile.kind == .screenShare ? "\(tile.identity)'s screen" : tile.identity)
+                    .lineLimit(1)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(tile.isSpeaking ? Color.green : Color.secondary.opacity(0.2), lineWidth: tile.isSpeaking ? 3 : 1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tile.kind == .screenShare ? "\(tile.identity) screen share" : "\(tile.identity) video")
+    }
+}
+
+private struct VoiceParticipantSection: View {
+    let title: String
+    let participants: [VoiceParticipant]
+    let currentUsername: String?
+    let activeSpeakerIdentities: Set<String>
+    let userProvider: (String) -> User?
+    let onParticipantSelected: (VoiceParticipant) -> Void
+
+    var body: some View {
+        if !participants.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+
+                VStack(spacing: 0) {
+                    ForEach(participants) { participant in
+                        VoiceParticipantRow(
+                            participant: participant,
+                            user: userProvider(participant.identity),
+                            isSpeaking: activeSpeakerIdentities.contains(participant.identity),
+                            isLocal: participant.identity == currentUsername
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if participant.identity != currentUsername {
+                                onParticipantSelected(participant)
+                            }
+                        }
+
+                        if participant.id != participants.last?.id {
+                            Divider()
+                                .padding(.leading, 46)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.background)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
     }
 }
 

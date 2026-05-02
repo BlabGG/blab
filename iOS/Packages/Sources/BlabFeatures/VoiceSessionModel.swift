@@ -58,6 +58,30 @@ public final class VoiceSessionModel {
         activeRoom != nil
     }
 
+    var videoTiles: [VoiceVideoTile] {
+        guard let liveKitRoom else { return [] }
+
+        var tiles: [VoiceVideoTile] = []
+
+        appendVideoTiles(
+            from: liveKitRoom.localParticipant,
+            identity: liveKitRoom.localParticipant.identity?.stringValue ?? currentServer?.username ?? "You",
+            isLocal: true,
+            to: &tiles
+        )
+
+        for participant in liveKitRoom.remoteParticipants.values {
+            appendVideoTiles(
+                from: participant,
+                identity: participant.identity?.stringValue ?? participant.sid?.stringValue ?? "Unknown",
+                isLocal: false,
+                to: &tiles
+            )
+        }
+
+        return tiles.sorted()
+    }
+
     public func participantVolume(identity: String) -> Int {
         volumePreferences[identity] ?? 100
     }
@@ -332,6 +356,55 @@ public final class VoiceSessionModel {
         }
     }
 
+    private func appendVideoTiles(
+        from participant: Participant,
+        identity: String,
+        isLocal: Bool,
+        to tiles: inout [VoiceVideoTile]
+    ) {
+        appendVideoTile(
+            from: participant,
+            source: .screenShareVideo,
+            kind: .screenShare,
+            identity: identity,
+            isLocal: isLocal,
+            to: &tiles
+        )
+        appendVideoTile(
+            from: participant,
+            source: .camera,
+            kind: .camera,
+            identity: identity,
+            isLocal: isLocal,
+            to: &tiles
+        )
+    }
+
+    private func appendVideoTile(
+        from participant: Participant,
+        source: Track.Source,
+        kind: VoiceVideoTile.Kind,
+        identity: String,
+        isLocal: Bool,
+        to tiles: inout [VoiceVideoTile]
+    ) {
+        guard let publication = trackPublication(for: participant, source: source),
+              !publication.isMuted,
+              let track = publication.track as? VideoTrack
+        else { return }
+
+        tiles.append(
+            VoiceVideoTile(
+                id: publication.sid.stringValue,
+                identity: identity,
+                track: track,
+                kind: kind,
+                isLocal: isLocal,
+                isSpeaking: activeSpeakerIdentities.contains(identity)
+            )
+        )
+    }
+
     private func mergeParticipants(_ incoming: [VoiceParticipant]) {
         participants = mergedVoiceParticipants(
             existing: participants,
@@ -441,6 +514,36 @@ public final class VoiceSessionModel {
         default:
             AudioEncoding(maxBitrate: 48_000)
         }
+    }
+}
+
+struct VoiceVideoTile: Identifiable {
+    enum Kind {
+        case camera
+        case screenShare
+    }
+
+    let id: String
+    let identity: String
+    let track: VideoTrack
+    let kind: Kind
+    let isLocal: Bool
+    let isSpeaking: Bool
+}
+
+extension VoiceVideoTile: Comparable {
+    static func == (lhs: VoiceVideoTile, rhs: VoiceVideoTile) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    static func < (lhs: VoiceVideoTile, rhs: VoiceVideoTile) -> Bool {
+        if lhs.kind != rhs.kind {
+            return lhs.kind == .screenShare
+        }
+        if lhs.isLocal != rhs.isLocal {
+            return lhs.isLocal
+        }
+        return lhs.identity.localizedCaseInsensitiveCompare(rhs.identity) == .orderedAscending
     }
 }
 
