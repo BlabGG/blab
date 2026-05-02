@@ -115,6 +115,53 @@ test.describe('Login', () => {
       timeout: 10_000,
     });
   });
+
+  test('forced server login can return to add-server flow', async ({ page }) => {
+    const serverId = encodeServerUrl(APP_URL);
+
+    await page.goto(`/servers/${serverId}`);
+
+    await expect(page.getByPlaceholder('https://chat.example.com')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Username')).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole('button', { name: 'Use another server' }).click();
+
+    await expect(page).toHaveURL(/\/add-server$/);
+    await expect(page.getByPlaceholder('https://chat.example.com')).toBeVisible();
+  });
+
+  test('unreachable saved server returns to initial add-server flow instead of route error', async ({ page }) => {
+    const serverUrl = 'http://127.0.0.1:1';
+
+    await page.goto('/add-server');
+    await page.evaluate((serverUrl) => {
+      localStorage.setItem(
+        'blab_servers',
+        JSON.stringify({
+          state: {
+            servers: [{
+              url: serverUrl,
+              name: 'Offline',
+              token: 'stale-token',
+              username: 'offline',
+              userId: 'offline-user',
+              avatarUrl: '',
+              order: 0,
+            }],
+            activeServerUrl: serverUrl,
+          },
+          version: 0,
+        })
+      );
+    }, serverUrl);
+
+    await page.goto('/');
+
+    await expect(page.getByText('Unexpected Application Error!')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/add-server$/);
+    await expect(page.getByPlaceholder('https://chat.example.com')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByPlaceholder('Username')).toHaveCount(0);
+  });
 });
 
 test.describe('Logout', () => {
