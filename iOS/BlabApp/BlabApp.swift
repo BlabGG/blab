@@ -84,6 +84,10 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
         return true
     }
 
+    func applicationWillTerminate(_ application: UIApplication) {
+        leaveVoiceBeforeTermination(application)
+    }
+
     func application(
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
@@ -157,6 +161,14 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
                 serverURL: payload.serverURL,
                 urlString: payload.url
             )
+        }
+    }
+
+    private func leaveVoiceBeforeTermination(_ application: UIApplication) {
+        let backgroundTask = application.beginBackgroundTask(withName: "Leave voice channel before termination")
+        Task { @MainActor [weak self] in
+            await self?.model?.leaveVoiceForAppTermination()
+            application.endBackgroundTask(backgroundTask)
         }
     }
 

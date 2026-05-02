@@ -179,12 +179,12 @@ public final class VoiceSessionModel {
         isCameraEnabled = false
         isOutputMuted = false
 
-        if let lkRoom {
-            await lkRoom.disconnect()
-        }
-
         if let roomID, let server, let service {
             try? await service.leaveVoice(roomID: roomID, server: server)
+        }
+
+        if let lkRoom {
+            await lkRoom.disconnect()
         }
 
         status = .idle
