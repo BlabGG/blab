@@ -260,6 +260,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(updated.first?.token, "")
     }
 
+    func testCanReopenReAuthSheetAfterExpiredSessionSheetDismissed() async {
+        let server = PreviewFixtures.savedServer
+        let store = InMemorySessionStore(servers: [server])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: Unauthorized401ServerService(),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        model.presentedSheet = nil
+
+        model.presentReAuthForSelectedServer()
+
+        XCTAssertEqual(model.presentedSheet, .reAuth(serverURL: server.url, serverName: server.name))
+    }
+
     func testStartWithNoServersPresentsAddServerSheet() async {
         let store = InMemorySessionStore(servers: [])
         let model = AppModel(dependencies: AppDependencies(

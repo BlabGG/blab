@@ -39,6 +39,7 @@ public final class AppModel {
     private var inactiveGlobalEventsTasks: [String: Task<Void, Never>] = [:]
     private var roomEventsTask: Task<Void, Never>?
     private var voiceParticipantsPollingTask: Task<Void, Never>?
+    private var hiddenVoiceParticipantIdentitiesByRoom: [String: Set<String>] = [:]
     private let pageSize = 50
     private var pendingDeepLink: DeepLinkDestination?
     private var apnsDeviceToken: String?
@@ -212,6 +213,7 @@ public final class AppModel {
         voiceParticipantsPollingTask?.cancel()
         voiceParticipantsPollingTask = nil
         voiceParticipantsByRoom = [:]
+        hiddenVoiceParticipantIdentitiesByRoom = [:]
         bootstrapState = .loading
         timelineState = .idle
         isLoadingOlderMessages = false
@@ -270,6 +272,9 @@ public final class AppModel {
         draftMessage = ""
 
         if let room, room.type == .voice {
+            if let username = selectedServer?.username {
+                unhideVoiceParticipant(identity: username, from: room.id)
+            }
             timelineState = .idle
             roomEventsTask?.cancel()
             roomEventsTask = nil
@@ -284,6 +289,14 @@ public final class AppModel {
     }
 
     public func leaveVoice() async {
+        let leavingRoomID = voiceSession.activeRoom?.id ?? (selectedRoom?.type == .voice ? selectedRoom?.id : nil)
+        let leavingIdentity = selectedServer?.username
+
+        if let leavingRoomID, let leavingIdentity {
+            hideVoiceParticipant(identity: leavingIdentity, from: leavingRoomID)
+            removeVoiceParticipant(identity: leavingIdentity, from: leavingRoomID)
+        }
+
         await voiceSession.leave()
         if selectedRoom?.type == .voice, let serverID {
             route = .server(serverID: serverID)
@@ -796,8 +809,9 @@ public final class AppModel {
             do {
                 let participants = try await dependencies.serverService.listVoiceParticipants(roomID: room.id, server: server)
                 guard selectedServer?.id == server.id else { return }
-                voiceParticipantsByRoom[room.id] = participants
-                voiceSession.updateParticipants(participants, for: room.id)
+                let visibleParticipants = participants.filter { !isVoiceParticipantHidden(identity: $0.identity, in: room.id) }
+                voiceParticipantsByRoom[room.id] = visibleParticipants
+                voiceSession.updateParticipants(visibleParticipants, for: room.id)
             } catch {
                 // LiveKit participant listing can fail while the media server is unavailable; realtime events can still repair state.
             }
@@ -818,6 +832,27 @@ public final class AppModel {
     private func refreshVoiceParticipantsIfCurrent(_ server: SavedServer) async {
         guard selectedServer?.id == server.id else { return }
         await refreshVoiceParticipants(for: server)
+    }
+
+    private func removeVoiceParticipant(identity: String, from roomID: String) {
+        var participants = voiceParticipantsByRoom[roomID] ?? []
+        participants.removeAll { $0.identity == identity }
+        voiceParticipantsByRoom[roomID] = participants
+    }
+
+    private func hideVoiceParticipant(identity: String, from roomID: String) {
+        hiddenVoiceParticipantIdentitiesByRoom[roomID, default: []].insert(identity)
+    }
+
+    private func unhideVoiceParticipant(identity: String, from roomID: String) {
+        hiddenVoiceParticipantIdentitiesByRoom[roomID]?.remove(identity)
+        if hiddenVoiceParticipantIdentitiesByRoom[roomID]?.isEmpty == true {
+            hiddenVoiceParticipantIdentitiesByRoom[roomID] = nil
+        }
+    }
+
+    private func isVoiceParticipantHidden(identity: String, in roomID: String) -> Bool {
+        hiddenVoiceParticipantIdentitiesByRoom[roomID]?.contains(identity) == true
     }
 
     private func startRoomEvents(server: SavedServer, roomID: String) {
@@ -965,6 +1000,7 @@ public final class AppModel {
         case .roleMemberAdded, .roleMemberRemoved:
             return // No member list in bootstrap roles
         case .voiceParticipantJoined(let payload):
+            guard !isVoiceParticipantHidden(identity: payload.identity, in: payload.roomID) else { return }
             var participants = voiceParticipantsByRoom[payload.roomID] ?? []
             if !participants.contains(where: { $0.identity == payload.identity }) {
                 participants.append(VoiceParticipant(identity: payload.identity, sid: payload.identity))
@@ -973,12 +1009,11 @@ public final class AppModel {
             voiceSession.applyVoiceParticipantJoined(payload)
             return
         case .voiceParticipantLeft(let payload):
-            var participants = voiceParticipantsByRoom[payload.roomID] ?? []
-            participants.removeAll { $0.identity == payload.identity }
-            voiceParticipantsByRoom[payload.roomID] = participants
+            removeVoiceParticipant(identity: payload.identity, from: payload.roomID)
             voiceSession.applyVoiceParticipantLeft(payload)
             return
         case .voiceTrackStatusChanged(let payload):
+            guard !isVoiceParticipantHidden(identity: payload.identity, in: payload.roomID) else { return }
             var participants = voiceParticipantsByRoom[payload.roomID] ?? []
             let participant = VoiceParticipant(
                 identity: payload.identity,
@@ -1086,6 +1121,19 @@ public final class AppModel {
         voiceParticipantsPollingTask = nil
         await voiceSession.leave()
         await removeServer(server.url)
+    }
+
+    public func presentReAuthForSelectedServer() {
+        guard let server = selectedServer else {
+            presentedSheet = .addServer
+            return
+        }
+        presentedSheet = .reAuth(serverURL: server.url, serverName: server.name)
+    }
+
+    public func retrySelectedServerBootstrap() async {
+        guard let server = selectedServer else { return }
+        await selectServer(server.id)
     }
 
     public func reAuthenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode) async throws {
