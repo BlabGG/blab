@@ -1,8 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
 import { VideoPresets, ScreenSharePresets, Track, type VideoPreset, type LocalVideoTrack } from "livekit-client";
 import { VideoCameraIcon, VideoCameraSlashIcon, ChevronUpIcon, ComputerDesktopIcon, SpeakerXMarkIcon, SpeakerWaveIcon, MicrophoneIcon, PhoneXMarkIcon } from "@heroicons/react/24/outline";
 import { useVoiceUiStore } from "../../stores/voiceUiStore";
+import { CAMERA_ORIENTATION_ATTRIBUTE, localCameraOrientation } from "../../utils/videoOrientation";
+import { logError } from "../../utils/logger";
 
 const qualityOptions: { label: string; preset: VideoPreset }[] = [
   { label: "360p", preset: VideoPresets.h360 },
@@ -38,6 +40,18 @@ export default function ControlBar({ onLeave }: Props) {
   const selectedPreset = qualityOptions.find((o) => o.label === quality)!.preset;
   const selectedScreenSharePreset = screenShareQualityOptions.find((o) => o.label === screenShareQuality)!.preset;
 
+  const publishCameraOrientation = useCallback(async () => {
+    const camPub = localParticipant.getTrackPublication(Track.Source.Camera);
+    const track = camPub?.track as LocalVideoTrack | undefined;
+    try {
+      await localParticipant.setAttributes({
+        [CAMERA_ORIENTATION_ATTRIBUTE]: localCameraOrientation(track),
+      });
+    } catch (error) {
+      logError("CameraOrientation.publish", error);
+    }
+  }, [localParticipant]);
+
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowQualityMenu(false);
@@ -55,7 +69,9 @@ export default function ControlBar({ onLeave }: Props) {
     toggleOutputMuted();
   };
   const toggleCamera = async () => {
-    await localParticipant.setCameraEnabled(!isCameraEnabled, { resolution: selectedPreset.resolution }, { videoEncoding: selectedPreset.encoding });
+    const nextEnabled = !isCameraEnabled;
+    await localParticipant.setCameraEnabled(nextEnabled, { resolution: selectedPreset.resolution }, { videoEncoding: selectedPreset.encoding });
+    if (nextEnabled) await publishCameraOrientation();
   };
   const toggleScreenShare = async () => {
     await localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { resolution: selectedScreenSharePreset.resolution }, { videoEncoding: selectedScreenSharePreset.encoding });
@@ -68,9 +84,33 @@ export default function ControlBar({ onLeave }: Props) {
     if (isCameraEnabled) {
       const camPub = localParticipant.getTrackPublication(Track.Source.Camera);
       const track = camPub?.track as LocalVideoTrack | undefined;
-      if (track) await track.restartTrack({ resolution: preset.resolution });
+      if (track) {
+        await track.restartTrack({ resolution: preset.resolution });
+        await publishCameraOrientation();
+      }
     }
   };
+
+  useEffect(() => {
+    if (!isCameraEnabled) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedulePublish = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        publishCameraOrientation().catch(() => {});
+      }, 250);
+    };
+
+    schedulePublish();
+    window.addEventListener("resize", schedulePublish);
+    window.addEventListener("orientationchange", schedulePublish);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("resize", schedulePublish);
+      window.removeEventListener("orientationchange", schedulePublish);
+    };
+  }, [isCameraEnabled, publishCameraOrientation]);
 
   return (
     <div style={styles.bar}>

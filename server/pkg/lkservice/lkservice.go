@@ -34,9 +34,11 @@ func (s *Service) WSURL() string {
 
 func (s *Service) CreateToken(roomName, identity string) (string, error) {
 	at := auth.NewAccessToken(s.apiKey, s.apiSecret)
+	canUpdateOwnMetadata := true
 	grant := &auth.VideoGrant{
-		RoomJoin: true,
-		Room:     s.roomPrefix + roomName,
+		RoomJoin:             true,
+		Room:                 s.roomPrefix + roomName,
+		CanUpdateOwnMetadata: &canUpdateOwnMetadata,
 	}
 	at.SetVideoGrant(grant).
 		SetIdentity(identity).

@@ -147,7 +147,8 @@ private struct VideoParticipantsSection: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                     ForEach(cameraTiles) { tile in
                         VoiceVideoTileView(tile: tile)
-                            .aspectRatio(16 / 9, contentMode: .fit)
+                            .aspectRatio(tile.orientation == .portrait ? 9.0 / 16.0 : 16.0 / 9.0, contentMode: .fit)
+                            .frame(maxHeight: tile.orientation == .portrait ? 420 : nil)
                     }
                 }
             }
