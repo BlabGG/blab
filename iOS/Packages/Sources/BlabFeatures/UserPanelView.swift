@@ -54,14 +54,20 @@ private struct VoiceStatusStrip: View {
             Circle()
                 .fill(statusColor)
                 .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(room.name)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                Text(model.voiceSession.status.label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            Button {
+                Task { await model.jumpToActiveVoiceChannel() }
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(room.name)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    Text(model.voiceSession.status.label)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open voice channel \(room.name)")
             Spacer()
             Button {
                 Task { await model.voiceSession.toggleMicrophone() }

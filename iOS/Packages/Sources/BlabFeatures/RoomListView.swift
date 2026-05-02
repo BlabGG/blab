@@ -99,7 +99,7 @@ struct RoomListView: View {
             hasUnread: model.hasUnread(for: room.id),
             voiceParticipants: voiceParticipants(for: room),
             activeSpeakerIdentities: model.voiceSession.activeSpeakerIdentities,
-            isConnectedVoiceRoom: model.voiceSession.activeRoom?.id == room.id,
+            isConnectedVoiceRoom: model.isConnectedVoiceRoom(room),
             usersByUsername: usersByUsername,
             conversation: model.selectedBootstrap?.conversations.first { $0.room.id == room.id },
             currentUserID: model.selectedBootstrap?.user.id
@@ -155,7 +155,7 @@ struct RoomListView: View {
 
     private func voiceParticipants(for room: Room) -> [VoiceParticipant] {
         guard room.type == .voice else { return [] }
-        if model.voiceSession.activeRoom?.id == room.id {
+        if model.isConnectedVoiceRoom(room) {
             return model.voiceSession.participants
         }
         return model.voiceParticipantsByRoom[room.id] ?? []

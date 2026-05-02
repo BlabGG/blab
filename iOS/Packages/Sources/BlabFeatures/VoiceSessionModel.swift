@@ -43,11 +43,11 @@ public final class VoiceSessionModel {
     public private(set) var isCameraEnabled = false
     public private(set) var isOutputMuted = false
     public private(set) var volumePreferences: [String: Int] = [:]
+    public private(set) var activeServer: SavedServer?
 
     @ObservationIgnored private var liveKitRoom: LiveKit.Room?
     @ObservationIgnored private let roomDelegate = VoiceRoomDelegate()
     @ObservationIgnored private var joinGeneration = 0
-    @ObservationIgnored private var currentServer: SavedServer?
     @ObservationIgnored private var currentService: ServerService?
     @ObservationIgnored private var currentRoomID: String?
     @ObservationIgnored private var statusReportTask: Task<Void, Never>?
@@ -56,6 +56,17 @@ public final class VoiceSessionModel {
 
     public init() {
         roomDelegate.owner = self
+    }
+
+    func configureActiveSessionForPreview(room: BlabCore.Room, server: SavedServer) {
+        activeRoom = room
+        activeServer = server
+        currentRoomID = room.id
+        status = .connected
+        participants = [
+            VoiceParticipant(identity: server.username, sid: server.userID, isMuted: false),
+        ]
+        isMicrophoneEnabled = true
     }
 
     public var isActive: Bool {
@@ -69,7 +80,7 @@ public final class VoiceSessionModel {
 
         appendVideoTiles(
             from: liveKitRoom.localParticipant,
-            identity: liveKitRoom.localParticipant.identity?.stringValue ?? currentServer?.username ?? "You",
+            identity: liveKitRoom.localParticipant.identity?.stringValue ?? activeServer?.username ?? "You",
             isLocal: true,
             to: &tiles
         )
@@ -91,11 +102,11 @@ public final class VoiceSessionModel {
     }
 
     public func join(room: BlabCore.Room, server: SavedServer, service: ServerService) async {
-        if activeRoom?.id == room.id, case .connected = status {
+        if activeRoom?.id == room.id, activeServer?.id == server.id, case .connected = status {
             return
         }
 
-        if activeRoom?.id != room.id {
+        if activeRoom?.id != room.id || activeServer?.id != server.id {
             await leave()
         }
 
@@ -103,7 +114,7 @@ public final class VoiceSessionModel {
         let generation = joinGeneration
         activeRoom = room
         currentRoomID = room.id
-        currentServer = server
+        activeServer = server
         currentService = service
         status = .connecting
         participants = [
@@ -152,7 +163,7 @@ public final class VoiceSessionModel {
             status = .failed(error.localizedDescription)
             activeRoom = nil
             currentRoomID = nil
-            currentServer = nil
+            activeServer = nil
             currentService = nil
             participants = []
             liveKitRoom = nil
@@ -168,14 +179,14 @@ public final class VoiceSessionModel {
         stopCameraOrientationObservation()
 
         let roomID = currentRoomID
-        let server = currentServer
+        let server = activeServer
         let service = currentService
         let lkRoom = liveKitRoom
 
         status = activeRoom == nil ? .idle : .disconnecting
         activeRoom = nil
         currentRoomID = nil
-        currentServer = nil
+        activeServer = nil
         currentService = nil
         liveKitRoom = nil
         participants = []
@@ -323,8 +334,8 @@ public final class VoiceSessionModel {
         let local = lkRoom.localParticipant
         var next: [VoiceParticipant] = [
             VoiceParticipant(
-                identity: local.identity?.stringValue ?? currentServer?.username ?? "You",
-                sid: local.sid?.stringValue ?? currentServer?.userID ?? "local",
+                identity: local.identity?.stringValue ?? activeServer?.username ?? "You",
+                sid: local.sid?.stringValue ?? activeServer?.userID ?? "local",
                 isMuted: !isMicrophoneEnabled,
                 isCameraOn: isCameraEnabled,
                 isScreenSharing: false,
@@ -429,7 +440,7 @@ public final class VoiceSessionModel {
         participants = mergedVoiceParticipants(
             existing: participants,
             incoming: incoming,
-            currentUsername: currentServer?.username
+            currentUsername: activeServer?.username
         )
     }
 
@@ -459,7 +470,7 @@ public final class VoiceSessionModel {
 
         activeRoom = nil
         currentRoomID = nil
-        currentServer = nil
+        activeServer = nil
         currentService = nil
         liveKitRoom = nil
         participants = []
@@ -481,9 +492,9 @@ public final class VoiceSessionModel {
 
     private func reportLocalTrackStatus() async {
         guard let roomID = currentRoomID,
-              let server = currentServer,
+              let server = activeServer,
               let service = currentService,
-              let identity = currentServer?.username
+              let identity = activeServer?.username
         else { return }
 
         let status = VoiceTrackStatus(
@@ -586,7 +597,7 @@ public final class VoiceSessionModel {
     }
 
     private func saveVolume(identity: String, volume: Int) async {
-        guard let service = currentService, let server = currentServer else { return }
+        guard let service = currentService, let server = activeServer else { return }
         try? await service.setVolumePreference(targetUsername: identity, volume: volume, server: server)
     }
 
