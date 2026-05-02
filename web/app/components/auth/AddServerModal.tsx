@@ -355,6 +355,17 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
     createAdminPassword.length >= 6 &&
     (!requiresTurnstile || turnstileToken.length > 0);
 
+  const handleUseAnotherServer = () => {
+    setServerUrl("");
+    setServerName("");
+    setUsername("");
+    setPassword("");
+    setMode("login");
+    setError("");
+    setStep(showHosting ? "choose" : "url");
+    navigate("/add-server", { replace: true });
+  };
+
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
@@ -549,7 +560,11 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                 </>
               )}
             </p>
-            {!hasKnownServer && (
+            {hasKnownServer ? (
+              <button type="button" onClick={handleUseAnotherServer} style={styles.cancelBtn}>
+                Use another server
+              </button>
+            ) : (
               <button type="button" onClick={() => { setStep(showHosting ? "choose" : "url"); setError(""); }} style={styles.cancelBtn}>
                 Back
               </button>
