@@ -7,7 +7,7 @@ import { useMultiServerStore } from "../stores/multiServerStore";
 import { useServerStore } from "../stores/serverStore";
 import { useVoiceStore } from "../stores/voiceStore";
 import { useUIStore } from "../stores/uiStore";
-import { ServerApiClient, createScopedApi } from "../services/api/client";
+import { ServerApiClient, ServerNetworkError, createScopedApi } from "../services/api/client";
 import type { ScopedApi } from "../services/api/client";
 import { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import { ServerEventsManager } from "../services/websocket/ServerEventsManager";
@@ -57,7 +57,7 @@ function isUnauthorizedError(err: unknown): boolean {
 }
 
 function isNetworkError(err: unknown): boolean {
-  return err instanceof TypeError && err.message === "Failed to fetch";
+  return err instanceof ServerNetworkError;
 }
 
 async function exchangeTokenFromCookie(serverUrl: string): Promise<string | null> {

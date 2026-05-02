@@ -5,6 +5,18 @@ import type {
 
 // ─── ServerApiClient (for multi-server / desktop use) ───
 
+export class ServerNetworkError extends Error {
+  readonly serverUrl: string;
+  readonly originalError: unknown;
+
+  constructor(serverUrl: string, originalError: unknown) {
+    super("Server unreachable");
+    this.name = "ServerNetworkError";
+    this.serverUrl = serverUrl;
+    this.originalError = originalError;
+  }
+}
+
 export class ServerApiClient {
   private serverUrl: string;
   private token: string;
@@ -36,13 +48,18 @@ export class ServerApiClient {
       delete headers["Content-Type"];
     }
 
-    const res = await fetch(`${this.serverUrl}/api${path}`, {
-      ...options,
-      headers: {
-        ...headers,
-        ...(options?.headers as Record<string, string>),
-      },
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${this.serverUrl}/api${path}`, {
+        ...options,
+        headers: {
+          ...headers,
+          ...(options?.headers as Record<string, string>),
+        },
+      });
+    } catch (err) {
+      throw new ServerNetworkError(this.serverUrl, err);
+    }
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`API error ${res.status}: ${body}`);
