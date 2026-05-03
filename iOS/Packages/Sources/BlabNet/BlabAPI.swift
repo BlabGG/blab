@@ -141,6 +141,21 @@ public struct BlabAPI: Sendable {
         try await client.requestVoid(.put, path: "/volume-prefs", body: body)
     }
 
+    public func uploadAvatar(data: Data, filename: String = "avatar.jpg", mimeType: String) async throws -> User {
+        var form = MultipartFormData()
+        form.append(name: "avatar", filename: filename, mimeType: mimeType, data: data)
+        return try await client.upload(.post, path: "/avatar", multipart: form)
+    }
+
+    public func deleteAvatar() async throws -> User {
+        try await client.request(.delete, path: "/avatar")
+    }
+
+    public func updateNameplate(_ nameplate: String) async throws -> User {
+        let body = NameplateBody(nameplate: nameplate)
+        return try await client.request(.put, path: "/users/me/nameplate", body: body)
+    }
+
     public func registerAPNSDeviceToken(_ token: String, environment: String) async throws {
         let body = APNSDeviceTokenBody(token: token, environment: environment)
         try await client.requestVoid(.post, path: "/push/apns-token", body: body)
@@ -213,6 +228,10 @@ private struct VoiceTokenBody: Encodable, Sendable {
 private struct VolumePreferenceBody: Encodable, Sendable {
     let targetUsername: String
     let volume: Int
+}
+
+private struct NameplateBody: Encodable, Sendable {
+    let nameplate: String
 }
 
 private struct APNSDeviceTokenBody: Encodable, Sendable {

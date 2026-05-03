@@ -79,6 +79,21 @@ public struct LiveServerService: ServerService {
         try await api.setVolumePreference(targetUsername: targetUsername, volume: volume)
     }
 
+    public func uploadAvatar(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> User {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.uploadAvatar(data: data, filename: filename, mimeType: mimeType)
+    }
+
+    public func deleteAvatar(server: SavedServer) async throws -> User {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.deleteAvatar()
+    }
+
+    public func updateNameplate(_ nameplate: String, server: SavedServer) async throws -> User {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.updateNameplate(nameplate)
+    }
+
     public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         try await api.registerAPNSDeviceToken(token, environment: environment)

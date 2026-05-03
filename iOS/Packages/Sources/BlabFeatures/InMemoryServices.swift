@@ -202,9 +202,84 @@ public actor InMemoryServerService: ServerService {
         volumePreferencesByServer[server.id, default: [:]][targetUsername] = volume
     }
 
+    public func uploadAvatar(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> User {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = User(
+            id: bootstrap.user.id,
+            username: bootstrap.user.username,
+            createdAt: bootstrap.user.createdAt,
+            lastSeenAt: bootstrap.user.lastSeenAt,
+            avatarURL: URL(string: "/api/files/avatars/\(bootstrap.user.id).png"),
+            nameplate: bootstrap.user.nameplate,
+            roles: bootstrap.user.roles
+        )
+        applyUpdatedUser(updated, to: &bootstrap)
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
+    public func deleteAvatar(server: SavedServer) async throws -> User {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = User(
+            id: bootstrap.user.id,
+            username: bootstrap.user.username,
+            createdAt: bootstrap.user.createdAt,
+            lastSeenAt: bootstrap.user.lastSeenAt,
+            avatarURL: nil,
+            nameplate: bootstrap.user.nameplate,
+            roles: bootstrap.user.roles
+        )
+        applyUpdatedUser(updated, to: &bootstrap)
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
+    public func updateNameplate(_ nameplate: String, server: SavedServer) async throws -> User {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = User(
+            id: bootstrap.user.id,
+            username: bootstrap.user.username,
+            createdAt: bootstrap.user.createdAt,
+            lastSeenAt: bootstrap.user.lastSeenAt,
+            avatarURL: bootstrap.user.avatarURL,
+            nameplate: nameplate.isEmpty ? nil : nameplate,
+            roles: bootstrap.user.roles
+        )
+        applyUpdatedUser(updated, to: &bootstrap)
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
     public func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 
     public func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
+
+    private func applyUpdatedUser(_ updated: User, to bootstrap: inout ServerBootstrap) {
+        if bootstrap.user.id == updated.id {
+            bootstrap.user = updated
+        }
+        if let index = bootstrap.users.firstIndex(where: { $0.id == updated.id }) {
+            bootstrap.users[index] = updated
+        } else {
+            bootstrap.users.append(updated)
+        }
+        for conversationIndex in bootstrap.conversations.indices {
+            var members = bootstrap.conversations[conversationIndex].members
+            if let memberIndex = members.firstIndex(where: { $0.id == updated.id }) {
+                members[memberIndex] = updated
+                bootstrap.conversations[conversationIndex] = Conversation(
+                    room: bootstrap.conversations[conversationIndex].room,
+                    members: members
+                )
+            }
+        }
+    }
 }
 
 public final class InMemoryGlobalEventsService: GlobalEventsService, @unchecked Sendable {
