@@ -258,25 +258,6 @@ struct UserSettingsView: View {
     }
 }
 
-private struct NameplateOption: Identifiable, Equatable {
-    let id: String
-    let label: String
-    let colors: [Color]
-
-    static let none = NameplateOption(id: "", label: "None", colors: [])
-
-    static let options: [NameplateOption] = [
-        .none,
-        NameplateOption(id: "minecraft", label: "Minecraft Vibe", colors: [.green.opacity(0.75), .brown.opacity(0.75)]),
-        NameplateOption(id: "rdr2", label: "Red Dead Redemption 2", colors: [.red.opacity(0.78), .black.opacity(0.72)]),
-        NameplateOption(id: "gta5", label: "Grand Theft Auto 5", colors: [.teal.opacity(0.72), .pink.opacity(0.68)]),
-        NameplateOption(id: "hl2", label: "Half Life 2", colors: [.orange.opacity(0.76), .black.opacity(0.7)]),
-        NameplateOption(id: "doom", label: "Doom", colors: [.red.opacity(0.82), .orange.opacity(0.7)]),
-        NameplateOption(id: "diehard", label: "Die Hard", colors: [.blue.opacity(0.72), .gray.opacity(0.75)]),
-        NameplateOption(id: "patagonia", label: "Patagonia", colors: [.purple.opacity(0.68), .orange.opacity(0.66), .blue.opacity(0.62)]),
-    ]
-}
-
 private struct AvatarPickerLabel: View {
     let user: User
     let avatar: PlatformImage?
@@ -320,6 +301,10 @@ private struct NameplatePreview: View {
     let avatar: PlatformImage?
     let isAvatarRemoved: Bool
 
+    private var hasNameplateArtwork: Bool {
+        NameplateCatalog.artworkURL(for: option.id) != nil
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             AvatarPreviewImage(user: user, avatar: avatar, isAvatarRemoved: isAvatarRemoved, size: 36)
@@ -327,33 +312,24 @@ private struct NameplatePreview: View {
             Text(user.username)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-                .foregroundStyle(option.id.isEmpty ? Color.primary : Color.white)
-                .shadow(color: option.id.isEmpty ? .clear : .black.opacity(0.45), radius: 2, x: 0, y: 1)
+                .foregroundStyle(hasNameplateArtwork ? Color.white : Color.primary)
+                .shadow(color: hasNameplateArtwork ? .black.opacity(0.8) : .clear, radius: 3, x: 0, y: 1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(backgroundStyle)
+                .fill(.quinary)
+                .overlay {
+                    NameplateBackgroundView(nameplateID: option.id)
+                }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(.separator.opacity(0.2), lineWidth: 1)
         }
-    }
-
-    private var backgroundStyle: AnyShapeStyle {
-        if option.colors.isEmpty {
-            return AnyShapeStyle(.quaternary)
-        }
-        return AnyShapeStyle(
-            LinearGradient(
-                colors: option.colors,
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        )
     }
 }
 
