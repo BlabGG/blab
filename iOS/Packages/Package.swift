@@ -35,7 +35,8 @@ let package = Package(
                 "BlabUI",
                 "BlabNet",
                 .product(name: "LiveKit", package: "client-sdk-swift"),
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "BlabCoreTests",

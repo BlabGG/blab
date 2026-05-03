@@ -1,0 +1,70 @@
+<svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Distressed metal/concrete -->
+    <linearGradient id="hl2_bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2a2c2b" />
+      <stop offset="50%" stop-color="#3d403f" />
+      <stop offset="100%" stop-color="#2a2c2b" />
+    </linearGradient>
+    
+    <pattern id="grime" width="100" height="100" patternUnits="userSpaceOnUse">
+      <circle cx="20" cy="30" r="1.5" fill="#111" opacity="0.3" />
+      <circle cx="70" cy="10" r="1" fill="#111" opacity="0.4" />
+      <circle cx="40" cy="80" r="2" fill="#111" opacity="0.2" />
+      <circle cx="90" cy="60" r="1.5" fill="#111" opacity="0.3" />
+      <path d="M10,10 L15,12 L12,15 Z" fill="#111" opacity="0.2" />
+      <path d="M80,80 L85,82 L82,85 Z" fill="#111" opacity="0.2" />
+    </pattern>
+    
+    <!-- Lambda glow -->
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="600" height="100" fill="url(#hl2_bg)" />
+  <rect width="600" height="100" fill="url(#grime)" />
+
+  <!-- Citadel Silhouette in the background -->
+  <g fill="#1a1c1b" opacity="0.8">
+    <polygon points="450,100 460,20 470,0 475,0 480,20 495,100" />
+    <rect x="465" y="10" width="5" height="90" fill="#222524" />
+    <rect x="472" y="30" width="3" height="70" fill="#111" />
+  </g>
+  
+  <g fill="#1a1c1b" opacity="0.6">
+    <polygon points="100,100 110,40 115,30 120,40 130,100" />
+  </g>
+
+  <!-- Hazard Stripes at the bottom -->
+  <g transform="translate(0, 95)">
+    <rect width="600" height="5" fill="#e68a00" />
+    <pattern id="stripes" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="10" height="20" fill="#111" />
+    </pattern>
+    <rect width="600" height="5" fill="url(#stripes)" opacity="0.8" />
+  </g>
+
+  <!-- Large Lambda -->
+  <g transform="translate(250, 10) scale(0.8)">
+    <circle cx="50" cy="50" r="45" fill="none" stroke="#ff7f2a" stroke-width="6" opacity="0.9" filter="url(#glow)" />
+    <!-- Lambda symbol -->
+    <path d="M40,25 L65,70 L75,70 L50,25 Z" fill="#ff7f2a" filter="url(#glow)" />
+    <path d="M50,45 L35,70 L45,70 L55,54 Z" fill="#ff7f2a" filter="url(#glow)" />
+  </g>
+  
+  <!-- Combine scanner / drone sweeping past -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="650 30" to="-50 40" dur="12s" repeatCount="indefinite" />
+    <circle cx="0" cy="0" r="4" fill="#111" />
+    <rect x="-3" y="-2" width="6" height="4" fill="#555" />
+    <!-- Scanner Eye Glow -->
+    <circle cx="-1" cy="0" r="1.5" fill="#ff3333" filter="url(#glow)">
+      <animate attributeName="opacity" values="1;0.2;1" dur="2s" repeatCount="indefinite" />
+    </circle>
+  </g>
+</svg>
