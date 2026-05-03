@@ -6,6 +6,8 @@ struct RoomListView: View {
     @Bindable var model: AppModel
     var showServerSwitcher = false
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var compactNavigationRoomID: String?
+    @State private var isCompactRoomPresented = false
 
     var body: some View {
         Group {
@@ -82,8 +84,10 @@ struct RoomListView: View {
                 }
             }
         }
-        .navigationDestination(for: String.self) { roomID in
-            RoomSelectionDestination(model: model, roomID: roomID)
+        .navigationDestination(isPresented: $isCompactRoomPresented) {
+            if let compactNavigationRoomID {
+                RoomSelectionDestination(model: model, roomID: compactNavigationRoomID)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -105,7 +109,12 @@ struct RoomListView: View {
             currentUserID: model.selectedBootstrap?.user.id
         )
         if sizeClass == .compact {
-            NavigationLink(value: room.id) { row }
+            Button {
+                compactNavigationRoomID = room.id
+                isCompactRoomPresented = true
+            } label: {
+                row
+            }
                 .buttonStyle(.plain)
         } else {
             Button {
