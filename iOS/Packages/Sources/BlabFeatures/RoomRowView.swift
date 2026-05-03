@@ -17,7 +17,7 @@ struct RoomRowView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             leadingIcon
-                .padding(.top, room.type == .voice && !voiceParticipants.isEmpty ? 8 : 0)
+                .frame(width: 28, height: 32)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 10) {
                     Text(displayName)
@@ -27,7 +27,7 @@ struct RoomRowView: View {
                     trailingIndicator
                 }
                 .frame(minHeight: 32)
-                if room.type == .voice && !voiceParticipants.isEmpty {
+                if hasExpandedVoiceParticipants {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(voiceParticipants) { participant in
                             VoiceChannelParticipantRow(
@@ -44,12 +44,16 @@ struct RoomRowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, room.type == .voice && !voiceParticipants.isEmpty ? 8 : 6)
+        .padding(.vertical, hasExpandedVoiceParticipants ? 8 : 6)
         .background(rowBackground)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("room-row-\(room.id)")
         .accessibilityValue(accessibilityValue)
         .foregroundStyle(Color.primary)
+    }
+
+    private var hasExpandedVoiceParticipants: Bool {
+        room.type == .voice && !voiceParticipants.isEmpty
     }
 
     @ViewBuilder
