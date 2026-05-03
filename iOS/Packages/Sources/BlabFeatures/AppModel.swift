@@ -562,6 +562,38 @@ public final class AppModel {
         }
     }
 
+    public func uploadAvatar(data: Data, filename: String, mimeType: String) async throws -> User {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.uploadAvatar(
+            data: data,
+            filename: filename,
+            mimeType: mimeType,
+            server: server
+        )
+        await applyCurrentUserUpdate(updated, server: server)
+        return updated
+    }
+
+    public func deleteAvatar() async throws -> User {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.deleteAvatar(server: server)
+        await applyCurrentUserUpdate(updated, server: server)
+        return updated
+    }
+
+    public func updateNameplate(_ nameplate: String) async throws -> User {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.updateNameplate(nameplate, server: server)
+        await applyCurrentUserUpdate(updated, server: server)
+        return updated
+    }
+
     private func currentUserHasPermission(_ permission: KeyPath<RolePermissions, Bool>) -> Bool {
         guard let bootstrap = selectedBootstrap else { return false }
         let roleIDs = Set(bootstrap.user.roles.map(\.id))
@@ -659,6 +691,67 @@ public final class AppModel {
         } else {
             bootstrap.conversations.insert(conversation, at: 0)
         }
+    }
+
+    private func applyUpdatedUser(_ updated: User, in bootstrap: inout ServerBootstrap) {
+        let currentUser = bootstrap.user.id == updated.id ? bootstrap.user : nil
+        let existingUser = bootstrap.users.first(where: { $0.id == updated.id }) ?? currentUser
+        let merged = mergeUpdatedUser(updated, withExisting: existingUser)
+
+        if bootstrap.user.id == merged.id {
+            bootstrap.user = merged
+        }
+        if let idx = bootstrap.users.firstIndex(where: { $0.id == merged.id }) {
+            bootstrap.users[idx] = merged
+        } else {
+            bootstrap.users.append(merged)
+        }
+
+        for conversationIndex in bootstrap.conversations.indices {
+            var members = bootstrap.conversations[conversationIndex].members
+            if let memberIndex = members.firstIndex(where: { $0.id == merged.id }) {
+                members[memberIndex] = mergeUpdatedUser(merged, withExisting: members[memberIndex])
+                bootstrap.conversations[conversationIndex] = Conversation(
+                    room: bootstrap.conversations[conversationIndex].room,
+                    members: members
+                )
+            }
+        }
+    }
+
+    private func mergeUpdatedUser(_ updated: User, withExisting existing: User?) -> User {
+        guard updated.roles.isEmpty, let existing, !existing.roles.isEmpty else {
+            return updated
+        }
+        return User(
+            id: updated.id,
+            username: updated.username,
+            createdAt: updated.createdAt,
+            lastSeenAt: updated.lastSeenAt,
+            avatarURL: updated.avatarURL,
+            nameplate: updated.nameplate,
+            roles: existing.roles
+        )
+    }
+
+    private func applyCurrentUserUpdate(_ updated: User, server: SavedServer) async {
+        guard case .loaded(var bootstrap) = bootstrapState else { return }
+        applyUpdatedUser(updated, in: &bootstrap)
+        bootstrapState = .loaded(bootstrap)
+
+        if let index = savedServers.firstIndex(where: { $0.id == server.id }) {
+            savedServers[index].username = bootstrap.user.username
+            savedServers[index].userID = bootstrap.user.id
+            savedServers[index].avatarURL = bootstrap.user.avatarURL
+        }
+        try? await dependencies.sessionStore.updateServer(
+            url: server.url,
+            updates: SavedServerUpdate(
+                username: bootstrap.user.username,
+                userID: bootstrap.user.id,
+                avatarURL: .some(bootstrap.user.avatarURL)
+            )
+        )
     }
 
     private func updateAppBadge() {
@@ -929,9 +1022,7 @@ public final class AppModel {
                 bootstrap.conversations[idx] = Conversation(room: payload.room, members: payload.members)
             }
         case .userUpdated(let user):
-            if let idx = bootstrap.users.firstIndex(where: { $0.id == user.id }) {
-                bootstrap.users[idx] = user
-            }
+            applyUpdatedUser(user, in: &bootstrap)
         case .serverSettingsUpdated(let settings):
             bootstrap.serverSettings = settings
         case .newMessage(let notification):
@@ -1172,7 +1263,7 @@ public final class AppModel {
             token: response.token,
             username: response.user.username,
             userID: response.user.id,
-            avatarURL: response.user.avatarURL
+            avatarURL: .some(response.user.avatarURL)
         )
         try? await dependencies.sessionStore.updateServer(url: url, updates: updates)
 

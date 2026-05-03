@@ -379,7 +379,7 @@ public struct SavedServerUpdate: Sendable {
     public var token: String?
     public var username: String?
     public var userID: String?
-    public var avatarURL: URL?
+    public var avatarURL: URL??
     public var order: Int?
 
     public init(
@@ -387,7 +387,7 @@ public struct SavedServerUpdate: Sendable {
         token: String? = nil,
         username: String? = nil,
         userID: String? = nil,
-        avatarURL: URL? = nil,
+        avatarURL: URL?? = nil,
         order: Int? = nil
     ) {
         self.name = name

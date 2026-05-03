@@ -72,8 +72,7 @@ public struct AppRootView: View {
                 AddServerView(model: model, prefilledURL: serverURL, prefilledServerName: serverName)
                     .interactiveDismissDisabled()
             case .userSettings:
-                Text("User Settings")
-                    .navigationTitle("Settings")
+                UserSettingsView(model: model)
             }
         }
         .presentationDetents([.medium, .large])

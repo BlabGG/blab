@@ -25,6 +25,9 @@ public protocol ServerService: Sendable {
     func reportVoiceTrackStatus(roomID: String, status: VoiceTrackStatus, server: SavedServer) async throws
     func listVolumePreferences(server: SavedServer) async throws -> [VolumePreference]
     func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws
+    func uploadAvatar(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> User
+    func deleteAvatar(server: SavedServer) async throws -> User
+    func updateNameplate(_ nameplate: String, server: SavedServer) async throws -> User
     func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws
     func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws
 }
@@ -49,6 +52,18 @@ public extension ServerService {
     }
 
     func setVolumePreference(targetUsername: String, volume: Int, server: SavedServer) async throws {}
+
+    func uploadAvatar(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> User {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteAvatar(server: SavedServer) async throws -> User {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func updateNameplate(_ nameplate: String, server: SavedServer) async throws -> User {
+        throw CocoaError(.featureUnsupported)
+    }
 }
 
 public protocol AuthService: Sendable {

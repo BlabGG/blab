@@ -11,13 +11,11 @@ struct UserPanelView: View {
             }
 
             HStack(spacing: 10) {
-                Circle()
-                    .fill(.quaternary)
-                    .frame(width: 32, height: 32)
-                    .overlay(
-                        Text(String((model.selectedBootstrap?.user.username ?? "?").prefix(1)).uppercased())
-                            .font(.caption.bold())
-                    )
+                if let user = model.selectedBootstrap?.user {
+                    UserAvatar(user: user, size: 32)
+                } else {
+                    UserAvatar(user: User(id: "", username: "?", createdAt: .now), size: 32)
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(model.selectedBootstrap?.user.username ?? "Not signed in")

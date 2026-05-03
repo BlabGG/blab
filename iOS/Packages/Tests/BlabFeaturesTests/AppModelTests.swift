@@ -101,6 +101,81 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(updated.contains(where: { $0.id == ownMessage.id }))
     }
 
+    func testUpdateNameplateUpdatesCurrentUserCopies() async throws {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        let updated = try await model.updateNameplate("doom")
+
+        XCTAssertEqual(updated.nameplate, "doom")
+        XCTAssertEqual(model.selectedBootstrap?.user.nameplate, "doom")
+        XCTAssertEqual(model.selectedBootstrap?.users.first(where: { $0.id == "user_1" })?.nameplate, "doom")
+        XCTAssertEqual(
+            model.selectedBootstrap?.conversations.first?.members.first(where: { $0.id == "user_1" })?.nameplate,
+            "doom"
+        )
+    }
+
+    func testDeleteAvatarClearsBootstrapAndSavedServer() async throws {
+        var server = PreviewFixtures.savedServer
+        server.avatarURL = URL(string: "/api/files/avatars/user_1.png")
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.user = User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            avatarURL: URL(string: "/api/files/avatars/user_1.png"),
+            nameplate: "Ship native"
+        )
+        bootstrap.users[0] = bootstrap.user
+        let store = InMemorySessionStore(servers: [server])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        XCTAssertNotNil(model.savedServers.first?.avatarURL)
+
+        _ = try await model.deleteAvatar()
+
+        XCTAssertNil(model.selectedBootstrap?.user.avatarURL)
+        XCTAssertNil(model.selectedBootstrap?.users.first(where: { $0.id == "user_1" })?.avatarURL)
+        XCTAssertNil(model.savedServers.first?.avatarURL)
+        let persistedServers = try await store.loadSavedServers()
+        XCTAssertNil(persistedServers.first?.avatarURL)
+    }
+
+    func testUploadAvatarUpdatesBootstrapAndSavedServer() async throws {
+        let store = InMemorySessionStore(servers: [PreviewFixtures.savedServer])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(
+                bootstraps: [PreviewFixtures.savedServer.id: PreviewFixtures.bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        _ = try await model.uploadAvatar(data: Data([0x01]), filename: "avatar.jpg", mimeType: "image/jpeg")
+
+        XCTAssertEqual(model.selectedBootstrap?.user.avatarURL?.path, "/api/files/avatars/user_1.png")
+        XCTAssertEqual(model.savedServers.first?.avatarURL?.path, "/api/files/avatars/user_1.png")
+        let persistedServers = try await store.loadSavedServers()
+        XCTAssertEqual(persistedServers.first?.avatarURL?.path, "/api/files/avatars/user_1.png")
+    }
+
     func testOpeningUnreadRoomPreservesUnreadSeparatorAnchorAndMarksRead() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()
