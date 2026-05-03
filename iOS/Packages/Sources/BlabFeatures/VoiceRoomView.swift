@@ -305,7 +305,7 @@ private struct VoiceControlBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             controlButton(
                 systemImage: voice.isMicrophoneEnabled ? "mic.fill" : "mic.slash.fill",
                 tint: voice.isMicrophoneEnabled ? .primary : .red,
@@ -321,6 +321,26 @@ private struct VoiceControlBar: View {
             ) {
                 Task { await voice.toggleOutputMuted() }
             }
+
+            #if os(iOS)
+            Menu {
+                Picker("Audio Output", selection: outputModeBinding) {
+                    ForEach(VoiceOutputMode.allCases, id: \.self) { mode in
+                        Label(mode.label, systemImage: mode.systemImage)
+                            .tag(mode)
+                    }
+                }
+            } label: {
+                Image(systemName: "airplayaudio")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(Color.secondary.opacity(0.14)))
+                    .foregroundStyle(.primary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Audio output")
+            .accessibilityValue(voice.outputMode.label)
+            #endif
 
             controlButton(
                 systemImage: voice.isCameraEnabled ? "video.fill" : "video.slash.fill",
@@ -340,23 +360,31 @@ private struct VoiceControlBar: View {
             } label: {
                 Image(systemName: "phone.down.fill")
                     .font(.title3.weight(.semibold))
-                    .frame(width: 48, height: 48)
+                    .frame(width: 46, height: 46)
                     .background(Circle().fill(Color.red))
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Leave voice")
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(.background)
+    }
+
+    private var outputModeBinding: Binding<VoiceOutputMode> {
+        Binding {
+            voice.outputMode
+        } set: { mode in
+            voice.setOutputMode(mode)
+        }
     }
 
     private func controlButton(systemImage: String, tint: Color, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.title3.weight(.semibold))
-                .frame(width: 48, height: 48)
+                .frame(width: 46, height: 46)
                 .background(Circle().fill(Color.secondary.opacity(0.14)))
                 .foregroundStyle(tint)
         }

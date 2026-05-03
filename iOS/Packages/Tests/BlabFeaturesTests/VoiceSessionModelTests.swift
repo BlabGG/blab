@@ -4,6 +4,17 @@ import BlabCore
 @testable import BlabFeatures
 
 final class VoiceSessionModelTests: XCTestCase {
+    @MainActor
+    func testVoiceOutputModeDefaultsToSpeakerAndCanSwitchToPhone() {
+        let model = VoiceSessionModel()
+
+        XCTAssertEqual(model.outputMode, .speaker)
+
+        model.setOutputMode(.phone)
+
+        XCTAssertEqual(model.outputMode, .phone)
+    }
+
     func testBestEffortVoiceVolumePreferencesReturnsLoadedPreferences() async {
         let preferences = await bestEffortVoiceVolumePreferences {
             [VolumePreference(targetUsername: "alice", volume: 72)]

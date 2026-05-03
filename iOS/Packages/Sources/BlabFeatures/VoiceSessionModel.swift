@@ -2,6 +2,9 @@ import Foundation
 import Observation
 import BlabCore
 @preconcurrency import LiveKit
+#if os(iOS)
+import AVFoundation
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -32,6 +35,29 @@ public enum VoiceConnectionStatus: Equatable, Sendable {
     }
 }
 
+public enum VoiceOutputMode: String, CaseIterable, Equatable, Hashable, Sendable {
+    case speaker
+    case phone
+
+    var label: String {
+        switch self {
+        case .speaker:
+            "Speaker"
+        case .phone:
+            "Phone"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .speaker:
+            "speaker.wave.2.fill"
+        case .phone:
+            "iphone"
+        }
+    }
+}
+
 @MainActor
 @Observable
 public final class VoiceSessionModel {
@@ -42,6 +68,7 @@ public final class VoiceSessionModel {
     public private(set) var isMicrophoneEnabled = false
     public private(set) var isCameraEnabled = false
     public private(set) var isOutputMuted = false
+    public private(set) var outputMode: VoiceOutputMode = .speaker
     public private(set) var volumePreferences: [String: Int] = [:]
     public private(set) var activeServer: SavedServer?
 
@@ -157,6 +184,7 @@ public final class VoiceSessionModel {
             status = .connected
             syncParticipants(from: lkRoom)
             applySavedVolumes()
+            applyOutputMode()
             scheduleTrackStatusReport()
         } catch {
             guard generation == joinGeneration else { return }
@@ -194,6 +222,8 @@ public final class VoiceSessionModel {
         isMicrophoneEnabled = false
         isCameraEnabled = false
         isOutputMuted = false
+        outputMode = .speaker
+        clearOutputRouteOverride()
 
         if let roomID, let server, let service {
             try? await service.leaveVoice(roomID: roomID, server: server)
@@ -229,6 +259,15 @@ public final class VoiceSessionModel {
         isOutputMuted.toggle()
         applySavedVolumes()
         scheduleTrackStatusReport()
+    }
+
+    public func setOutputMode(_ mode: VoiceOutputMode) {
+        outputMode = mode
+        applyOutputMode()
+    }
+
+    public func toggleOutputMode() {
+        setOutputMode(outputMode == .speaker ? .phone : .speaker)
     }
 
     public func toggleCamera() async {
@@ -478,6 +517,8 @@ public final class VoiceSessionModel {
         isMicrophoneEnabled = false
         isCameraEnabled = false
         isOutputMuted = false
+        outputMode = .speaker
+        clearOutputRouteOverride()
         status = terminalStatus
     }
 
@@ -599,6 +640,29 @@ public final class VoiceSessionModel {
     private func saveVolume(identity: String, volume: Int) async {
         guard let service = currentService, let server = activeServer else { return }
         try? await service.setVolumePreference(targetUsername: identity, volume: volume, server: server)
+    }
+
+    private func applyOutputMode() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        do {
+            var options: AVAudioSession.CategoryOptions = [.allowBluetooth, .allowBluetoothA2DP]
+            if outputMode == .speaker {
+                options.insert(.defaultToSpeaker)
+            }
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
+            try session.setActive(true)
+            try session.overrideOutputAudioPort(outputMode == .speaker ? .speaker : .none)
+        } catch {
+            // Route changes are best-effort so a failed hardware override does not drop the call.
+        }
+        #endif
+    }
+
+    private func clearOutputRouteOverride() {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().overrideOutputAudioPort(.none)
+        #endif
     }
 
     private func audioEncoding(for quality: String?) -> AudioEncoding {
