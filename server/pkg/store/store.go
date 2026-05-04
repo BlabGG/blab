@@ -28,14 +28,16 @@ type (
 
 func NewMySQLDB(db *sql.DB, serverID int64) *DB { return istore.NewMySQLDB(db, serverID) }
 
-func NewRoomStore(d *DB) RoomStore                     { return istore.NewRoomStore(d) }
-func NewMessageStore(d *DB) MessageStore               { return istore.NewMessageStore(d) }
-func NewVolumePrefsStore(d *DB) VolumePrefsStore       { return istore.NewVolumePrefsStore(d) }
-func NewReadPositionStore(d *DB) ReadPositionStore     { return istore.NewReadPositionStore(d) }
-func NewMentionStore(d *DB) MentionStore               { return istore.NewMentionStore(d) }
-func NewReactionStore(d *DB) ReactionStore             { return istore.NewReactionStore(d) }
-func NewConversationStore(d *DB) ConversationStore     { return istore.NewConversationStore(d) }
-func NewServerSettingsStore(d *DB) ServerSettingsStore { return istore.NewServerSettingsStore(d) }
+func NewRoomStore(d *DB) RoomStore                 { return istore.NewRoomStore(d) }
+func NewMessageStore(d *DB) MessageStore           { return istore.NewMessageStore(d) }
+func NewVolumePrefsStore(d *DB) VolumePrefsStore   { return istore.NewVolumePrefsStore(d) }
+func NewReadPositionStore(d *DB) ReadPositionStore { return istore.NewReadPositionStore(d) }
+func NewMentionStore(d *DB) MentionStore           { return istore.NewMentionStore(d) }
+func NewReactionStore(d *DB) ReactionStore         { return istore.NewReactionStore(d) }
+func NewConversationStore(d *DB) ConversationStore { return istore.NewConversationStore(d) }
+func NewServerSettingsStore(d *DB, resolveURL ...func(string) string) ServerSettingsStore {
+	return istore.NewServerSettingsStore(d, resolveURL...)
+}
 func NewPushSubscriptionStore(d *DB) PushSubscriptionStore {
 	return istore.NewPushSubscriptionStore(d)
 }

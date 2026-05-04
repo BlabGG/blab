@@ -112,7 +112,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	voiceStatusHandler := handler.NewVoiceStatusHandler(deps.GlobalHub, deps.DB.Room)
 	tokenHandler := handler.NewTokenHandler(deps.LK)
 	authHandler := handler.NewAuthHandler(deps.DB.User, sessionStore, deps.DB.ServerSettings, deps.DB.Message, deps.DB.Role, deps.DB.ReadPosition, deps.DB.Room, deps.GlobalHub, deps.RoomHub)
-	serverSettingsHandler := handler.NewServerSettingsHandler(deps.DB.ServerSettings, deps.DB.Role, deps.GlobalHub)
+	serverSettingsHandler := handler.NewServerSettingsHandler(deps.DB.ServerSettings, deps.DB.Role, deps.Storage, deps.GlobalHub)
 	roleHandler := handler.NewRoleHandler(deps.DB.Role, deps.GlobalHub)
 	categoryHandler := handler.NewCategoryHandler(deps.DB.Category, deps.DB.Room, deps.DB.Role, deps.GlobalHub)
 	avatarHandler := handler.NewAvatarHandler(deps.DB.User, deps.Storage, deps.GlobalHub)
@@ -197,7 +197,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer)))
 		r.Use(apiLimit)
-		r.Use(maxBodySize(1 << 20)) // 1MB default
+		r.Use(maxBodySize(11 << 20)) // 11MB cap allows image uploads while keeping requests bounded.
 
 		r.Get("/api/events", eventsHandler.HandleWebSocket)
 
@@ -245,6 +245,8 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 
 		r.Get("/api/server-settings", serverSettingsHandler.Get)
 		r.Patch("/api/server-settings", serverSettingsHandler.Update)
+		r.With(maxBodySize(11<<20)).Post("/api/server-settings/banner", serverSettingsHandler.UploadBanner)
+		r.Delete("/api/server-settings/banner", serverSettingsHandler.DeleteBanner)
 
 		r.Route("/api/roles", func(r chi.Router) {
 			r.Get("/", roleHandler.List)

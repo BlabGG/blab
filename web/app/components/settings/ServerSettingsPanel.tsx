@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { Room, ServerSettings } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
@@ -23,33 +23,76 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [serverName, setServerName] = useState("");
   const [systemChannelId, setSystemChannelId] = useState("");
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState("");
+  const [removeBanner, setRemoveBanner] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     Promise.all([api.getServerSettings(), api.listRooms()]).then(([s, r]) => {
       setSettings(s);
       setServerName(s.serverName);
       setSystemChannelId(s.systemChannelId);
+      setBannerFile(null);
+      setBannerPreviewUrl("");
+      setRemoveBanner(false);
       setRooms(r);
     });
   }, [api]);
 
+  useEffect(() => () => {
+    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+  }, [bannerPreviewUrl]);
+
   const isDirty =
     settings !== null &&
     (serverName.trim() !== settings.serverName ||
-      systemChannelId !== settings.systemChannelId);
+      systemChannelId !== settings.systemChannelId ||
+      bannerFile !== null ||
+      removeBanner);
+
+  const currentBannerUrl = settings?.serverBannerUrl ? api.resolveUrl(settings.serverBannerUrl) : "";
+  const shownBannerUrl = removeBanner ? "" : bannerPreviewUrl || currentBannerUrl;
+
+  const handleBannerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError("");
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"];
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const allowedExtension = extension && ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(extension);
+    if (!allowed.includes(file.type) && !allowedExtension) {
+      setError("Use JPEG, PNG, GIF, WebP, or SVG for the banner.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Banner must be under 10MB.");
+      return;
+    }
+    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+    setBannerFile(file);
+    setBannerPreviewUrl(URL.createObjectURL(file));
+    setRemoveBanner(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isDirty) return;
+    if (!isDirty || !settings) return;
     setSaving(true);
     setError("");
     try {
-      const updated = await api.updateServerSettings({
+      let updated = await api.updateServerSettings({
         serverName: serverName.trim(),
         systemChannelId,
+        serverBannerUrl: settings.serverBannerUrl,
       });
+      if (bannerFile) {
+        updated = await api.uploadServerBanner(bannerFile);
+      } else if (removeBanner) {
+        updated = await api.deleteServerBanner();
+      }
       onUpdated(updated);
       onClose();
     } catch {
@@ -102,6 +145,58 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
             <p style={styles.hint}>
               Welcome messages are sent here when new users sign up.
             </p>
+            <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
+              Server Banner
+            </label>
+            <div style={styles.bannerPreview}>
+              {shownBannerUrl ? (
+                <img src={shownBannerUrl} alt="Server banner preview" style={styles.bannerImage} />
+              ) : (
+                <span style={styles.bannerEmpty}>No banner selected</span>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+              onChange={handleBannerFile}
+              style={{ display: "none" }}
+            />
+            <div style={styles.bannerActions}>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                style={styles.secondaryBtn}
+                disabled={saving}
+              >
+                Choose Image
+              </button>
+              {(settings.serverBannerUrl || bannerFile) && !removeBanner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+                    setBannerFile(null);
+                    setBannerPreviewUrl("");
+                    setRemoveBanner(true);
+                  }}
+                  style={styles.removeBtn}
+                  disabled={saving}
+                >
+                  Remove Banner
+                </button>
+              )}
+              {removeBanner && (
+                <button
+                  type="button"
+                  onClick={() => setRemoveBanner(false)}
+                  style={styles.secondaryBtn}
+                  disabled={saving}
+                >
+                  Keep Current
+                </button>
+              )}
+            </div>
             {error && <p style={styles.error}>{error}</p>}
             <button
               type="submit"
@@ -133,6 +228,48 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "9px 12px",
     fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
+  },
+  bannerPreview: {
+    width: "100%",
+    aspectRatio: "16 / 9",
+    borderRadius: "var(--radius-sm)",
+    overflow: "hidden",
+    border: "1px solid var(--border)",
+    background: "var(--surface-0)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bannerImage: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    display: "block",
+  },
+  bannerEmpty: {
+    color: "var(--text-muted)",
+    fontSize: "var(--font-size-sm)",
+  },
+  bannerActions: {
+    display: "flex",
+    gap: "var(--space-2)",
+    flexWrap: "wrap",
+  },
+  secondaryBtn: {
+    padding: "8px 12px",
+    borderRadius: "var(--radius-sm)",
+    border: "1px solid var(--border)",
+    background: "var(--surface-2)",
+    color: "var(--text-primary)",
+    cursor: "pointer",
+  },
+  removeBtn: {
+    padding: "8px 12px",
+    borderRadius: "var(--radius-sm)",
+    border: "1px solid var(--danger)",
+    background: "transparent",
+    color: "var(--danger)",
+    cursor: "pointer",
   },
   hint: {
     fontSize: "var(--font-size-xs)",

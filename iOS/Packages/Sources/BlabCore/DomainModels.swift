@@ -320,15 +320,18 @@ public struct Conversation: Identifiable, Codable, Equatable, Sendable {
 public struct ServerSettings: Codable, Equatable, Sendable {
     public let serverName: String
     public let systemChannelID: String
+    public let serverBannerURL: URL?
 
     enum CodingKeys: String, CodingKey {
         case serverName
         case systemChannelID = "systemChannelId"
+        case serverBannerURL = "serverBannerUrl"
     }
 
-    public init(serverName: String, systemChannelID: String) {
+    public init(serverName: String, systemChannelID: String, serverBannerURL: URL? = nil) {
         self.serverName = serverName
         self.systemChannelID = systemChannelID
+        self.serverBannerURL = serverBannerURL
     }
 }
 

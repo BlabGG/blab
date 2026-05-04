@@ -114,6 +114,7 @@ export interface Conversation {
 export interface ServerSettings {
   serverName: string;
   systemChannelId: string;
+  serverBannerUrl?: string;
 }
 
 export interface LoginResponse {

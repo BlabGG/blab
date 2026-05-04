@@ -598,6 +598,35 @@ public final class AppModel {
         return updated
     }
 
+    public func uploadServerBanner(data: Data, filename: String, mimeType: String) async throws -> ServerSettings {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.uploadServerBanner(
+            data: data,
+            filename: filename,
+            mimeType: mimeType,
+            server: server
+        )
+        bootstrap.serverSettings = updated
+        bootstrapState = .loaded(bootstrap)
+        return updated
+    }
+
+    public func deleteServerBanner() async throws -> ServerSettings {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.deleteServerBanner(server: server)
+        bootstrap.serverSettings = updated
+        bootstrapState = .loaded(bootstrap)
+        return updated
+    }
+
     public func createCategory(name: String) async throws -> BlabCore.Category {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,

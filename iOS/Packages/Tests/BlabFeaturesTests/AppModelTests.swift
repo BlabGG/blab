@@ -176,6 +176,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(persistedServers.first?.avatarURL?.path, "/api/files/avatars/user_1.png")
     }
 
+    func testUploadServerBannerUpdatesBootstrapSettings() async throws {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        let updated = try await model.uploadServerBanner(
+            data: Data([0x47, 0x49, 0x46]),
+            filename: "server-banner.gif",
+            mimeType: "image/gif"
+        )
+
+        XCTAssertEqual(updated.serverBannerURL?.path, "/api/files/server-banners/preview-server-banner.gif")
+        XCTAssertEqual(
+            model.selectedBootstrap?.serverSettings.serverBannerURL?.path,
+            "/api/files/server-banners/preview-server-banner.gif"
+        )
+    }
+
     func testOpeningUnreadRoomPreservesUnreadSeparatorAnchorAndMarksRead() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()

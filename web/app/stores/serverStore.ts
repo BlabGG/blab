@@ -143,7 +143,7 @@ const initialState: ServerState = {
   categories: [],
   conversations: [],
   users: [],
-  serverSettings: { serverName: "Blab", systemChannelId: "" },
+  serverSettings: { serverName: "Blab", systemChannelId: "", serverBannerUrl: "" },
   voiceParticipants: new Map(),
   unreadMap: new Map(),
   mentionCounts: new Map(),

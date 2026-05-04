@@ -40,7 +40,7 @@ public struct AppRootView: View {
                         }
                     }
             }
-            .navigationTitle(model.selectedBootstrap?.serverSettings.serverName ?? "Blab")
+            .navigationTitle(model.selectedBootstrap?.serverSettings.serverBannerURL == nil ? (model.selectedBootstrap?.serverSettings.serverName ?? "Blab") : "")
         } detail: {
             RoomDetailView(model: model)
         }

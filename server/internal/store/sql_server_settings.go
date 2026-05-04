@@ -6,18 +6,32 @@ import (
 	"github.com/dlett/blab/server/internal/model"
 )
 
-type serverSettingsStore struct{ d *DB }
+type serverSettingsStore struct {
+	d          *DB
+	resolveURL func(string) string
+}
 
-func NewServerSettingsStore(d *DB) ServerSettingsStore { return &serverSettingsStore{d: d} }
+func NewServerSettingsStore(d *DB, resolveURL ...func(string) string) ServerSettingsStore {
+	var resolver func(string) string
+	if len(resolveURL) > 0 {
+		resolver = resolveURL[0]
+	}
+	return &serverSettingsStore{d: d, resolveURL: resolver}
+}
 
 func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
 	var settings model.ServerSettings
+	var bannerPath string
 	err := s.d.QueryRow(
-		"SELECT server_name, system_channel_id FROM server_settings WHERE server_id = ?",
+		"SELECT server_name, system_channel_id, server_banner_path FROM server_settings WHERE server_id = ?",
 		s.d.ServerID,
-	).Scan(&settings.ServerName, &settings.SystemChannelID)
+	).Scan(&settings.ServerName, &settings.SystemChannelID, &bannerPath)
 	if err != nil {
 		return nil, fmt.Errorf("get server settings: %w", err)
+	}
+	settings.ServerBannerPath = bannerPath
+	if bannerPath != "" && s.resolveURL != nil {
+		settings.ServerBannerURL = s.resolveURL(bannerPath)
 	}
 	return &settings, nil
 }
@@ -29,6 +43,17 @@ func (s *serverSettingsStore) Update(settings *model.ServerSettings) error {
 	)
 	if err != nil {
 		return fmt.Errorf("update server settings: %w", err)
+	}
+	return nil
+}
+
+func (s *serverSettingsStore) SetServerBannerPath(path string) error {
+	_, err := s.d.Exec(
+		"UPDATE server_settings SET server_banner_path = ? WHERE server_id = ?",
+		path, s.d.ServerID,
+	)
+	if err != nil {
+		return fmt.Errorf("set server banner path: %w", err)
 	}
 	return nil
 }

@@ -53,7 +53,9 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const location = useLocation();
 
   const user = useServerStore((s) => s.user);
-  const serverName = useServerStore((s) => s.serverSettings.serverName);
+  const serverSettings = useServerStore((s) => s.serverSettings);
+  const serverName = serverSettings.serverName;
+  const serverBannerUrl = serverSettings.serverBannerUrl ? api.resolveUrl(serverSettings.serverBannerUrl) : "";
   const permissions = useServerStore((s) => s.permissions);
   const rooms = useServerStore((s) => s.rooms);
   const conversations = useServerStore((s) => s.conversations);
@@ -163,6 +165,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     <>
       <ServerMenu
         serverName={serverName}
+        serverBannerUrl={serverBannerUrl}
         permissions={permissions}
         onServerSettings={() => navigate(`/servers/${params.serverId}/settings`)}
         onEmojisSettings={() => navigate(`/servers/${params.serverId}/settings/emojis`)}

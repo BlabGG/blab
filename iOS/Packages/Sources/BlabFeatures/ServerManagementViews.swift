@@ -1,12 +1,29 @@
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 import BlabCore
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 struct ServerSettingsView: View {
     @Bindable var model: AppModel
     @State private var serverName = ""
     @State private var systemChannelID = ""
+    @State private var selectedBannerPhoto: PhotosPickerItem?
+    @State private var isImportingBanner = false
+    @State private var pendingBannerData: Data?
+    @State private var pendingBannerFilename = "server-banner.jpg"
+    @State private var pendingBannerMimeType = "image/jpeg"
+    @State private var shouldRemoveBanner = false
     @State private var isSaving = false
+    @State private var isLoadingBanner = false
     @State private var errorMessage: String?
+
+    private let maxBannerBytes = 10 * 1024 * 1024
 
     private var settings: ServerSettings? {
         model.selectedBootstrap?.serverSettings
@@ -22,29 +39,15 @@ struct ServerSettingsView: View {
         guard let settings else { return false }
         return serverName.trimmingCharacters(in: .whitespacesAndNewlines) != settings.serverName
             || systemChannelID != settings.systemChannelID
+            || pendingBannerData != nil
+            || shouldRemoveBanner
     }
 
     var body: some View {
         Form {
-            Section("Identity") {
-                TextField("Server Name", text: $serverName)
-                    .onChange(of: serverName) { _, value in
-                        if value.count > 64 {
-                            serverName = String(value.prefix(64))
-                        }
-                    }
-            }
-
-            Section {
-                Picker("System Channel", selection: $systemChannelID) {
-                    Text("None").tag("")
-                    ForEach(textRooms) { room in
-                        Label(room.name, systemImage: "number").tag(room.id)
-                    }
-                }
-            } footer: {
-                Text("Welcome messages are sent here when new users sign up.")
-            }
+            identitySection
+            bannerSection
+            systemChannelSection
 
             if let errorMessage {
                 Section {
@@ -65,31 +68,347 @@ struct ServerSettingsView: View {
                 Button(isSaving ? "Saving" : "Save") {
                     Task { await save() }
                 }
-                .disabled(!isDirty || serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
+                .disabled(!isDirty || serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving || isLoadingBanner)
+            }
+        }
+        .overlay {
+            if isLoadingBanner {
+                ProgressView()
+                    .controlSize(.large)
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
         .task(id: settings) {
             syncFromSettings()
         }
+        .onChange(of: selectedBannerPhoto) { _, item in
+            Task { await loadSelectedBannerPhoto(item) }
+        }
+        .fileImporter(
+            isPresented: $isImportingBanner,
+            allowedContentTypes: bannerImportTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            Task { await loadImportedBanner(result) }
+        }
+        .alert(
+            "Unable to Save Server Settings",
+            isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    private var identitySection: some View {
+        Section("Identity") {
+            TextField("Server Name", text: $serverName)
+                .onChange(of: serverName) { _, value in
+                    if value.count > 64 {
+                        serverName = String(value.prefix(64))
+                    }
+                }
+        }
+    }
+
+    private var bannerSection: some View {
+        Section {
+            bannerPreview
+
+            PhotosPicker(selection: $selectedBannerPhoto, matching: .images) {
+                Label("Choose from Photos", systemImage: "photo")
+            }
+            .disabled(isSaving || isLoadingBanner)
+
+            Button {
+                isImportingBanner = true
+            } label: {
+                Label("Choose File", systemImage: "folder")
+            }
+            .disabled(isSaving || isLoadingBanner)
+
+            bannerAction
+        } header: {
+            Text("Banner")
+        } footer: {
+            Text("Use a 16:9 landscape image. JPEG, PNG, GIF, WebP, and SVG are supported.")
+        }
+    }
+
+    @ViewBuilder
+    private var bannerAction: some View {
+        if pendingBannerData != nil {
+            Button("Clear Selected Banner", role: .destructive) {
+                clearPendingBanner()
+            }
+        } else if settings?.serverBannerURL != nil, !shouldRemoveBanner {
+            Button("Remove Banner", role: .destructive) {
+                shouldRemoveBanner = true
+                errorMessage = nil
+            }
+        } else if shouldRemoveBanner {
+            Button("Keep Current Banner") {
+                shouldRemoveBanner = false
+            }
+        }
+    }
+
+    private var systemChannelSection: some View {
+        Section {
+            Picker("System Channel", selection: $systemChannelID) {
+                Text("None").tag("")
+                ForEach(textRooms) { room in
+                    Label(room.name, systemImage: "number").tag(room.id)
+                }
+            }
+        } footer: {
+            Text("Welcome messages are sent here when new users sign up.")
+        }
+    }
+
+    @ViewBuilder
+    private var bannerPreview: some View {
+        if shouldRemoveBanner {
+            bannerPlaceholder("Banner will be removed")
+        } else if let pendingBannerData {
+            ServerBannerImageView(source: .data(pendingBannerData, mimeType: pendingBannerMimeType))
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else if let url = resolvedServerBannerURL {
+            ServerBannerImageView(source: .url(url))
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else {
+            bannerPlaceholder("No banner selected")
+        }
+    }
+
+    private func bannerPlaceholder(_ text: String) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(.quinary)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+    }
+
+    private var resolvedServerBannerURL: URL? {
+        guard let rawURL = settings?.serverBannerURL else { return nil }
+        if rawURL.scheme != nil {
+            return rawURL
+        }
+        guard let baseURL = model.selectedServer?.url else { return rawURL }
+        return URL(string: rawURL.relativeString, relativeTo: baseURL)?.absoluteURL
+    }
+
+    private var bannerImportTypes: [UTType] {
+        [UTType.image, UTType(filenameExtension: "svg")].compactMap { $0 }
     }
 
     private func syncFromSettings() {
         guard let settings else { return }
         serverName = settings.serverName
         systemChannelID = settings.systemChannelID
+        clearPendingBanner()
+        shouldRemoveBanner = false
         errorMessage = nil
+    }
+
+    private func clearPendingBanner() {
+        selectedBannerPhoto = nil
+        pendingBannerData = nil
+        pendingBannerFilename = "server-banner.jpg"
+        pendingBannerMimeType = "image/jpeg"
+    }
+
+    private func loadSelectedBannerPhoto(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        isLoadingBanner = true
+        errorMessage = nil
+        defer { isLoadingBanner = false }
+
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+                throw BannerSelectionError.unreadable
+            }
+            let prepared = try prepareBannerData(data, contentTypes: item.supportedContentTypes, fallbackFilename: "server-banner")
+            applyPendingBanner(prepared)
+        } catch let error as BannerSelectionError {
+            clearPendingBanner()
+            errorMessage = error.localizedDescription
+        } catch {
+            clearPendingBanner()
+            errorMessage = "Unable to load that image."
+        }
+    }
+
+    private func loadImportedBanner(_ result: Result<[URL], Error>) async {
+        isLoadingBanner = true
+        errorMessage = nil
+        defer { isLoadingBanner = false }
+
+        do {
+            guard let url = try result.get().first else { return }
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccessing {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+
+            let data = try Data(contentsOf: url)
+            var contentTypes = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType).map { [$0] } ?? []
+            if let extensionType = UTType(filenameExtension: url.pathExtension) {
+                contentTypes.append(extensionType)
+            }
+            let fallbackName = url.deletingPathExtension().lastPathComponent.isEmpty ? "server-banner" : url.deletingPathExtension().lastPathComponent
+            let prepared = try prepareBannerData(data, contentTypes: contentTypes, fallbackFilename: fallbackName)
+            applyPendingBanner(prepared)
+        } catch let error as BannerSelectionError {
+            clearPendingBanner()
+            errorMessage = error.localizedDescription
+        } catch {
+            clearPendingBanner()
+            errorMessage = "Unable to load that file."
+        }
+    }
+
+    private func prepareBannerData(
+        _ data: Data,
+        contentTypes _: [UTType],
+        fallbackFilename: String
+    ) throws -> (data: Data, filename: String, mimeType: String) {
+        if let detected = detectedBannerUploadType(for: data) {
+            guard data.count <= maxBannerBytes else { throw BannerSelectionError.tooLarge }
+            return (
+                data,
+                "\(fallbackFilename).\(detected.extension)",
+                detected.mimeType
+            )
+        }
+
+        guard let preview = PlatformImage(data: data),
+              let jpegData = preview.blabJPEGData(compressionQuality: 0.88)
+        else {
+            throw BannerSelectionError.unreadable
+        }
+        guard jpegData.count <= maxBannerBytes else {
+            throw BannerSelectionError.tooLarge
+        }
+        return (jpegData, "\(fallbackFilename).jpg", "image/jpeg")
+    }
+
+    private func detectedBannerUploadType(for data: Data) -> (extension: String, mimeType: String)? {
+        let bytes = [UInt8](data.prefix(512))
+        if bytes.starts(with: [0xFF, 0xD8, 0xFF]) {
+            return ("jpg", "image/jpeg")
+        }
+        if bytes.starts(with: [0x89, 0x50, 0x4E, 0x47]) {
+            return ("png", "image/png")
+        }
+        if bytes.starts(with: [0x47, 0x49, 0x46]) {
+            return ("gif", "image/gif")
+        }
+        if bytes.count >= 12,
+           String(bytes: bytes[0..<4], encoding: .ascii) == "RIFF",
+           String(bytes: bytes[8..<12], encoding: .ascii) == "WEBP" {
+            return ("webp", "image/webp")
+        }
+        let snippet = String(decoding: bytes, as: UTF8.self).lowercased()
+        if snippet.contains("<svg") {
+            return ("svg", "image/svg+xml")
+        }
+        return nil
+    }
+
+    private func applyPendingBanner(_ prepared: (data: Data, filename: String, mimeType: String)) {
+        pendingBannerData = prepared.data
+        pendingBannerFilename = prepared.filename
+        pendingBannerMimeType = prepared.mimeType
+        shouldRemoveBanner = false
     }
 
     private func save() async {
         isSaving = true
         errorMessage = nil
         do {
-            _ = try await model.updateServerSettings(serverName: serverName, systemChannelID: systemChannelID)
+            if serverName.trimmingCharacters(in: .whitespacesAndNewlines) != settings?.serverName || systemChannelID != settings?.systemChannelID {
+                _ = try await model.updateServerSettings(serverName: serverName, systemChannelID: systemChannelID)
+            }
+            if shouldRemoveBanner {
+                _ = try await model.deleteServerBanner()
+            } else if let pendingBannerData {
+                let updated = try await model.uploadServerBanner(
+                    data: pendingBannerData,
+                    filename: pendingBannerFilename,
+                    mimeType: pendingBannerMimeType
+                )
+                guard updated.serverBannerURL != nil else {
+                    throw BannerSelectionError.notSaved
+                }
+            }
             model.presentedSheet = nil
         } catch {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+}
+
+private enum BannerSelectionError: LocalizedError {
+    case unreadable
+    case tooLarge
+    case notSaved
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable:
+            "Choose a JPEG, PNG, GIF, WebP, SVG, or another image the app can convert."
+        case .tooLarge:
+            "Choose an image under 10 MB."
+        case .notSaved:
+            "The server accepted the upload but did not return a saved banner."
+        }
+    }
+}
+
+private extension UTType {
+    var isBlabBannerUploadType: Bool {
+        conforms(to: .jpeg)
+            || conforms(to: .png)
+            || conforms(to: .gif)
+            || identifier == "org.webmproject.webp"
+            || identifier == "public.webp"
+            || identifier == "public.svg-image"
+            || preferredFilenameExtension == "svg"
+    }
+
+    var blabPreferredMIMEType: String {
+        if conforms(to: .jpeg) { return "image/jpeg" }
+        if conforms(to: .png) { return "image/png" }
+        if conforms(to: .gif) { return "image/gif" }
+        if identifier == "public.svg-image" || preferredFilenameExtension == "svg" { return "image/svg+xml" }
+        return "image/webp"
+    }
+}
+
+private extension PlatformImage {
+    func blabJPEGData(compressionQuality: CGFloat) -> Data? {
+        #if os(macOS)
+        guard let tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiffRepresentation)
+        else { return nil }
+        return bitmap.representation(using: .jpeg, properties: [.compressionFactor: compressionQuality])
+        #else
+        jpegData(compressionQuality: compressionQuality)
+        #endif
     }
 }
 

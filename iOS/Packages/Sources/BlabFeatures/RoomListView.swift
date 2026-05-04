@@ -9,6 +9,7 @@ struct RoomListView: View {
     @State private var compactNavigationRoomID: String?
     @State private var isCompactRoomPresented = false
     @State private var pendingDeleteRoom: Room?
+    private let serverBannerHeaderHeight: CGFloat = 185
 
     var body: some View {
         Group {
@@ -65,7 +66,47 @@ struct RoomListView: View {
     }
 
     private var roomList: some View {
+        roomListRows
+        .navigationDestination(isPresented: $isCompactRoomPresented) {
+            if let compactNavigationRoomID {
+                RoomSelectionDestination(model: model, roomID: compactNavigationRoomID)
+            }
+        }
+        .confirmationDialog(
+            "Delete Channel?",
+            isPresented: Binding(
+                get: { pendingDeleteRoom != nil },
+                set: { if !$0 { pendingDeleteRoom = nil } }
+            ),
+            presenting: pendingDeleteRoom
+        ) { room in
+            Button("Delete \(room.name)", role: .destructive) {
+                Task {
+                    try? await model.deleteRoom(roomID: room.id)
+                    pendingDeleteRoom = nil
+                }
+            }
+        } message: { room in
+            Text("This removes \(room.name) for everyone on the server.")
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .serverBannerIgnoresTopSafeArea(resolvedServerBannerURL != nil)
+        .serverBannerToolbarBackground(hidden: resolvedServerBannerURL != nil)
+    }
+
+    private var roomListRows: some View {
         List {
+            if let bannerURL = resolvedServerBannerURL {
+                ServerBannerHeaderView(
+                    serverName: model.selectedBootstrap?.serverSettings.serverName ?? "Blab",
+                    bannerURL: bannerURL,
+                    height: serverBannerHeaderHeight
+                )
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
             if showServerSwitcher {
                 ServerSwitcherView(model: model)
                     .listRowSeparator(.hidden)
@@ -96,30 +137,15 @@ struct RoomListView: View {
                 }
             }
         }
-        .navigationDestination(isPresented: $isCompactRoomPresented) {
-            if let compactNavigationRoomID {
-                RoomSelectionDestination(model: model, roomID: compactNavigationRoomID)
-            }
+    }
+
+    private var resolvedServerBannerURL: URL? {
+        guard let rawURL = model.selectedBootstrap?.serverSettings.serverBannerURL else { return nil }
+        if rawURL.scheme != nil {
+            return rawURL
         }
-        .confirmationDialog(
-            "Delete Channel?",
-            isPresented: Binding(
-                get: { pendingDeleteRoom != nil },
-                set: { if !$0 { pendingDeleteRoom = nil } }
-            ),
-            presenting: pendingDeleteRoom
-        ) { room in
-            Button("Delete \(room.name)", role: .destructive) {
-                Task {
-                    try? await model.deleteRoom(roomID: room.id)
-                    pendingDeleteRoom = nil
-                }
-            }
-        } message: { room in
-            Text("This removes \(room.name) for everyone on the server.")
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        guard let baseURL = model.selectedServer?.url else { return rawURL }
+        return URL(string: rawURL.relativeString, relativeTo: baseURL)?.absoluteURL
     }
 
     @ViewBuilder
@@ -222,6 +248,62 @@ struct RoomListView: View {
             return model.voiceSession.participants
         }
         return model.voiceParticipantsByRoom[room.id] ?? []
+    }
+}
+
+private struct ServerBannerHeaderView: View {
+    let serverName: String
+    let bannerURL: URL
+    let height: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottomLeading) {
+                ServerBannerImageView(source: .url(bannerURL))
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                LinearGradient(
+                    colors: [.black.opacity(0.1), .black.opacity(0.66)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                Text(serverName)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .shadow(color: .black.opacity(0.65), radius: 8, x: 0, y: 2)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 18)
+            }
+        }
+        .frame(height: height)
+        .clipped()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(serverName)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func serverBannerToolbarBackground(hidden: Bool) -> some View {
+        #if os(iOS)
+        toolbarBackground(hidden ? .hidden : .automatic, for: .navigationBar)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func serverBannerIgnoresTopSafeArea(_ enabled: Bool) -> some View {
+        #if os(iOS)
+        if enabled {
+            ignoresSafeArea(edges: .top)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
