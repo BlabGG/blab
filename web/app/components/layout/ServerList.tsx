@@ -51,7 +51,6 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
             };
         return (
           <div key={server.url} style={wrapperStyle}>
-            {isActive && <div style={mobileInSidebar ? styles.mobileActivePill : styles.activePill} />}
             {hasUnread && !isActive && <div style={mobileInSidebar ? styles.mobileUnreadDot : styles.unreadDot} />}
             <button
               onClick={() => {
@@ -63,8 +62,10 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
                 ...styles.serverIcon,
                 background: isActive ? "var(--accent)" : "var(--surface-2)",
                 borderColor: isActive ? "transparent" : "var(--border)",
-                borderRadius: isActive ? 14 : 18,
                 color: isActive ? "white" : "var(--text-normal)",
+                boxShadow: isActive
+                  ? "var(--server-icon-shadow), 0 0 0 3px var(--focus-ring)"
+                  : "var(--server-icon-shadow)",
               }}
               aria-label={`Switch to server ${server.name}`}
               title={server.name}
@@ -95,9 +96,8 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
 const styles: Record<string, React.CSSProperties> = {
   container: { width: "var(--server-rail-width)", background: "var(--surface-0)", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: "env(safe-area-inset-top)", paddingBottom: "var(--space-3)", gap: "var(--space-2)", flexShrink: 0, overflowY: "auto", paddingLeft: 0, paddingRight: 0 },
   iconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 48, paddingTop: 4 },
-  activePill: { position: "absolute", left: -8, width: 4, height: 32, borderRadius: "0 4px 4px 0", background: "var(--accent)" },
   unreadDot: { position: "absolute", left: -8, width: 4, height: 8, borderRadius: "0 4px 4px 0", background: "var(--text-normal)" },
-  serverIcon: { width: 40, height: 40, border: "1px solid transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "var(--text-normal)", cursor: "pointer", boxShadow: "var(--server-icon-shadow)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
+  serverIcon: { width: 40, height: 40, border: "1px solid transparent", borderRadius: "var(--radius-lg)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "var(--text-normal)", cursor: "pointer", boxShadow: "var(--server-icon-shadow)", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
   separator: { width: 30, height: 1, background: "var(--divider-subtle)", borderRadius: 1 },
   addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid transparent", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--server-icon-shadow)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard)" },
   contextBackdrop: { position: "fixed", inset: 0, zIndex: 999 },
@@ -105,7 +105,6 @@ const styles: Record<string, React.CSSProperties> = {
   contextMenuItem: { width: "100%", padding: "10px 14px", fontSize: "var(--font-size-md)", color: "var(--danger)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
   mobileContainer: { width: "100%", background: "var(--surface-0)", display: "flex", flexDirection: "row", alignItems: "center", padding: "var(--space-2) 10px", gap: "var(--space-2)", flexShrink: 0, overflowX: "auto", overflowY: "hidden" },
   mobileIconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center" },
-  mobileActivePill: { position: "absolute", top: -8, left: "50%", transform: "translateX(-50%)", width: 20, height: 3, borderRadius: 2, background: "var(--accent)" },
   mobileUnreadDot: { position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: "50%", background: "var(--text-primary)" },
   mobileSeparator: { width: 1, height: 32, background: "var(--divider-subtle)", borderRadius: 1, marginLeft: 2, marginRight: 2 },
 };

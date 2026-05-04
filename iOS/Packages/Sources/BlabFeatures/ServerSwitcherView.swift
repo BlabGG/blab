@@ -4,6 +4,7 @@ import BlabCore
 struct ServerSwitcherView: View {
     @Bindable var model: AppModel
     @Namespace private var serverNS
+    private let iconCornerRadius: CGFloat = 14
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -15,9 +16,9 @@ struct ServerSwitcherView: View {
                         serverIcon(for: server)
                     }
                     .buttonStyle(.plain)
-                    .glassEffect(.regular, in: .circle)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
                     .glassEffectID(server.id, in: serverNS)
-                    .tint(model.serverID == server.id ? .accentColor : nil)
+                    .contentShape(RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
                     .accessibilityLabel(server.name)
                     .accessibilityValue(accessibilityValue(for: server))
                     .contextMenu {
@@ -35,7 +36,8 @@ struct ServerSwitcherView: View {
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular, in: .circle)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
                 .accessibilityLabel("Add server")
             }
             .padding(.horizontal, 16)
@@ -47,11 +49,23 @@ struct ServerSwitcherView: View {
     private func serverIcon(for server: SavedServer) -> some View {
         let mentionCount = model.serverUnreadCount(for: server)
         let hasUnread = model.serverHasUnread(for: server)
+        let isActive = model.serverID == server.id
 
         ZStack(alignment: .topTrailing) {
-            Text(String(server.name.prefix(1)).uppercased())
-                .font(.headline)
-                .frame(width: 40, height: 40)
+            ZStack {
+                RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
+                    .fill(isActive ? Color.accentColor : Color.clear)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
+                            .stroke(isActive ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 2)
+                    }
+                    .shadow(color: isActive ? Color.accentColor.opacity(0.32) : Color.clear, radius: 6, x: 0, y: 0)
+
+                Text(String(server.name.prefix(1)).uppercased())
+                    .font(.headline)
+                    .foregroundStyle(isActive ? .white : .primary)
+            }
+            .frame(width: 40, height: 40)
 
             if mentionCount > 0 {
                 Text(badgeText(for: mentionCount))
