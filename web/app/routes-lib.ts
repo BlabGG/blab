@@ -24,6 +24,7 @@ import DMRoute from "./routes/servers.$serverId.dms.$conversationId";
 import ServerSettingsRoute from "./routes/servers.$serverId.settings";
 import EmojisSettingsRoute from "./routes/servers.$serverId.settings.emojis";
 import RolesSettingsRoute from "./routes/servers.$serverId.settings.roles";
+import UserSettingsRoute from "./routes/servers.$serverId.user-settings";
 import ChannelSettingsRoute from "./routes/servers.$serverId.channels.$roomId.settings";
 import CategorySettingsRoute from "./routes/servers.$serverId.categories.$categoryId.settings";
 
@@ -86,6 +87,10 @@ export const routes: RouteObject[] = [
       {
         path: "settings/roles",
         Component: RolesSettingsRoute,
+      },
+      {
+        path: "user-settings",
+        Component: UserSettingsRoute,
       },
     ],
   },
