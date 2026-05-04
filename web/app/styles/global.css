@@ -6,6 +6,8 @@
 }
 
 :root {
+  color-scheme: dark;
+
   --bg-primary: #0f121a;
   --bg-secondary: #151a26;
   --bg-tertiary: #202638;
@@ -31,6 +33,12 @@
   --text-subtle: #7982a3;
   --focus-ring: rgba(109, 94, 252, 0.42);
   --border-strong: rgba(166, 176, 211, 0.24);
+  --panel-border: rgba(255, 255, 255, 0.055);
+  --divider-subtle: rgba(156, 166, 199, 0.16);
+  --control-inset-shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset;
+  --server-icon-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+  --user-panel-divider: 0 -1px 0 rgba(255, 255, 255, 0.045);
+  --nameplate-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   --shadow-1: 0 8px 24px rgba(0, 0, 0, 0.2);
   --shadow-2: 0 18px 44px rgba(0, 0, 0, 0.34);
   --shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
@@ -86,12 +94,69 @@
   --state-mention-bg: rgba(109, 94, 252, 0.16);
   --state-speaking-ring: 0 0 0 2px rgba(109, 94, 252, 0.55), 0 0 10px rgba(109, 94, 252, 0.35);
   --overlay-video-label: rgba(0, 0, 0, 0.6);
+  --emoji-picker-category-bg: rgba(17, 25, 46, 0.94);
+  --emoji-picker-skin-tone-bg: rgba(17, 25, 46, 0.95);
 
   /* Motion tokens */
   --motion-fast: 0.15s;
   --motion-normal: 0.18s;
   --motion-slow: 0.25s;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --bg-primary: #f8f9fd;
+    --bg-secondary: #eef1f8;
+    --bg-tertiary: #e3e8f3;
+    --text-primary: #172033;
+    --text-secondary: #5f6b82;
+    --accent: #6357f4;
+    --accent-hover: #5146dc;
+    --danger: #d9435a;
+    --danger-hover: #c92f49;
+    --success: #1c9b6d;
+    --border: rgba(39, 52, 84, 0.12);
+
+    --surface-0: #f7f8fc;
+    --surface-1: #ffffff;
+    --surface-2: #eef1f8;
+    --surface-3: #e2e7f2;
+    --surface-overlay: #ffffff;
+    --text-strong: #111827;
+    --text-normal: #27344f;
+    --text-muted: #66738c;
+    --text-subtle: #8a94a9;
+    --focus-ring: rgba(99, 87, 244, 0.28);
+    --border-strong: rgba(39, 52, 84, 0.18);
+    --panel-border: rgba(39, 52, 84, 0.11);
+    --divider-subtle: rgba(39, 52, 84, 0.12);
+    --control-inset-shadow: 0 1px 0 rgba(255, 255, 255, 0.75) inset;
+    --server-icon-shadow: 0 8px 18px rgba(28, 38, 64, 0.12);
+    --user-panel-divider: 0 -1px 0 rgba(39, 52, 84, 0.09);
+    --nameplate-text-shadow: none;
+    --shadow-1: 0 8px 24px rgba(28, 38, 64, 0.12);
+    --shadow-2: 0 18px 44px rgba(28, 38, 64, 0.18);
+    --shadow-panel: 0 18px 44px rgba(28, 38, 64, 0.13), 0 1px 0 rgba(255, 255, 255, 0.72) inset;
+    --shadow-popover: 0 10px 30px rgba(28, 38, 64, 0.18);
+    --status-online: #20b378;
+
+    --overlay-backdrop: rgba(20, 27, 44, 0.34);
+    --overlay-strong: rgba(20, 27, 44, 0.62);
+    --overlay-auth: rgba(246, 248, 252, 0.82);
+    --state-hover: rgba(39, 52, 84, 0.06);
+    --state-active: rgba(39, 52, 84, 0.1);
+    --state-surface-hover: rgba(39, 52, 84, 0.04);
+    --state-selected: rgba(99, 87, 244, 0.13);
+    --state-accent-soft: rgba(99, 87, 244, 0.1);
+    --state-mention-bg: rgba(99, 87, 244, 0.12);
+    --state-speaking-ring: 0 0 0 2px rgba(99, 87, 244, 0.38), 0 0 10px rgba(99, 87, 244, 0.22);
+    --overlay-video-label: rgba(17, 24, 39, 0.66);
+    --emoji-picker-category-bg: rgba(255, 255, 255, 0.94);
+    --emoji-picker-skin-tone-bg: rgba(255, 255, 255, 0.96);
+  }
 }
 
 html {
@@ -430,11 +495,11 @@ input[type="range"].volume-slider::-moz-range-track {
   --epr-search-border-color-active: var(--accent);
   --epr-search-input-border-radius: var(--radius-sm);
   --epr-search-icon-color: var(--text-subtle);
-  --epr-category-label-bg-color: rgba(17, 25, 46, 0.94);
+  --epr-category-label-bg-color: var(--emoji-picker-category-bg);
   --epr-category-label-text-color: var(--text-muted);
   --epr-category-icon-active-color: var(--accent);
   --epr-preview-text-color: var(--text-normal);
-  --epr-skin-tone-picker-menu-color: rgba(17, 25, 46, 0.95);
+  --epr-skin-tone-picker-menu-color: var(--emoji-picker-skin-tone-bg);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-popover);
 }

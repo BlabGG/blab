@@ -167,5 +167,5 @@ const styles: Record<string, React.CSSProperties> = {
   avatarWrap: { position: "relative", flexShrink: 0 },
   dot: { position: "absolute", bottom: 0, right: 0, width: 10, height: 10, borderRadius: "50%", background: "var(--status-online)", border: "2px solid var(--surface-1)" },
   username: { fontSize: "var(--font-size-md)", fontWeight: 550, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  usernameShadow: { textShadow: "0 1px 3px rgba(0,0,0,0.8)" },
+  usernameShadow: { textShadow: "var(--nameplate-text-shadow)" },
 };
