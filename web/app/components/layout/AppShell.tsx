@@ -20,7 +20,6 @@ import MemberList from "./MemberList";
 import AvatarUploadModal from "../shared/AvatarUploadModal";
 import CreateCategoryModal from "../shared/CreateCategoryModal";
 import CreateRoomForm from "../shared/CreateRoomForm";
-import CategorySettings from "../settings/CategorySettings";
 import UpdateBanner from "../shared/UpdateBanner";
 
 function useIsStandalone(): boolean {
@@ -80,7 +79,6 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 
   const leaveVoice = useVoiceStore((s) => s.leaveVoice);
 
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
 
   // Derive current room ID from URL
@@ -145,6 +143,12 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     navigate(`/servers/${params.serverId}/channels/${room.id}/settings`);
   }, [navigate, params.serverId]);
 
+  const handleOpenCategorySettings = useCallback((category: Category) => {
+    navigate(`/servers/${params.serverId}/categories/${category.id}/settings`, {
+      state: { from: `${location.pathname}${location.search}${location.hash}` },
+    });
+  }, [location.hash, location.pathname, location.search, navigate, params.serverId]);
+
   const handleSendMessage = useCallback(async (target: User) => {
     try {
       const conv = await api.findOrCreateConversation([user!.id, target.id]);
@@ -178,7 +182,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         onSelectRoom={navigateToRoom}
         onOpenSettings={permissions.manageChannels ? handleOpenSettings : undefined}
         onLeaveVoice={leaveVoice}
-        onOpenCategorySettings={setEditingCategory}
+        onOpenCategorySettings={handleOpenCategorySettings}
         api={api}
       />
       <UserPanel
@@ -322,21 +326,6 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         />
       )}
       <UpdateBanner />
-      {editingCategory && (
-        <CategorySettings
-          api={api}
-          category={editingCategory}
-          onUpdated={(c) => {
-            useServerStore.getState().updateCategory(c);
-            setEditingCategory(null);
-          }}
-          onDeleted={() => {
-            useServerStore.getState().removeCategory(editingCategory.id);
-            setEditingCategory(null);
-          }}
-          onClose={() => setEditingCategory(null)}
-        />
-      )}
     </div>
   );
 }
