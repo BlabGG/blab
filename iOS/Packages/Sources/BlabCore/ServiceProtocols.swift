@@ -14,6 +14,8 @@ public protocol ServerService: Sendable {
     func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings
     func uploadServerBanner(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings
     func deleteServerBanner(server: SavedServer) async throws -> ServerSettings
+    func uploadServerIcon(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings
+    func deleteServerIcon(server: SavedServer) async throws -> ServerSettings
     func createCategory(name: String, server: SavedServer) async throws -> Category
     func updateCategory(categoryID: String, name: String, server: SavedServer) async throws -> Category
     func deleteCategory(categoryID: String, server: SavedServer) async throws
@@ -53,6 +55,14 @@ public extension ServerService {
     }
 
     func deleteServerBanner(server: SavedServer) async throws -> ServerSettings {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func uploadServerIcon(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteServerIcon(server: SavedServer) async throws -> ServerSettings {
         throw CocoaError(.featureUnsupported)
     }
 

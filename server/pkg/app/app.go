@@ -167,11 +167,15 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
 		settings, err := deps.DB.ServerSettings.Get()
 		name := "Blab"
-		if err == nil && settings.ServerName != "" {
-			name = settings.ServerName
+		iconURL := ""
+		if err == nil {
+			if settings.ServerName != "" {
+				name = settings.ServerName
+			}
+			iconURL = settings.ServerIconURL
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"name": name})
+		json.NewEncoder(w).Encode(map[string]string{"name": name, "serverIconUrl": iconURL})
 	})
 
 	noop := func(next http.Handler) http.Handler { return next }
@@ -247,6 +251,8 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		r.Patch("/api/server-settings", serverSettingsHandler.Update)
 		r.With(maxBodySize(11<<20)).Post("/api/server-settings/banner", serverSettingsHandler.UploadBanner)
 		r.Delete("/api/server-settings/banner", serverSettingsHandler.DeleteBanner)
+		r.With(maxBodySize(11<<20)).Post("/api/server-settings/icon", serverSettingsHandler.UploadIcon)
+		r.Delete("/api/server-settings/icon", serverSettingsHandler.DeleteIcon)
 
 		r.Route("/api/roles", func(r chi.Router) {
 			r.Get("/", roleHandler.List)

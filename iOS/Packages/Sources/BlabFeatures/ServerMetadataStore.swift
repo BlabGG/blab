@@ -39,6 +39,7 @@ extension ServerMetadataStore {
         var username: String
         var userID: String
         var avatarURL: URL?
+        var serverIconURL: URL?
         var order: Int
     }
 

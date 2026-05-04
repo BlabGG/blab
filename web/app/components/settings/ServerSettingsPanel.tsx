@@ -23,11 +23,15 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [serverName, setServerName] = useState("");
   const [systemChannelId, setSystemChannelId] = useState("");
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const [iconPreviewUrl, setIconPreviewUrl] = useState("");
+  const [removeIcon, setRemoveIcon] = useState(false);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreviewUrl, setBannerPreviewUrl] = useState("");
   const [removeBanner, setRemoveBanner] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const iconInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -35,12 +39,19 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
       setSettings(s);
       setServerName(s.serverName);
       setSystemChannelId(s.systemChannelId);
+      setIconFile(null);
+      setIconPreviewUrl("");
+      setRemoveIcon(false);
       setBannerFile(null);
       setBannerPreviewUrl("");
       setRemoveBanner(false);
       setRooms(r);
     });
   }, [api]);
+
+  useEffect(() => () => {
+    if (iconPreviewUrl) URL.revokeObjectURL(iconPreviewUrl);
+  }, [iconPreviewUrl]);
 
   useEffect(() => () => {
     if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
@@ -50,25 +61,51 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
     settings !== null &&
     (serverName.trim() !== settings.serverName ||
       systemChannelId !== settings.systemChannelId ||
+      iconFile !== null ||
+      removeIcon ||
       bannerFile !== null ||
       removeBanner);
 
+  const currentIconUrl = settings?.serverIconUrl ? api.resolveUrl(settings.serverIconUrl) : "";
+  const shownIconUrl = removeIcon ? "" : iconPreviewUrl || currentIconUrl;
   const currentBannerUrl = settings?.serverBannerUrl ? api.resolveUrl(settings.serverBannerUrl) : "";
   const shownBannerUrl = removeBanner ? "" : bannerPreviewUrl || currentBannerUrl;
+
+  const validateImageFile = (file: File, label: string) => {
+    const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"];
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const allowedExtension = extension && ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(extension);
+    if (!allowed.includes(file.type) && !allowedExtension) {
+      return `Use JPEG, PNG, GIF, WebP, or SVG for the ${label}.`;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      return `${label[0].toUpperCase()}${label.slice(1)} must be under 10MB.`;
+    }
+    return "";
+  };
+
+  const handleIconFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError("");
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const validationError = validateImageFile(file, "icon");
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    if (iconPreviewUrl) URL.revokeObjectURL(iconPreviewUrl);
+    setIconFile(file);
+    setIconPreviewUrl(URL.createObjectURL(file));
+    setRemoveIcon(false);
+  };
 
   const handleBannerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError("");
     const file = e.target.files?.[0];
     if (!file) return;
-    const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"];
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    const allowedExtension = extension && ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(extension);
-    if (!allowed.includes(file.type) && !allowedExtension) {
-      setError("Use JPEG, PNG, GIF, WebP, or SVG for the banner.");
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Banner must be under 10MB.");
+    const validationError = validateImageFile(file, "banner");
+    if (validationError) {
+      setError(validationError);
       return;
     }
     if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
@@ -87,11 +124,17 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
         serverName: serverName.trim(),
         systemChannelId,
         serverBannerUrl: settings.serverBannerUrl,
+        serverIconUrl: settings.serverIconUrl,
       });
       if (bannerFile) {
         updated = await api.uploadServerBanner(bannerFile);
       } else if (removeBanner) {
         updated = await api.deleteServerBanner();
+      }
+      if (iconFile) {
+        updated = await api.uploadServerIcon(iconFile);
+      } else if (removeIcon) {
+        updated = await api.deleteServerIcon();
       }
       onUpdated(updated);
       onClose();
@@ -126,6 +169,60 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               onChange={(e) => setServerName(e.target.value)}
               maxLength={64}
               style={styles.input}
+            />
+            <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
+              Server Icon
+            </label>
+            <div style={styles.iconRow}>
+              <div style={styles.iconPreview}>
+                {shownIconUrl ? (
+                  <img src={shownIconUrl} alt="Server icon preview" style={styles.iconImage} />
+                ) : (
+                  <span style={styles.iconEmpty}>{serverName.charAt(0).toUpperCase() || "B"}</span>
+                )}
+              </div>
+              <div style={styles.iconActions}>
+                <button
+                  type="button"
+                  onClick={() => iconInputRef.current?.click()}
+                  style={styles.secondaryBtn}
+                  disabled={saving}
+                >
+                  Choose Image
+                </button>
+                {(settings.serverIconUrl || iconFile) && !removeIcon && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (iconPreviewUrl) URL.revokeObjectURL(iconPreviewUrl);
+                      setIconFile(null);
+                      setIconPreviewUrl("");
+                      setRemoveIcon(true);
+                    }}
+                    style={styles.removeBtn}
+                    disabled={saving}
+                  >
+                    Remove Icon
+                  </button>
+                )}
+                {removeIcon && (
+                  <button
+                    type="button"
+                    onClick={() => setRemoveIcon(false)}
+                    style={styles.secondaryBtn}
+                    disabled={saving}
+                  >
+                    Keep Current
+                  </button>
+                )}
+              </div>
+            </div>
+            <input
+              ref={iconInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+              onChange={handleIconFile}
+              style={{ display: "none" }}
             />
             <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
               System Channel
@@ -228,6 +325,41 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "9px 12px",
     fontSize: "var(--font-size-md)",
     background: "var(--surface-0)",
+  },
+  iconRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-3)",
+    flexWrap: "wrap",
+  },
+  iconPreview: {
+    width: 72,
+    height: 72,
+    borderRadius: "var(--radius-lg)",
+    overflow: "hidden",
+    border: "1px solid var(--border)",
+    background: "var(--surface-0)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "var(--server-icon-shadow)",
+    flexShrink: 0,
+  },
+  iconImage: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    display: "block",
+  },
+  iconEmpty: {
+    color: "var(--text-normal)",
+    fontSize: "var(--font-size-xl)",
+    fontWeight: 700,
+  },
+  iconActions: {
+    display: "flex",
+    gap: "var(--space-2)",
+    flexWrap: "wrap",
   },
   bannerPreview: {
     width: "100%",

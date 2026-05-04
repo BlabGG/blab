@@ -115,6 +115,7 @@ export interface ServerSettings {
   serverName: string;
   systemChannelId: string;
   serverBannerUrl?: string;
+  serverIconUrl?: string;
 }
 
 export interface LoginResponse {
@@ -129,6 +130,7 @@ export interface SavedServer {
   username: string;
   userId: string;
   avatarUrl?: string;
+  serverIconUrl?: string;
   order: number;
 }
 

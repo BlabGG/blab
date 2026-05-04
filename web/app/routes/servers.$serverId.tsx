@@ -181,6 +181,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     username: user.username,
     userId: user.id,
     avatarUrl: user.avatarUrl,
+    serverIconUrl: serverSettings.serverIconUrl,
   });
 
   // Seed serverStore

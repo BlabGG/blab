@@ -247,6 +247,7 @@ public final class AppModel {
         do {
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
             bootstrapState = .loaded(bootstrap)
+            await persistServerSettingsMetadata(bootstrap.serverSettings, for: server, updatesName: false)
             emojiImageCache.load(emojis: bootstrap.emojis)
             route = .server(serverID: server.id)
             updateAppBadge()
@@ -588,13 +589,7 @@ public final class AppModel {
         )
         bootstrap.serverSettings = updated
         bootstrapState = .loaded(bootstrap)
-        if let index = savedServers.firstIndex(where: { $0.id == server.id }) {
-            savedServers[index].name = updated.serverName
-        }
-        try? await dependencies.sessionStore.updateServer(
-            url: server.url,
-            updates: SavedServerUpdate(name: updated.serverName)
-        )
+        await persistServerSettingsMetadata(updated, for: server, updatesName: true)
         return updated
     }
 
@@ -612,6 +607,7 @@ public final class AppModel {
         )
         bootstrap.serverSettings = updated
         bootstrapState = .loaded(bootstrap)
+        await persistServerSettingsMetadata(updated, for: server, updatesName: true)
         return updated
     }
 
@@ -624,6 +620,38 @@ public final class AppModel {
         let updated = try await dependencies.serverService.deleteServerBanner(server: server)
         bootstrap.serverSettings = updated
         bootstrapState = .loaded(bootstrap)
+        await persistServerSettingsMetadata(updated, for: server, updatesName: true)
+        return updated
+    }
+
+    public func uploadServerIcon(data: Data, filename: String, mimeType: String) async throws -> ServerSettings {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.uploadServerIcon(
+            data: data,
+            filename: filename,
+            mimeType: mimeType,
+            server: server
+        )
+        bootstrap.serverSettings = updated
+        bootstrapState = .loaded(bootstrap)
+        await persistServerSettingsMetadata(updated, for: server, updatesName: true)
+        return updated
+    }
+
+    public func deleteServerIcon() async throws -> ServerSettings {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let updated = try await dependencies.serverService.deleteServerIcon(server: server)
+        bootstrap.serverSettings = updated
+        bootstrapState = .loaded(bootstrap)
+        await persistServerSettingsMetadata(updated, for: server, updatesName: true)
         return updated
     }
 
@@ -1056,6 +1084,30 @@ public final class AppModel {
         )
     }
 
+    private func persistServerSettingsMetadata(_ settings: ServerSettings, for server: SavedServer, updatesName: Bool) async {
+        if let index = savedServers.firstIndex(where: { $0.id == server.id }) {
+            if updatesName {
+                savedServers[index].name = settings.serverName
+            }
+            savedServers[index].serverIconURL = settings.serverIconURL
+        }
+        var updates = SavedServerUpdate(serverIconURL: .some(settings.serverIconURL))
+        if updatesName {
+            updates.name = settings.serverName
+        }
+        try? await dependencies.sessionStore.updateServer(
+            url: server.url,
+            updates: updates
+        )
+    }
+
+    private func persistSelectedServerSettingsMetadata(_ settings: ServerSettings) {
+        guard let server = selectedServer else { return }
+        Task { @MainActor in
+            await persistServerSettingsMetadata(settings, for: server, updatesName: true)
+        }
+    }
+
     private func updateAppBadge() {
         guard case let .loaded(bootstrap) = bootstrapState else { return }
         let activeMentions = bootstrap.mentionCounts.values.reduce(0, +)
@@ -1327,6 +1379,7 @@ public final class AppModel {
             applyUpdatedUser(user, in: &bootstrap)
         case .serverSettingsUpdated(let settings):
             bootstrap.serverSettings = settings
+            persistSelectedServerSettingsMetadata(settings)
         case .newMessage(let notification):
             let currentUserID = bootstrap.user.id
             let isFromCurrentUser = notification.userID == currentUserID
@@ -1502,7 +1555,7 @@ public final class AppModel {
         try await dependencies.authService.probeServer(url: url)
     }
 
-    public func authenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode) async throws {
+    public func authenticate(url: URL, serverName: String, username: String, password: String, mode: AuthMode, serverIconURL: URL? = nil) async throws {
         let response: LoginResponse
         switch mode {
         case .login:
@@ -1517,6 +1570,7 @@ public final class AppModel {
             username: response.user.username,
             userID: response.user.id,
             avatarURL: response.user.avatarURL,
+            serverIconURL: serverIconURL,
             order: savedServers.count
         )
         await addServer(server)

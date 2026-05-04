@@ -126,7 +126,22 @@ export class ServerApiClient {
     return res.json();
   }
 
-  static async probeServer(url: string): Promise<{ name: string }> {
+  async uploadServerIcon(file: File): Promise<ServerSettings> {
+    const form = new FormData();
+    form.append("icon", file);
+    const res = await fetch(`${this.serverUrl}/api/server-settings/icon`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`API error ${res.status}: ${body}`);
+    }
+    return res.json();
+  }
+
+  static async probeServer(url: string): Promise<{ name: string; serverIconUrl?: string }> {
     const base = url.replace(/\/+$/, "");
     const res = await fetch(`${base}/api/server-info`);
     if (!res.ok) throw new Error(`Server unreachable (${res.status})`);
@@ -312,6 +327,8 @@ export function createScopedApi(client: ServerApiClient) {
       request<ServerSettings>("/server-settings", { method: "PATCH", body: JSON.stringify(data) }),
     uploadServerBanner: (file: File) => client.uploadServerBanner(file),
     deleteServerBanner: () => request<ServerSettings>("/server-settings/banner", { method: "DELETE" }),
+    uploadServerIcon: (file: File) => client.uploadServerIcon(file),
+    deleteServerIcon: () => request<ServerSettings>("/server-settings/icon", { method: "DELETE" }),
 
     // Push notifications
     getVAPIDKey: () => request<{ key: string }>("/push/vapid-key"),

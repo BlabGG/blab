@@ -105,6 +105,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
   );
   const [serverUrl, setServerUrl] = useState(initialServerUrl ?? "");
   const [serverName, setServerName] = useState(initialServerUrl ? getDefaultServerName(initialServerUrl) : "");
+  const [serverIconUrl, setServerIconUrl] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -140,6 +141,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
         const info = await ServerApiClient.probeServer(initialServerUrl);
         if (!cancelled) {
           setServerName(info.name);
+          setServerIconUrl(info.serverIconUrl ?? "");
         }
       } catch (err) {
         if (!cancelled) {
@@ -218,6 +220,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
       const info = await ServerApiClient.probeServer(url);
       setServerUrl(url);
       setServerName(info.name);
+      setServerIconUrl(info.serverIconUrl ?? "");
       setStep("auth");
       setMode("login");
     } catch (err) {
@@ -244,6 +247,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
         username: resp.user.username,
         userId: resp.user.id,
         avatarUrl: resp.user.avatarUrl,
+        serverIconUrl,
         order: 0,
       };
       addServer(server);

@@ -8,6 +8,7 @@ final class AddServerFormState {
     var step: Step = .url
     var serverURL = ""
     var serverName = ""
+    var serverIconURL: URL?
     var username = ""
     var password = ""
     var mode: AppModel.AuthMode = .login
@@ -177,6 +178,7 @@ struct AddServerView: View {
         do {
             let info = try await model.probeServer(url: url)
             form.serverName = info.name
+            form.serverIconURL = info.serverIconURL
             form.step = .auth
         } catch {
             form.error = error.localizedDescription
@@ -209,7 +211,8 @@ struct AddServerView: View {
                     serverName: form.serverName,
                     username: form.username,
                     password: form.password,
-                    mode: form.mode
+                    mode: form.mode,
+                    serverIconURL: form.serverIconURL
                 )
             }
         } catch let error as APIError {
