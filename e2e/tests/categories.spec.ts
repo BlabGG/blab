@@ -206,8 +206,10 @@ test.describe('Categories UI', () => {
     await heading.hover();
     await page.getByLabel(`${cat.name} settings`).click();
 
-    // CategorySettings panel
-    await expect(page.getByText('Category Name')).toBeVisible();
+    // CategorySettings should replace the main content, not render as an extra shell column.
+    await expect(page).toHaveURL(/\/categories\/[^/]+\/settings$/);
+    await expect(page.locator('main').getByRole('heading', { name: `${cat.name} - Settings` })).toBeVisible();
+    await expect(page.locator('main').getByText('Category Name')).toBeVisible();
 
     const newName = `Renamed-${Date.now()}`;
     const nameInput = page.locator('input[maxlength="64"]');

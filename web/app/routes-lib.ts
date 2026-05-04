@@ -25,6 +25,7 @@ import ServerSettingsRoute from "./routes/servers.$serverId.settings";
 import EmojisSettingsRoute from "./routes/servers.$serverId.settings.emojis";
 import RolesSettingsRoute from "./routes/servers.$serverId.settings.roles";
 import ChannelSettingsRoute from "./routes/servers.$serverId.channels.$roomId.settings";
+import CategorySettingsRoute from "./routes/servers.$serverId.categories.$categoryId.settings";
 
 /**
  * Wraps a framework-mode route component (expects { loaderData } prop)
@@ -64,6 +65,10 @@ export const routes: RouteObject[] = [
       {
         path: "channels/:roomId/settings",
         Component: ChannelSettingsRoute,
+      },
+      {
+        path: "categories/:categoryId/settings",
+        Component: CategorySettingsRoute,
       },
       {
         path: "dms/:conversationId",
