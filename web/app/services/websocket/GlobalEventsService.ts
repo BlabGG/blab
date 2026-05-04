@@ -1,4 +1,5 @@
 import type { ServerEventMap } from "../../types";
+import { useMultiServerStore } from "../../stores/multiServerStore";
 import { useServerStore } from "../../stores/serverStore";
 import { ReconnectingWebSocket } from "./ReconnectingWebSocket";
 import type { ServerApiClient } from "../api/client";
@@ -116,8 +117,12 @@ export class GlobalEventsService {
       store().updateVoiceTrackStatus(roomId, identity, { isMuted, isCameraOn, isScreenSharing, isDeafened }));
 
     // Server settings events
-    this.addListener("server_settings_updated", (settings) =>
-      store().setServerSettings(settings));
+    this.addListener("server_settings_updated", (settings) => {
+      store().setServerSettings(settings);
+      useMultiServerStore.getState().updateServer(this.client.getServerUrl(), {
+        name: settings.serverName,
+      });
+    });
 
     // Conversation events
     this.addListener("conversation_created", (data) => {
@@ -179,7 +184,7 @@ export class GlobalEventsService {
   private async refetchOnReconnect() {
     const store = useServerStore.getState;
     try {
-      const [rooms, roles, emojis, categories, conversations, readPositions, mentionCounts, users] =
+      const [rooms, roles, emojis, categories, conversations, readPositions, mentionCounts, users, serverSettings] =
         await Promise.all([
           this.api.listRooms(),
           this.api.listRoles(),
@@ -189,6 +194,7 @@ export class GlobalEventsService {
           this.api.listReadPositions(),
           this.api.listMentionCounts(),
           this.api.listUsers(),
+          this.api.getServerSettings(),
         ]);
       store().setRooms(rooms ?? []);
       store().setRoles(roles ?? []);
@@ -198,6 +204,10 @@ export class GlobalEventsService {
       store().setUnreadMap(readPositions);
       store().setMentionCounts(mentionCounts);
       store().setUsers(users ?? []);
+      store().setServerSettings(serverSettings);
+      useMultiServerStore.getState().updateServer(this.client.getServerUrl(), {
+        name: serverSettings.serverName,
+      });
     } catch (e) {
       logError("GlobalEvents.refetch", e);
     }

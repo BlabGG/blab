@@ -177,6 +177,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
 
   // Update server info
   multiStore.updateServer(serverUrl, {
+    name: serverSettings.serverName,
     username: user.username,
     userId: user.id,
     avatarUrl: user.avatarUrl,
