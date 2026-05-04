@@ -53,7 +53,7 @@ function hideNativeMacWindowButtons(window: BrowserWindow): void {
   if (process.platform !== "darwin") return;
 
   window.setWindowButtonVisibility(false);
-  window.setTrafficLightPosition({ x: -100, y: -100 });
+  window.setWindowButtonPosition({ x: -100, y: -100 });
 }
 
 function createWindow(): void {
