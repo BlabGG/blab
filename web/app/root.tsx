@@ -11,7 +11,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
         />
-        <meta name="theme-color" content="#1a1a2e" />
+        <meta name="theme-color" content="#0f121a" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="icon" type="image/png" href="/favicon.png" />

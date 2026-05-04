@@ -64,6 +64,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
                 background: isActive ? "var(--accent)" : "var(--surface-2)",
                 borderColor: isActive ? "transparent" : "var(--border)",
                 borderRadius: isActive ? 14 : 18,
+                color: isActive ? "white" : "var(--text-normal)",
               }}
               aria-label={`Switch to server ${server.name}`}
               title={server.name}
@@ -96,9 +97,9 @@ const styles: Record<string, React.CSSProperties> = {
   iconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 48, paddingTop: 4 },
   activePill: { position: "absolute", left: -8, width: 4, height: 32, borderRadius: "0 4px 4px 0", background: "var(--accent)" },
   unreadDot: { position: "absolute", left: -8, width: 4, height: 8, borderRadius: "0 4px 4px 0", background: "var(--text-normal)" },
-  serverIcon: { width: 40, height: 40, border: "1px solid transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "white", cursor: "pointer", boxShadow: "0 8px 18px rgba(0, 0, 0, 0.18)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
-  separator: { width: 30, height: 1, background: "rgba(156, 166, 199, 0.16)", borderRadius: 1 },
-  addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid transparent", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 18px rgba(0, 0, 0, 0.16)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard)" },
+  serverIcon: { width: 40, height: 40, border: "1px solid transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "var(--text-normal)", cursor: "pointer", boxShadow: "var(--server-icon-shadow)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
+  separator: { width: 30, height: 1, background: "var(--divider-subtle)", borderRadius: 1 },
+  addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid transparent", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--server-icon-shadow)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard)" },
   contextBackdrop: { position: "fixed", inset: 0, zIndex: 999 },
   contextMenu: { position: "fixed", zIndex: 1000, background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", overflow: "hidden", minWidth: 160 },
   contextMenuItem: { width: "100%", padding: "10px 14px", fontSize: "var(--font-size-md)", color: "var(--danger)", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" },
@@ -106,5 +107,5 @@ const styles: Record<string, React.CSSProperties> = {
   mobileIconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center" },
   mobileActivePill: { position: "absolute", top: -8, left: "50%", transform: "translateX(-50%)", width: 20, height: 3, borderRadius: 2, background: "var(--accent)" },
   mobileUnreadDot: { position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: "50%", background: "var(--text-primary)" },
-  mobileSeparator: { width: 1, height: 32, background: "rgba(156, 166, 199, 0.16)", borderRadius: 1, marginLeft: 2, marginRight: 2 },
+  mobileSeparator: { width: 1, height: 32, background: "var(--divider-subtle)", borderRadius: 1, marginLeft: 2, marginRight: 2 },
 };

@@ -201,7 +201,7 @@ const styles: Record<string, React.CSSProperties> = {
     whiteSpace: "nowrap",
   },
   usernameShadow: {
-    textShadow: "0 1px 3px rgba(0,0,0,0.8)",
+    textShadow: "var(--nameplate-text-shadow)",
   },
   saveBtn: { ...primaryButton, alignSelf: "flex-start" },
   error: {
