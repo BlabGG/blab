@@ -49,13 +49,6 @@ function createInsetIcon(icon: nativeImage, scale = 0.86): nativeImage {
   });
 }
 
-function hideNativeMacWindowButtons(window: BrowserWindow): void {
-  if (process.platform !== "darwin") return;
-
-  window.setWindowButtonVisibility(false);
-  window.setWindowButtonPosition({ x: -100, y: -100 });
-}
-
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -64,7 +57,7 @@ function createWindow(): void {
     minHeight: 600,
     icon: appIcon,
     titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: -100, y: -100 },
+    trafficLightPosition: { x: 20, y: 14 },
     backgroundColor: "#1a1a2e",
     show: false,
     webPreferences: {
@@ -74,15 +67,8 @@ function createWindow(): void {
     },
   });
 
-  hideNativeMacWindowButtons(mainWindow);
-
   mainWindow.on("ready-to-show", () => {
-    if (mainWindow) hideNativeMacWindowButtons(mainWindow);
     mainWindow?.show();
-  });
-
-  mainWindow.on("show", () => {
-    if (mainWindow) hideNativeMacWindowButtons(mainWindow);
   });
 
   // Open external links in default browser
