@@ -1,8 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("electronAPI", {
-  platform: process.platform,
-
   showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => {
     ipcRenderer.send("show-notification", title, body, opts);
   },
@@ -13,10 +11,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   focusWindow: () => {
     ipcRenderer.send("focus-window");
-  },
-
-  windowControl: (action: "close" | "minimize" | "maximize") => {
-    ipcRenderer.send("window-control", action);
   },
 
   onDeepLink: (callback: (url: string) => void) => {
