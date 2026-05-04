@@ -57,7 +57,7 @@ function createWindow(): void {
     minHeight: 600,
     icon: appIcon,
     titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 20, y: 14 },
+    trafficLightPosition: { x: 13, y: 12 },
     backgroundColor: "#1a1a2e",
     show: false,
     webPreferences: {
