@@ -1,6 +1,5 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 import type { User, Role, Room, Emoji } from "../../types";
@@ -9,6 +8,7 @@ import UserPopover from "../shared/UserPopover";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { remarkMentions } from "../../utils/remarkMentions";
 import { remarkCustomEmojis } from "../../utils/remarkCustomEmojis";
+import { remarkLineBreaks } from "../../utils/remarkLineBreaks";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
@@ -108,7 +108,7 @@ export default function MessageContent({
 
   const remarkPlugins = [
     remarkGfm,
-    remarkBreaks,
+    remarkLineBreaks,
     remarkMentions(allValidNames, validChannelNames),
     remarkCustomEmojis(emojiByName),
   ];
