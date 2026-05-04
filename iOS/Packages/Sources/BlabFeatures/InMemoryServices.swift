@@ -38,6 +38,7 @@ public actor InMemorySessionStore: SessionStore {
         if let username = updates.username { servers[index].username = username }
         if let userID = updates.userID { servers[index].userID = userID }
         if let avatarURL = updates.avatarURL { servers[index].avatarURL = avatarURL }
+        if let serverIconURL = updates.serverIconURL { servers[index].serverIconURL = serverIconURL }
         if let order = updates.order { servers[index].order = order }
     }
 
@@ -77,7 +78,8 @@ public actor InMemoryServerService: ServerService {
         let settings = ServerSettings(
             serverName: serverName,
             systemChannelID: systemChannelID,
-            serverBannerURL: bootstrap.serverSettings.serverBannerURL
+            serverBannerURL: bootstrap.serverSettings.serverBannerURL,
+            serverIconURL: bootstrap.serverSettings.serverIconURL
         )
         bootstrap.serverSettings = settings
         bootstraps[server.id] = bootstrap
@@ -91,7 +93,8 @@ public actor InMemoryServerService: ServerService {
         let settings = ServerSettings(
             serverName: bootstrap.serverSettings.serverName,
             systemChannelID: bootstrap.serverSettings.systemChannelID,
-            serverBannerURL: URL(string: "/api/files/server-banners/preview-\(filename)")
+            serverBannerURL: URL(string: "/api/files/server-banners/preview-\(filename)"),
+            serverIconURL: bootstrap.serverSettings.serverIconURL
         )
         bootstrap.serverSettings = settings
         bootstraps[server.id] = bootstrap
@@ -104,7 +107,37 @@ public actor InMemoryServerService: ServerService {
         }
         let settings = ServerSettings(
             serverName: bootstrap.serverSettings.serverName,
-            systemChannelID: bootstrap.serverSettings.systemChannelID
+            systemChannelID: bootstrap.serverSettings.systemChannelID,
+            serverIconURL: bootstrap.serverSettings.serverIconURL
+        )
+        bootstrap.serverSettings = settings
+        bootstraps[server.id] = bootstrap
+        return settings
+    }
+
+    public func uploadServerIcon(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let settings = ServerSettings(
+            serverName: bootstrap.serverSettings.serverName,
+            systemChannelID: bootstrap.serverSettings.systemChannelID,
+            serverBannerURL: bootstrap.serverSettings.serverBannerURL,
+            serverIconURL: URL(string: "/api/files/server-icons/preview-\(filename)")
+        )
+        bootstrap.serverSettings = settings
+        bootstraps[server.id] = bootstrap
+        return settings
+    }
+
+    public func deleteServerIcon(server: SavedServer) async throws -> ServerSettings {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let settings = ServerSettings(
+            serverName: bootstrap.serverSettings.serverName,
+            systemChannelID: bootstrap.serverSettings.systemChannelID,
+            serverBannerURL: bootstrap.serverSettings.serverBannerURL
         )
         bootstrap.serverSettings = settings
         bootstraps[server.id] = bootstrap

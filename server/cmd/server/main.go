@@ -120,6 +120,10 @@ func main() {
 			slog.Error("failed to create upload dir", "error", err)
 			os.Exit(1)
 		}
+		if err := handler.EnsureDir(filepath.Join(uploadDir, "server-icons")); err != nil {
+			slog.Error("failed to create upload dir", "error", err)
+			os.Exit(1)
+		}
 		fileStorage = storage.NewLocal(uploadDir, "/api/files")
 		slog.Info("storage backend", "type", "local")
 	}

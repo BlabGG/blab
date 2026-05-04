@@ -13,6 +13,12 @@ struct ServerSettingsView: View {
     @Bindable var model: AppModel
     @State private var serverName = ""
     @State private var systemChannelID = ""
+    @State private var selectedIconPhoto: PhotosPickerItem?
+    @State private var isImportingIcon = false
+    @State private var pendingIconData: Data?
+    @State private var pendingIconFilename = "server-icon.jpg"
+    @State private var pendingIconMimeType = "image/jpeg"
+    @State private var shouldRemoveIcon = false
     @State private var selectedBannerPhoto: PhotosPickerItem?
     @State private var isImportingBanner = false
     @State private var pendingBannerData: Data?
@@ -39,6 +45,8 @@ struct ServerSettingsView: View {
         guard let settings else { return false }
         return serverName.trimmingCharacters(in: .whitespacesAndNewlines) != settings.serverName
             || systemChannelID != settings.systemChannelID
+            || pendingIconData != nil
+            || shouldRemoveIcon
             || pendingBannerData != nil
             || shouldRemoveBanner
     }
@@ -46,6 +54,7 @@ struct ServerSettingsView: View {
     var body: some View {
         Form {
             identitySection
+            iconSection
             bannerSection
             systemChannelSection
 
@@ -85,12 +94,22 @@ struct ServerSettingsView: View {
         .onChange(of: selectedBannerPhoto) { _, item in
             Task { await loadSelectedBannerPhoto(item) }
         }
+        .onChange(of: selectedIconPhoto) { _, item in
+            Task { await loadSelectedIconPhoto(item) }
+        }
         .fileImporter(
             isPresented: $isImportingBanner,
             allowedContentTypes: bannerImportTypes,
             allowsMultipleSelection: false
         ) { result in
             Task { await loadImportedBanner(result) }
+        }
+        .fileImporter(
+            isPresented: $isImportingIcon,
+            allowedContentTypes: bannerImportTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            Task { await loadImportedIcon(result) }
         }
         .alert(
             "Unable to Save Server Settings",
@@ -137,6 +156,48 @@ struct ServerSettingsView: View {
             Text("Banner")
         } footer: {
             Text("Use a 16:9 landscape image. JPEG, PNG, GIF, WebP, and SVG are supported.")
+        }
+    }
+
+    private var iconSection: some View {
+        Section {
+            iconPreview
+
+            PhotosPicker(selection: $selectedIconPhoto, matching: .images) {
+                Label("Choose from Photos", systemImage: "photo")
+            }
+            .disabled(isSaving || isLoadingBanner)
+
+            Button {
+                isImportingIcon = true
+            } label: {
+                Label("Choose File", systemImage: "folder")
+            }
+            .disabled(isSaving || isLoadingBanner)
+
+            iconAction
+        } header: {
+            Text("Icon")
+        } footer: {
+            Text("Use a square image. It will appear in the rounded server switcher tile.")
+        }
+    }
+
+    @ViewBuilder
+    private var iconAction: some View {
+        if pendingIconData != nil {
+            Button("Clear Selected Icon", role: .destructive) {
+                clearPendingIcon()
+            }
+        } else if settings?.serverIconURL != nil, !shouldRemoveIcon {
+            Button("Remove Icon", role: .destructive) {
+                shouldRemoveIcon = true
+                errorMessage = nil
+            }
+        } else if shouldRemoveIcon {
+            Button("Keep Current Icon") {
+                shouldRemoveIcon = false
+            }
         }
     }
 
@@ -188,6 +249,34 @@ struct ServerSettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private var iconPreview: some View {
+        if shouldRemoveIcon {
+            iconPlaceholder
+        } else if let pendingIconData {
+            ServerBannerImageView(source: .data(pendingIconData, mimeType: pendingIconMimeType))
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else if let url = resolvedServerIconURL {
+            ServerBannerImageView(source: .url(url))
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else {
+            iconPlaceholder
+        }
+    }
+
+    private var iconPlaceholder: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.quinary)
+            Text(String(serverName.prefix(1)).uppercased())
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.primary)
+        }
+        .frame(width: 88, height: 88)
+    }
+
     private func bannerPlaceholder(_ text: String) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -208,6 +297,15 @@ struct ServerSettingsView: View {
         return URL(string: rawURL.relativeString, relativeTo: baseURL)?.absoluteURL
     }
 
+    private var resolvedServerIconURL: URL? {
+        guard let rawURL = settings?.serverIconURL else { return nil }
+        if rawURL.scheme != nil {
+            return rawURL
+        }
+        guard let baseURL = model.selectedServer?.url else { return rawURL }
+        return URL(string: rawURL.relativeString, relativeTo: baseURL)?.absoluteURL
+    }
+
     private var bannerImportTypes: [UTType] {
         [UTType.image, UTType(filenameExtension: "svg")].compactMap { $0 }
     }
@@ -216,9 +314,18 @@ struct ServerSettingsView: View {
         guard let settings else { return }
         serverName = settings.serverName
         systemChannelID = settings.systemChannelID
+        clearPendingIcon()
         clearPendingBanner()
+        shouldRemoveIcon = false
         shouldRemoveBanner = false
         errorMessage = nil
+    }
+
+    private func clearPendingIcon() {
+        selectedIconPhoto = nil
+        pendingIconData = nil
+        pendingIconFilename = "server-icon.jpg"
+        pendingIconMimeType = "image/jpeg"
     }
 
     private func clearPendingBanner() {
@@ -245,6 +352,27 @@ struct ServerSettingsView: View {
             errorMessage = error.localizedDescription
         } catch {
             clearPendingBanner()
+            errorMessage = "Unable to load that image."
+        }
+    }
+
+    private func loadSelectedIconPhoto(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        isLoadingBanner = true
+        errorMessage = nil
+        defer { isLoadingBanner = false }
+
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+                throw BannerSelectionError.unreadable
+            }
+            let prepared = try prepareBannerData(data, contentTypes: item.supportedContentTypes, fallbackFilename: "server-icon")
+            applyPendingIcon(prepared)
+        } catch let error as BannerSelectionError {
+            clearPendingIcon()
+            errorMessage = error.localizedDescription
+        } catch {
+            clearPendingIcon()
             errorMessage = "Unable to load that image."
         }
     }
@@ -276,6 +404,37 @@ struct ServerSettingsView: View {
             errorMessage = error.localizedDescription
         } catch {
             clearPendingBanner()
+            errorMessage = "Unable to load that file."
+        }
+    }
+
+    private func loadImportedIcon(_ result: Result<[URL], Error>) async {
+        isLoadingBanner = true
+        errorMessage = nil
+        defer { isLoadingBanner = false }
+
+        do {
+            guard let url = try result.get().first else { return }
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccessing {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+
+            let data = try Data(contentsOf: url)
+            var contentTypes = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType).map { [$0] } ?? []
+            if let extensionType = UTType(filenameExtension: url.pathExtension) {
+                contentTypes.append(extensionType)
+            }
+            let fallbackName = url.deletingPathExtension().lastPathComponent.isEmpty ? "server-icon" : url.deletingPathExtension().lastPathComponent
+            let prepared = try prepareBannerData(data, contentTypes: contentTypes, fallbackFilename: fallbackName)
+            applyPendingIcon(prepared)
+        } catch let error as BannerSelectionError {
+            clearPendingIcon()
+            errorMessage = error.localizedDescription
+        } catch {
+            clearPendingIcon()
             errorMessage = "Unable to load that file."
         }
     }
@@ -335,6 +494,13 @@ struct ServerSettingsView: View {
         shouldRemoveBanner = false
     }
 
+    private func applyPendingIcon(_ prepared: (data: Data, filename: String, mimeType: String)) {
+        pendingIconData = prepared.data
+        pendingIconFilename = prepared.filename
+        pendingIconMimeType = prepared.mimeType
+        shouldRemoveIcon = false
+    }
+
     private func save() async {
         isSaving = true
         errorMessage = nil
@@ -351,6 +517,18 @@ struct ServerSettingsView: View {
                     mimeType: pendingBannerMimeType
                 )
                 guard updated.serverBannerURL != nil else {
+                    throw BannerSelectionError.notSaved
+                }
+            }
+            if shouldRemoveIcon {
+                _ = try await model.deleteServerIcon()
+            } else if let pendingIconData {
+                let updated = try await model.uploadServerIcon(
+                    data: pendingIconData,
+                    filename: pendingIconFilename,
+                    mimeType: pendingIconMimeType
+                )
+                guard updated.serverIconURL != nil else {
                     throw BannerSelectionError.notSaved
                 }
             }
@@ -374,7 +552,7 @@ private enum BannerSelectionError: LocalizedError {
         case .tooLarge:
             "Choose an image under 10 MB."
         case .notSaved:
-            "The server accepted the upload but did not return a saved banner."
+            "The server accepted the upload but did not return a saved image."
         }
     }
 }

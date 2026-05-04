@@ -43,6 +43,11 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
       {servers.map((server, index) => {
         const isActive = server.url === activeServerUrl;
         const hasUnread = serverUnreads[server.url] && !isActive;
+        const iconUrl = server.serverIconUrl
+          ? server.serverIconUrl.startsWith("/")
+            ? `${server.url}${server.serverIconUrl}`
+            : server.serverIconUrl
+          : "";
         const wrapperStyle = mobileInSidebar
           ? styles.mobileIconWrapper
           : {
@@ -60,7 +65,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
               onContextMenu={(e) => handleContextMenu(e, server.url)}
               style={{
                 ...styles.serverIcon,
-                background: isActive ? "var(--accent)" : "var(--surface-2)",
+                background: iconUrl ? "var(--surface-2)" : isActive ? "var(--accent)" : "var(--surface-2)",
                 borderColor: isActive ? "transparent" : "var(--border)",
                 color: isActive ? "white" : "var(--text-normal)",
                 boxShadow: isActive
@@ -70,7 +75,11 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
               aria-label={`Switch to server ${server.name}`}
               title={server.name}
             >
-              {server.name.charAt(0).toUpperCase()}
+              {iconUrl ? (
+                <img src={iconUrl} alt="" style={styles.serverIconImage} />
+              ) : (
+                server.name.charAt(0).toUpperCase()
+              )}
             </button>
           </div>
         );
@@ -97,7 +106,8 @@ const styles: Record<string, React.CSSProperties> = {
   container: { width: "var(--server-rail-width)", background: "var(--surface-0)", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: "env(safe-area-inset-top)", paddingBottom: "var(--space-3)", gap: "var(--space-2)", flexShrink: 0, overflowY: "auto", paddingLeft: 0, paddingRight: 0 },
   iconWrapper: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 48, paddingTop: 4 },
   unreadDot: { position: "absolute", left: -8, width: 4, height: 8, borderRadius: "0 4px 4px 0", background: "var(--text-normal)" },
-  serverIcon: { width: 40, height: 40, border: "1px solid transparent", borderRadius: "var(--radius-lg)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "var(--text-normal)", cursor: "pointer", boxShadow: "var(--server-icon-shadow)", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0 },
+  serverIcon: { width: 40, height: 40, border: "1px solid transparent", borderRadius: "var(--radius-lg)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-md)", fontWeight: 700, color: "var(--text-normal)", cursor: "pointer", boxShadow: "var(--server-icon-shadow)", transition: "background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard)", flexShrink: 0, overflow: "hidden", padding: 0 },
+  serverIconImage: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
   separator: { width: 30, height: 1, background: "var(--divider-subtle)", borderRadius: 1 },
   addBtn: { width: 46, height: 46, borderRadius: 20, border: "1px solid transparent", background: "var(--surface-1)", color: "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--server-icon-shadow)", transition: "border-radius var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard)" },
   contextBackdrop: { position: "fixed", inset: 0, zIndex: 999 },

@@ -22,16 +22,21 @@ func NewServerSettingsStore(d *DB, resolveURL ...func(string) string) ServerSett
 func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
 	var settings model.ServerSettings
 	var bannerPath string
+	var iconPath string
 	err := s.d.QueryRow(
-		"SELECT server_name, system_channel_id, server_banner_path FROM server_settings WHERE server_id = ?",
+		"SELECT server_name, system_channel_id, server_banner_path, server_icon_path FROM server_settings WHERE server_id = ?",
 		s.d.ServerID,
-	).Scan(&settings.ServerName, &settings.SystemChannelID, &bannerPath)
+	).Scan(&settings.ServerName, &settings.SystemChannelID, &bannerPath, &iconPath)
 	if err != nil {
 		return nil, fmt.Errorf("get server settings: %w", err)
 	}
 	settings.ServerBannerPath = bannerPath
+	settings.ServerIconPath = iconPath
 	if bannerPath != "" && s.resolveURL != nil {
 		settings.ServerBannerURL = s.resolveURL(bannerPath)
+	}
+	if iconPath != "" && s.resolveURL != nil {
+		settings.ServerIconURL = s.resolveURL(iconPath)
 	}
 	return &settings, nil
 }
@@ -54,6 +59,17 @@ func (s *serverSettingsStore) SetServerBannerPath(path string) error {
 	)
 	if err != nil {
 		return fmt.Errorf("set server banner path: %w", err)
+	}
+	return nil
+}
+
+func (s *serverSettingsStore) SetServerIconPath(path string) error {
+	_, err := s.d.Exec(
+		"UPDATE server_settings SET server_icon_path = ? WHERE server_id = ?",
+		path, s.d.ServerID,
+	)
+	if err != nil {
+		return fmt.Errorf("set server icon path: %w", err)
 	}
 	return nil
 }

@@ -24,6 +24,7 @@ export default function ServerSettingsRoute(_props: Route.ComponentProps) {
     if (params.serverId) {
       useMultiServerStore.getState().updateServer(serverUrl, {
         name: settings.serverName,
+        serverIconUrl: settings.serverIconUrl,
       });
     }
   };

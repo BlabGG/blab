@@ -68,6 +68,56 @@ func (h *ServerSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Request) {
+	h.uploadImage(w, r, serverImageUpload{
+		formField:    "banner",
+		missingError: "missing banner file",
+		keyPrefix:    "server-banners",
+		setPath:      h.store.SetServerBannerPath,
+		currentPath:  func(settings *model.ServerSettings) string { return settings.ServerBannerPath },
+		logPrefix:    "server banner upload",
+	})
+}
+
+func (h *ServerSettingsHandler) DeleteBanner(w http.ResponseWriter, r *http.Request) {
+	h.deleteImage(w, r, serverImageDelete{
+		setPath:     h.store.SetServerBannerPath,
+		currentPath: func(settings *model.ServerSettings) string { return settings.ServerBannerPath },
+	})
+}
+
+func (h *ServerSettingsHandler) UploadIcon(w http.ResponseWriter, r *http.Request) {
+	h.uploadImage(w, r, serverImageUpload{
+		formField:    "icon",
+		missingError: "missing icon file",
+		keyPrefix:    "server-icons",
+		setPath:      h.store.SetServerIconPath,
+		currentPath:  func(settings *model.ServerSettings) string { return settings.ServerIconPath },
+		logPrefix:    "server icon upload",
+	})
+}
+
+func (h *ServerSettingsHandler) DeleteIcon(w http.ResponseWriter, r *http.Request) {
+	h.deleteImage(w, r, serverImageDelete{
+		setPath:     h.store.SetServerIconPath,
+		currentPath: func(settings *model.ServerSettings) string { return settings.ServerIconPath },
+	})
+}
+
+type serverImageUpload struct {
+	formField    string
+	missingError string
+	keyPrefix    string
+	setPath      func(string) error
+	currentPath  func(*model.ServerSettings) string
+	logPrefix    string
+}
+
+type serverImageDelete struct {
+	setPath     func(string) error
+	currentPath func(*model.ServerSettings) string
+}
+
+func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Request, opts serverImageUpload) {
 	if !h.authorizeManage(w, r) {
 		return
 	}
@@ -77,16 +127,16 @@ func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	file, header, err := r.FormFile("banner")
+	file, header, err := r.FormFile(opts.formField)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "missing banner file")
+		writeError(w, http.StatusBadRequest, opts.missingError)
 		return
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(file)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to read banner file")
+		writeError(w, http.StatusBadRequest, "failed to read image file")
 		return
 	}
 	if len(data) == 0 {
@@ -98,7 +148,7 @@ func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	contentType, ext, ok := detectBannerType(data, header.Header.Get("Content-Type"), header.Filename)
+	contentType, ext, ok := detectServerImageType(data, header.Header.Get("Content-Type"), header.Filename)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "unsupported image type")
 		return
@@ -110,21 +160,21 @@ func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	key := fmt.Sprintf("server-banners/server_%d%s", time.Now().UnixNano(), ext)
+	key := fmt.Sprintf("%s/server_%d%s", opts.keyPrefix, time.Now().UnixNano(), ext)
 	if err := h.storage.Save(r.Context(), key, data, contentType); err != nil {
-		slog.Error("server banner upload: storage save", "error", err)
+		slog.Error(opts.logPrefix+": storage save", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	if err := h.store.SetServerBannerPath(key); err != nil {
+	if err := opts.setPath(key); err != nil {
 		_ = h.storage.Delete(r.Context(), key)
-		slog.Error("server banner upload: set path", "error", err)
+		slog.Error(opts.logPrefix+": set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
-	if current.ServerBannerPath != "" {
-		_ = h.storage.Delete(r.Context(), current.ServerBannerPath)
+	if path := opts.currentPath(current); path != "" {
+		_ = h.storage.Delete(r.Context(), path)
 	}
 
 	updated, err := h.store.Get()
@@ -136,7 +186,7 @@ func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, updated)
 }
 
-func (h *ServerSettingsHandler) DeleteBanner(w http.ResponseWriter, r *http.Request) {
+func (h *ServerSettingsHandler) deleteImage(w http.ResponseWriter, r *http.Request, opts serverImageDelete) {
 	if !h.authorizeManage(w, r) {
 		return
 	}
@@ -147,12 +197,12 @@ func (h *ServerSettingsHandler) DeleteBanner(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if err := h.store.SetServerBannerPath(""); err != nil {
+	if err := opts.setPath(""); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
-	if current.ServerBannerPath != "" {
-		_ = h.storage.Delete(r.Context(), current.ServerBannerPath)
+	if path := opts.currentPath(current); path != "" {
+		_ = h.storage.Delete(r.Context(), path)
 	}
 
 	updated, err := h.store.Get()
@@ -183,6 +233,10 @@ func (h *ServerSettingsHandler) authorizeManage(w http.ResponseWriter, r *http.R
 }
 
 func detectBannerType(data []byte, headerType, filename string) (contentType, ext string, ok bool) {
+	return detectServerImageType(data, headerType, filename)
+}
+
+func detectServerImageType(data []byte, headerType, filename string) (contentType, ext string, ok bool) {
 	switch http.DetectContentType(data) {
 	case "image/jpeg":
 		return "image/jpeg", ".jpg", true

@@ -121,6 +121,7 @@ export class GlobalEventsService {
       store().setServerSettings(settings);
       useMultiServerStore.getState().updateServer(this.client.getServerUrl(), {
         name: settings.serverName,
+        serverIconUrl: settings.serverIconUrl,
       });
     });
 
@@ -207,6 +208,7 @@ export class GlobalEventsService {
       store().setServerSettings(serverSettings);
       useMultiServerStore.getState().updateServer(this.client.getServerUrl(), {
         name: serverSettings.serverName,
+        serverIconUrl: serverSettings.serverIconUrl,
       });
     } catch (e) {
       logError("GlobalEvents.refetch", e);

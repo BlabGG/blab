@@ -53,19 +53,18 @@ struct ServerSwitcherView: View {
 
         ZStack(alignment: .topTrailing) {
             ZStack {
-                RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
-                    .fill(isActive ? Color.accentColor : Color.clear)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
-                            .stroke(isActive ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 2)
-                    }
-                    .shadow(color: isActive ? Color.accentColor.opacity(0.32) : Color.clear, radius: 6, x: 0, y: 0)
+                serverIconBackground(isActive: isActive)
 
-                Text(String(server.name.prefix(1)).uppercased())
-                    .font(.headline)
-                    .foregroundStyle(isActive ? .white : .primary)
+                if let iconURL = resolvedServerIconURL(for: server) {
+                    ServerIconImage(url: iconURL)
+                        .allowsHitTesting(false)
+                } else {
+                    serverInitial(server, isActive: isActive)
+                }
             }
             .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
 
             if mentionCount > 0 {
                 Text(badgeText(for: mentionCount))
@@ -90,6 +89,30 @@ struct ServerSwitcherView: View {
         count > 99 ? "99+" : "\(count)"
     }
 
+    private func serverIconBackground(isActive: Bool) -> some View {
+        RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
+            .fill(isActive ? Color.accentColor : Color.clear)
+            .overlay {
+                RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
+                    .stroke(isActive ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 2)
+            }
+            .shadow(color: isActive ? Color.accentColor.opacity(0.32) : Color.clear, radius: 6, x: 0, y: 0)
+    }
+
+    private func serverInitial(_ server: SavedServer, isActive: Bool) -> some View {
+        Text(String(server.name.prefix(1)).uppercased())
+            .font(.headline)
+            .foregroundStyle(isActive ? .white : .primary)
+    }
+
+    private func resolvedServerIconURL(for server: SavedServer) -> URL? {
+        guard let rawURL = server.serverIconURL else { return nil }
+        if rawURL.scheme != nil {
+            return rawURL
+        }
+        return URL(string: rawURL.relativeString, relativeTo: server.url)?.absoluteURL
+    }
+
     private func accessibilityValue(for server: SavedServer) -> String {
         let mentionCount = model.serverUnreadCount(for: server)
         if mentionCount > 0 {
@@ -106,4 +129,20 @@ struct ServerSwitcherView: View {
     let model = AppModel(dependencies: .localScaffold(environment: .preview))
     model.configureForPreview()
     return ServerSwitcherView(model: model)
+}
+
+private struct ServerIconImage: View {
+    let url: URL
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.clear
+            }
+        }
+    }
 }

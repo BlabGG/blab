@@ -162,7 +162,8 @@ CREATE TABLE server_settings (
    server_id          INTEGER NOT NULL DEFAULT 1,
    server_name        TEXT NOT NULL DEFAULT 'Blab',
    system_channel_id  TEXT NOT NULL DEFAULT '',
-   server_banner_path TEXT NOT NULL DEFAULT ''
+   server_banner_path TEXT NOT NULL DEFAULT '',
+   server_icon_path   TEXT NOT NULL DEFAULT ''
 );
 INSERT INTO server_settings (id, server_id) VALUES (1, 1);
 `

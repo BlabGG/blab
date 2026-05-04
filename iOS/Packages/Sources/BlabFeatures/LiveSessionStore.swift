@@ -28,6 +28,7 @@ public actor LiveSessionStore: SessionStore {
                 username: meta.username,
                 userID: meta.userID,
                 avatarURL: meta.avatarURL,
+                serverIconURL: meta.serverIconURL,
                 order: meta.order
             ))
         }
@@ -73,6 +74,7 @@ public actor LiveSessionStore: SessionStore {
         if let username = updates.username { persisted.servers[index].username = username }
         if let userID = updates.userID { persisted.servers[index].userID = userID }
         if let avatarURL = updates.avatarURL { persisted.servers[index].avatarURL = avatarURL }
+        if let serverIconURL = updates.serverIconURL { persisted.servers[index].serverIconURL = serverIconURL }
         if let order = updates.order { persisted.servers[index].order = order }
         try await metadataStore.save(persisted)
     }
@@ -90,6 +92,7 @@ public actor LiveSessionStore: SessionStore {
             username: server.username,
             userID: server.userID,
             avatarURL: server.avatarURL,
+            serverIconURL: server.serverIconURL,
             order: server.order
         )
     }

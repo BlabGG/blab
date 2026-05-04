@@ -27,7 +27,7 @@ COPY --from=go-build /blab-server ./blab-server
 COPY --from=web-build /src/web/build/client ./web/dist
 COPY docker-entrypoint.sh ./
 
-RUN mkdir -p /data /srv/web uploads/avatars \
+RUN mkdir -p /data /srv/web uploads/avatars uploads/emojis uploads/server-banners uploads/server-icons \
     && chown -R blab:blab /app /data /srv/web
 
 USER blab

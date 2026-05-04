@@ -321,17 +321,20 @@ public struct ServerSettings: Codable, Equatable, Sendable {
     public let serverName: String
     public let systemChannelID: String
     public let serverBannerURL: URL?
+    public let serverIconURL: URL?
 
     enum CodingKeys: String, CodingKey {
         case serverName
         case systemChannelID = "systemChannelId"
         case serverBannerURL = "serverBannerUrl"
+        case serverIconURL = "serverIconUrl"
     }
 
-    public init(serverName: String, systemChannelID: String, serverBannerURL: URL? = nil) {
+    public init(serverName: String, systemChannelID: String, serverBannerURL: URL? = nil, serverIconURL: URL? = nil) {
         self.serverName = serverName
         self.systemChannelID = systemChannelID
         self.serverBannerURL = serverBannerURL
+        self.serverIconURL = serverIconURL
     }
 }
 
@@ -342,6 +345,7 @@ public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
     public var username: String
     public var userID: String
     public var avatarURL: URL?
+    public var serverIconURL: URL?
     public var order: Int
 
     enum CodingKeys: String, CodingKey {
@@ -351,6 +355,7 @@ public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
         case username
         case userID = "userId"
         case avatarURL = "avatarUrl"
+        case serverIconURL = "serverIconUrl"
         case order
     }
 
@@ -365,6 +370,7 @@ public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
         username: String,
         userID: String,
         avatarURL: URL? = nil,
+        serverIconURL: URL? = nil,
         order: Int
     ) {
         self.url = url
@@ -373,6 +379,7 @@ public struct SavedServer: Identifiable, Codable, Equatable, Sendable {
         self.username = username
         self.userID = userID
         self.avatarURL = avatarURL
+        self.serverIconURL = serverIconURL
         self.order = order
     }
 }
@@ -383,6 +390,7 @@ public struct SavedServerUpdate: Sendable {
     public var username: String?
     public var userID: String?
     public var avatarURL: URL??
+    public var serverIconURL: URL??
     public var order: Int?
 
     public init(
@@ -391,6 +399,7 @@ public struct SavedServerUpdate: Sendable {
         username: String? = nil,
         userID: String? = nil,
         avatarURL: URL?? = nil,
+        serverIconURL: URL?? = nil,
         order: Int? = nil
     ) {
         self.name = name
@@ -398,6 +407,7 @@ public struct SavedServerUpdate: Sendable {
         self.username = username
         self.userID = userID
         self.avatarURL = avatarURL
+        self.serverIconURL = serverIconURL
         self.order = order
     }
 }
@@ -527,9 +537,16 @@ public struct LoginResponse: Codable, Equatable, Sendable {
 
 public struct ServerInfo: Codable, Equatable, Sendable {
     public let name: String
+    public let serverIconURL: URL?
 
-    public init(name: String) {
+    enum CodingKeys: String, CodingKey {
+        case name
+        case serverIconURL = "serverIconUrl"
+    }
+
+    public init(name: String, serverIconURL: URL? = nil) {
         self.name = name
+        self.serverIconURL = serverIconURL
     }
 }
 

@@ -77,6 +77,16 @@ public struct BlabAPI: Sendable {
         try await client.request(.delete, path: "/server-settings/banner")
     }
 
+    public func uploadServerIcon(data: Data, filename: String, mimeType: String) async throws -> ServerSettings {
+        var form = MultipartFormData()
+        form.append(name: "icon", filename: filename, mimeType: mimeType, data: data)
+        return try await client.upload(.post, path: "/server-settings/icon", multipart: form)
+    }
+
+    public func deleteServerIcon() async throws -> ServerSettings {
+        try await client.request(.delete, path: "/server-settings/icon")
+    }
+
     public func listUsers() async throws -> [User] {
         try await client.request(.get, path: "/users")
     }
