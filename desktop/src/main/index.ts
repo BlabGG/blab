@@ -67,6 +67,10 @@ function createWindow(): void {
     },
   });
 
+  if (process.platform === "darwin") {
+    mainWindow.setWindowButtonVisibility(false);
+  }
+
   mainWindow.on("ready-to-show", () => {
     mainWindow?.show();
   });

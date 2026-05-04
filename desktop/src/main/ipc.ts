@@ -30,4 +30,21 @@ export function registerIpcHandlers(): void {
       win.focus();
     }
   });
+
+  ipcMain.on("window-control", (_event, action: "close" | "minimize" | "maximize") => {
+    const win = getMainWindow();
+    if (!win) return;
+
+    if (action === "close") {
+      win.close();
+      return;
+    }
+
+    if (action === "minimize") {
+      win.minimize();
+      return;
+    }
+
+    win.setFullScreen(!win.isFullScreen());
+  });
 }

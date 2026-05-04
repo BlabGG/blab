@@ -31,7 +31,10 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
     }
   };
 
-  const desktopRailWidth = isElectron && !mobileInSidebar ? 78 : styles.container.width;
+  const useDesktopRail = isElectron && !mobileInSidebar;
+  const desktopRailWidth = useDesktopRail
+    ? "calc(78px + var(--macos-sidebar-leading-gap))"
+    : styles.container.width;
   const containerStyle = mobileInSidebar ? styles.mobileContainer : {
     ...styles.container,
     width: desktopRailWidth,
