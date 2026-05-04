@@ -14,6 +14,16 @@ public struct LiveServerService: ServerService {
         return try await api.updateServerSettings(serverName: serverName, systemChannelID: systemChannelID)
     }
 
+    public func uploadServerBanner(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.uploadServerBanner(data: data, filename: filename, mimeType: mimeType)
+    }
+
+    public func deleteServerBanner(server: SavedServer) async throws -> ServerSettings {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.deleteServerBanner()
+    }
+
     public func createCategory(name: String, server: SavedServer) async throws -> BlabCore.Category {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         return try await api.createCategory(name: name)

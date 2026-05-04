@@ -116,6 +116,10 @@ func main() {
 			slog.Error("failed to create upload dir", "error", err)
 			os.Exit(1)
 		}
+		if err := handler.EnsureDir(filepath.Join(uploadDir, "server-banners")); err != nil {
+			slog.Error("failed to create upload dir", "error", err)
+			os.Exit(1)
+		}
 		fileStorage = storage.NewLocal(uploadDir, "/api/files")
 		slog.Info("storage backend", "type", "local")
 	}
@@ -142,7 +146,7 @@ func main() {
 		Mention:               store.NewMentionStore(d),
 		Reaction:              store.NewReactionStore(d),
 		Conversation:          store.NewConversationStore(d),
-		ServerSettings:        store.NewServerSettingsStore(d),
+		ServerSettings:        store.NewServerSettingsStore(d, fileStorage.URL),
 		PushSubscription:      store.NewPushSubscriptionStore(d),
 		Role:                  store.NewRoleStore(d),
 		Category:              store.NewCategoryStore(d),

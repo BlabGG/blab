@@ -111,6 +111,21 @@ export class ServerApiClient {
     return res.json();
   }
 
+  async uploadServerBanner(file: File): Promise<ServerSettings> {
+    const form = new FormData();
+    form.append("banner", file);
+    const res = await fetch(`${this.serverUrl}/api/server-settings/banner`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`API error ${res.status}: ${body}`);
+    }
+    return res.json();
+  }
+
   static async probeServer(url: string): Promise<{ name: string }> {
     const base = url.replace(/\/+$/, "");
     const res = await fetch(`${base}/api/server-info`);
@@ -194,6 +209,8 @@ export function createScopedApi(client: ServerApiClient) {
     client.request<T>(path, options);
 
   return {
+    resolveUrl: (path: string) => client.resolveUrl(path),
+
     // Auth
     getMe: () => request<User>("/auth/me"),
     logout: () => request<void>("/auth/logout", { method: "POST" }),
@@ -293,6 +310,8 @@ export function createScopedApi(client: ServerApiClient) {
     getServerSettings: () => request<ServerSettings>("/server-settings"),
     updateServerSettings: (data: ServerSettings) =>
       request<ServerSettings>("/server-settings", { method: "PATCH", body: JSON.stringify(data) }),
+    uploadServerBanner: (file: File) => client.uploadServerBanner(file),
+    deleteServerBanner: () => request<ServerSettings>("/server-settings/banner", { method: "DELETE" }),
 
     // Push notifications
     getVAPIDKey: () => request<{ key: string }>("/push/vapid-key"),

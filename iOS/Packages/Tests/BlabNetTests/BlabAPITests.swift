@@ -299,4 +299,33 @@ struct BlabAPITests {
         #expect(room.id == "r2")
         #expect(room.categoryID == "cat_a")
     }
+
+    @Test("server banner upload posts multipart data and decodes banner URL")
+    func serverBannerUpload() async throws {
+        StubURLProtocol.registerHandler(path: "/api/server-settings/banner") { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Content-Type")?.contains("multipart/form-data") == true)
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#"name="banner"; filename="banner.gif""#))
+            #expect(body.contains("Content-Type: image/gif"))
+            let json = #"{"serverName":"Blab","systemChannelId":"","serverBannerUrl":"/api/files/server-banners/banner.gif"}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let settings = try await api.uploadServerBanner(
+            data: Data([0x47, 0x49, 0x46]),
+            filename: "banner.gif",
+            mimeType: "image/gif"
+        )
+
+        #expect(settings.serverBannerURL?.path == "/api/files/server-banners/banner.gif")
+    }
 }

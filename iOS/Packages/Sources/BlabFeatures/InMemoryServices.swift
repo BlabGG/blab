@@ -74,7 +74,38 @@ public actor InMemoryServerService: ServerService {
         guard var bootstrap = bootstraps[server.id] else {
             throw CocoaError(.fileNoSuchFile)
         }
-        let settings = ServerSettings(serverName: serverName, systemChannelID: systemChannelID)
+        let settings = ServerSettings(
+            serverName: serverName,
+            systemChannelID: systemChannelID,
+            serverBannerURL: bootstrap.serverSettings.serverBannerURL
+        )
+        bootstrap.serverSettings = settings
+        bootstraps[server.id] = bootstrap
+        return settings
+    }
+
+    public func uploadServerBanner(data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> ServerSettings {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let settings = ServerSettings(
+            serverName: bootstrap.serverSettings.serverName,
+            systemChannelID: bootstrap.serverSettings.systemChannelID,
+            serverBannerURL: URL(string: "/api/files/server-banners/preview-\(filename)")
+        )
+        bootstrap.serverSettings = settings
+        bootstraps[server.id] = bootstrap
+        return settings
+    }
+
+    public func deleteServerBanner(server: SavedServer) async throws -> ServerSettings {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let settings = ServerSettings(
+            serverName: bootstrap.serverSettings.serverName,
+            systemChannelID: bootstrap.serverSettings.systemChannelID
+        )
         bootstrap.serverSettings = settings
         bootstraps[server.id] = bootstrap
         return settings

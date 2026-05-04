@@ -156,6 +156,15 @@ CREATE TABLE categories (
 );
 
 ALTER TABLE rooms ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
+
+CREATE TABLE server_settings (
+   id                 INTEGER PRIMARY KEY CHECK (id = 1),
+   server_id          INTEGER NOT NULL DEFAULT 1,
+   server_name        TEXT NOT NULL DEFAULT 'Blab',
+   system_channel_id  TEXT NOT NULL DEFAULT '',
+   server_banner_path TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO server_settings (id, server_id) VALUES (1, 1);
 `
 
 func setupTestDB(t *testing.T) *DB {

@@ -97,6 +97,7 @@ type ConversationStore interface {
 type ServerSettingsStore interface {
 	Get() (*model.ServerSettings, error)
 	Update(settings *model.ServerSettings) error
+	SetServerBannerPath(path string) error
 }
 
 type PushSubscription struct {
