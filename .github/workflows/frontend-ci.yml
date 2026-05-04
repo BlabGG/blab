@@ -25,4 +25,5 @@ jobs:
       - run: npm ci
       - run: npm run -w web lint
       - run: npm run -w web lint:ui-tokens
+      - run: npm run -w web typecheck
       - run: npm run -w web build

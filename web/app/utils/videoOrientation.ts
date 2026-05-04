@@ -20,13 +20,20 @@ export function orientationFromViewport(): VideoOrientation {
   return window.innerHeight > window.innerWidth ? "portrait" : "landscape";
 }
 
+type Dimensions = { width?: number; height?: number };
+
+function dimensionsFromTrack(track: unknown): Dimensions | undefined {
+  if (!track || typeof track !== "object" || !("dimensions" in track)) return undefined;
+  return (track as { dimensions?: Dimensions }).dimensions;
+}
+
 export function cameraOrientationForParticipant(
   participant: Participant,
   publication?: TrackPublication
 ): VideoOrientation {
   return normalizeVideoOrientation(participant.attributes[CAMERA_ORIENTATION_ATTRIBUTE])
     ?? orientationFromDimensions(publication?.dimensions)
-    ?? orientationFromDimensions(publication?.videoTrack?.dimensions)
+    ?? orientationFromDimensions(dimensionsFromTrack(publication?.videoTrack))
     ?? "landscape";
 }
 

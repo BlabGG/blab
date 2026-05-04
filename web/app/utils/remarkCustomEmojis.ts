@@ -28,7 +28,6 @@ export function remarkCustomEmojis(emojiByName: Map<string, string>): Plugin<[],
   return () => (tree: Root) => {
     visit(tree, "text", (node: Text, index, parent) => {
       if (!parent || index == null) return;
-      if (parent.type === "code" || parent.type === "inlineCode") return;
 
       const value = node.value;
       const children: PhrasingContent[] = [];
