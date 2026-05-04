@@ -28,9 +28,10 @@ export const roomHeader: CSSProperties = {
   alignItems: "center",
   gap: "var(--space-2)",
   height: "var(--panel-header-height)",
+  marginTop: "var(--space-3)",
   padding: "0 var(--space-6)",
   flexShrink: 0,
-  borderBottom: "1px solid var(--border)",
+  background: "var(--surface-0)",
 };
 
 export const backdrop: CSSProperties = {

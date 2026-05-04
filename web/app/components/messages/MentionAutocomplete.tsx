@@ -555,8 +555,8 @@ export default function MentionAutocomplete({
       <div
         style={{
           ...styles.inputContainer,
-          borderColor: focused ? "var(--accent)" : "var(--border)",
-          boxShadow: focused ? "0 0 0 3px var(--focus-ring)" : "none",
+          borderColor: focused ? "var(--accent)" : "transparent",
+          boxShadow: focused ? "0 0 0 3px var(--focus-ring)" : "0 1px 0 rgba(255, 255, 255, 0.035) inset",
         }}
         onClick={() => editorRef.current?.focus()}
       >
@@ -599,7 +599,7 @@ export default function MentionAutocomplete({
 
 const styles: Record<string, React.CSSProperties> = {
   outer: { position: "relative", flex: 1, minWidth: 0 },
-  inputContainer: { display: "flex", alignItems: "center", background: "var(--surface-1)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "0 4px 0 0", cursor: "text", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
+  inputContainer: { display: "flex", alignItems: "center", background: "var(--surface-1)", border: "1px solid transparent", borderRadius: "var(--radius-md)", padding: "0 4px 0 0", cursor: "text", boxShadow: "0 1px 0 rgba(255, 255, 255, 0.035) inset", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
   editor: { flex: 1, minWidth: 0, padding: "11px 14px", fontSize: 15, overflowY: "hidden", lineHeight: 1.45, boxSizing: "border-box", background: "transparent", border: "none", color: "inherit", outline: "none", fontFamily: "inherit", whiteSpace: "pre-wrap", wordBreak: "break-word", WebkitUserModify: "read-write-plaintext-only" } as React.CSSProperties,
   sendBtn: { background: "var(--accent)", color: "white", padding: "8px", fontWeight: 600, fontSize: 14, flexShrink: 0, borderRadius: "var(--radius-sm)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" },
   dropdown: { position: "absolute", bottom: "100%", left: 0, right: 0, background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-md)", marginBottom: 4, padding: "4px 0", maxHeight: 240, overflowY: "auto", zIndex: 50, boxShadow: "var(--shadow-2)" },
