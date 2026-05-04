@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 import type { User, Role, Room, Emoji } from "../../types";
@@ -107,6 +108,7 @@ export default function MessageContent({
 
   const remarkPlugins = [
     remarkGfm,
+    remarkBreaks,
     remarkMentions(allValidNames, validChannelNames),
     remarkCustomEmojis(emojiByName),
   ];
@@ -221,7 +223,6 @@ export default function MessageContent({
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
           components={components}
-          breaks
         >
           {content}
         </ReactMarkdown>

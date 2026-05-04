@@ -10,7 +10,7 @@ if ("serviceWorker" in navigator) {
     .then((registration) => {
       const promptForRefresh = () => {
         const hasServers = useMultiServerStore.getState().servers.length > 0;
-        const activateUpdate = () => {
+        const activateUpdate = async () => {
           registration.waiting?.postMessage({ type: "SKIP_WAITING" });
         };
 

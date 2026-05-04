@@ -16,6 +16,7 @@ test-results/
 
 # Node
 node_modules/
+web/.react-router/
 web/dist/
 web/build/
 desktop/out/
@@ -29,6 +30,7 @@ desktop/release/
 # IDE
 .claude/
 .codex/
+.codex-artifacts/
 .vscode/
 .idea/
 *.swp
