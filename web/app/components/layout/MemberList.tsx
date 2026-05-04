@@ -157,7 +157,7 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
 
 const styles: Record<string, React.CSSProperties> = {
   container: { display: "flex", flexDirection: "column", height: "100%" },
-  header: { display: "flex", alignItems: "center", height: "var(--panel-header-height)", padding: "0 14px", fontSize: "var(--font-size-sm)", fontWeight: 700, lineHeight: "var(--line-height-tight)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", borderBottom: "1px solid var(--border)" },
+  header: { display: "flex", alignItems: "center", height: "var(--panel-header-height)", padding: "0 14px", fontSize: "var(--font-size-sm)", fontWeight: 700, lineHeight: "var(--line-height-tight)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" },
   closeBtn: { marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "var(--space-1)", display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)" },
   list: { flex: 1, overflowY: "auto", padding: "var(--space-2)" },
   groupHeader: { padding: "10px 10px var(--space-1)", fontSize: "var(--font-size-2xs)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },

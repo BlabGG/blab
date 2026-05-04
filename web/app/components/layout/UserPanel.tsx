@@ -30,7 +30,7 @@ export default function UserPanel({ user, onAvatarClick, onSettingsClick, onLogo
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  panel: { display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--surface-1)" },
+  panel: { display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "10px 14px", background: "var(--surface-1)", boxShadow: "0 -1px 0 rgba(255, 255, 255, 0.045)" },
   avatarBtn: { background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: "50%", flexShrink: 0 },
   usernameBtn: { flex: 1, fontSize: "var(--font-size-md)", fontWeight: 600, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", background: "none", border: "none", textAlign: "left", cursor: "pointer", padding: 0 },
   logoutBtn: { background: "var(--surface-3)", color: "var(--text-muted)", border: "1px solid var(--border-strong)", padding: "5px 10px", fontSize: "var(--font-size-xs)", fontWeight: 600, flexShrink: 0 },

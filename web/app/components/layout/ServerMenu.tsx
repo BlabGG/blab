@@ -100,11 +100,11 @@ export default function ServerMenu({
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  brand: { height: "var(--panel-header-height)", padding: 0, borderBottom: "1px solid var(--border)", position: "relative", display: "flex", alignItems: "center", overflow: "visible" },
+  brand: { height: "var(--panel-header-height)", padding: 0, position: "relative", display: "flex", alignItems: "center", overflow: "visible" },
   brandWithBanner: { height: 146, alignItems: "stretch", borderBottom: "none", overflow: "visible" },
   bannerImage: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
   bannerShade: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8, 13, 31, 0.16), rgba(8, 13, 31, 0.58))" },
-  brandBtn: { display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", minHeight: "var(--panel-header-height)", padding: "0 var(--space-4)", borderRadius: 0, cursor: "pointer", width: "100%", position: "relative", zIndex: 1 },
+  brandBtn: { display: "flex", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", minHeight: "var(--panel-header-height)", padding: "0 var(--space-4)", borderRadius: "var(--radius-lg) var(--radius-lg) 0 0", cursor: "pointer", width: "100%", position: "relative", zIndex: 1 },
   brandBtnWithBanner: {
     position: "absolute",
     top: 0,

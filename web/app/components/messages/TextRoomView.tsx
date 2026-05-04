@@ -238,14 +238,14 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  container: { display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" },
+  container: { display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", background: "var(--surface-0)" },
   icon: { color: "var(--text-muted)", display: "inline-flex", alignItems: "center", justifyContent: "center" },
   title: { fontSize: "var(--font-size-lg)", fontWeight: 650, color: "var(--text-strong)" },
   addMembersBtn: { marginLeft: "auto", background: "none", border: "none", padding: "var(--space-1)", cursor: "pointer", color: "var(--text-secondary)", display: "flex", alignItems: "center" },
   messages: { flex: 1, overflow: "auto", padding: "18px 18px var(--space-4)", display: "flex", flexDirection: "column", gap: "var(--space-3)" },
   spacer: { flex: 1 },
   loadMore: { alignSelf: "center", background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", padding: "6px 14px", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600 },
-  inputBar: { padding: "10px var(--space-3) var(--space-3)", borderTop: "1px solid var(--border)", background: "var(--surface-0)" },
+  inputBar: { padding: "10px var(--space-3) var(--space-3)", background: "var(--surface-0)" },
   emptyState: { display: "flex", alignItems: "center", justifyContent: "center" },
   emptyText: { color: "var(--text-muted)", fontSize: "var(--font-size-md)" },
 };

@@ -342,16 +342,16 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  layout: { display: "flex", flex: 1, width: "100%", minWidth: 0, height: "100%", position: "relative", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" },
-  sidebar: { width: "var(--left-sidebar-width)", background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
-  main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
-  rightSidebar: { width: "var(--right-sidebar-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", flexShrink: 0 },
+  layout: { display: "flex", flex: 1, width: "100%", minWidth: 0, height: "100%", position: "relative", background: "var(--surface-0)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" },
+  sidebar: { width: "var(--left-sidebar-width)", margin: "var(--space-3) var(--space-3) var(--space-3) 0", background: "var(--surface-1)", border: "1px solid rgba(255, 255, 255, 0.055)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-panel)", display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden" },
+  main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "var(--surface-0)" },
+  rightSidebar: { width: "var(--right-sidebar-width)", margin: "var(--space-3) var(--space-3) var(--space-3) 0", background: "var(--surface-1)", border: "1px solid rgba(255, 255, 255, 0.055)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-panel)", display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden" },
   backdrop: sharedBackdrop,
   drawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: "var(--drawer-width)", background: "var(--surface-1)", borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform var(--motion-slow) var(--ease-standard)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
   sidebarBackdrop: sharedBackdrop,
   sidebarDrawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: "var(--drawer-width)", background: "var(--surface-1)", borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", zIndex: 101, transition: "transform var(--motion-slow) var(--ease-standard)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" },
   mobileSidebarLayout: { display: "flex", width: "100%", height: "100%", minWidth: 0 },
   mobileSidebarMain: { display: "flex", flexDirection: "column", minWidth: 0, background: "var(--surface-1)" },
-  mobileHeader: { display: "flex", alignItems: "center", padding: "var(--space-3) var(--space-4)", minHeight: "var(--panel-header-height)", borderBottom: "1px solid var(--border)", background: "var(--surface-0)" },
+  mobileHeader: { display: "flex", alignItems: "center", padding: "var(--space-3) var(--space-4)", minHeight: "var(--panel-header-height)", background: "var(--surface-0)" },
   hamburgerBtn,
 };
