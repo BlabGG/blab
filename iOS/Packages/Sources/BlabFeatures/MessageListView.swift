@@ -17,7 +17,10 @@ private enum MessageSheetItem: Identifiable {
 struct MessageListView: View {
     @Bindable var model: AppModel
     @State private var lastScrolledMessageID: String?
+    @State private var initialScrollTask: Task<Void, Never>?
     @State private var activeSheet: MessageSheetItem?
+
+    private let bottomAnchorID = "__bottom__"
 
     private enum TimelineItem: Identifiable {
         case message(Message)
@@ -126,7 +129,7 @@ struct MessageListView: View {
 
                             Color.clear
                                 .frame(height: 1)
-                                .id("__bottom__")
+                                .id(bottomAnchorID)
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 20)
@@ -135,15 +138,22 @@ struct MessageListView: View {
                     .scrollDismissesKeyboard(.interactively)
                     .onAppear {
                         lastScrolledMessageID = messages.last?.id
-                        proxy.scrollTo("__bottom__", anchor: .bottom)
+                        scrollToBottom(using: proxy, animated: false)
+                        scheduleSettledInitialScroll(using: proxy)
                         model.markCurrentRoomRead()
+                    }
+                    .onDisappear {
+                        initialScrollTask?.cancel()
+                    }
+                    .onChange(of: model.roomID) { _, _ in
+                        initialScrollTask?.cancel()
+                        lastScrolledMessageID = nil
                     }
                     .onChange(of: messages.last?.id) { oldValue, newValue in
                         guard let newValue, newValue != lastScrolledMessageID else { return }
+                        initialScrollTask?.cancel()
                         lastScrolledMessageID = newValue
-                        withAnimation {
-                            proxy.scrollTo("__bottom__", anchor: .bottom)
-                        }
+                        scrollToBottom(using: proxy, animated: oldValue != nil)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -181,6 +191,33 @@ struct MessageListView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func scrollToBottom(using proxy: ScrollViewProxy, animated: Bool) {
+        let scroll = {
+            proxy.scrollTo(bottomAnchorID, anchor: .bottom)
+        }
+
+        if animated {
+            withAnimation {
+                scroll()
+            }
+        } else {
+            scroll()
+        }
+    }
+
+    private func scheduleSettledInitialScroll(using proxy: ScrollViewProxy) {
+        initialScrollTask?.cancel()
+        initialScrollTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            scrollToBottom(using: proxy, animated: false)
+
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            scrollToBottom(using: proxy, animated: false)
         }
     }
 }
