@@ -183,14 +183,6 @@ func (h *ServerSettingsHandler) authorizeManage(w http.ResponseWriter, r *http.R
 }
 
 func detectBannerType(data []byte, headerType, filename string) (contentType, ext string, ok bool) {
-	normalizedHeader := strings.ToLower(strings.TrimSpace(strings.Split(headerType, ";")[0]))
-	if normalizedHeader == "image/svg+xml" || looksLikeSVG(data) || strings.EqualFold(filepath.Ext(filename), ".svg") {
-		if looksLikeSVG(data) {
-			return "image/svg+xml", ".svg", true
-		}
-		return "", "", false
-	}
-
 	switch http.DetectContentType(data) {
 	case "image/jpeg":
 		return "image/jpeg", ".jpg", true
@@ -205,10 +197,40 @@ func detectBannerType(data []byte, headerType, filename string) (contentType, ex
 		return "image/webp", ".webp", true
 	}
 
+	normalizedHeader := strings.ToLower(strings.TrimSpace(strings.Split(headerType, ";")[0]))
+	if normalizedHeader == "image/svg+xml" || looksLikeSVG(data) || strings.EqualFold(filepath.Ext(filename), ".svg") {
+		if looksLikeSVG(data) {
+			return "image/svg+xml", ".svg", true
+		}
+		return "", "", false
+	}
+
 	return "", "", false
 }
 
 func looksLikeSVG(data []byte) bool {
-	snippet := strings.ToLower(string(data[:min(len(data), 512)]))
-	return strings.Contains(snippet, "<svg")
+	snippet := data[:min(len(data), 1024)]
+	if len(snippet) >= 3 && snippet[0] == 0xef && snippet[1] == 0xbb && snippet[2] == 0xbf {
+		snippet = snippet[3:]
+	}
+	for _, b := range snippet {
+		if b == 0 || (b < 0x09) || (b > 0x0d && b < 0x20) {
+			return false
+		}
+	}
+	text := strings.TrimSpace(strings.ToLower(string(snippet)))
+	if strings.HasPrefix(text, "<svg") {
+		return true
+	}
+	if strings.HasPrefix(text, "<?xml") {
+		if end := strings.Index(text, "?>"); end >= 0 {
+			text = strings.TrimSpace(text[end+2:])
+		}
+	}
+	if strings.HasPrefix(text, "<!doctype") {
+		if end := strings.Index(text, ">"); end >= 0 {
+			text = strings.TrimSpace(text[end+1:])
+		}
+	}
+	return strings.HasPrefix(text, "<svg")
 }
