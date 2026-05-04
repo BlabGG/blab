@@ -70,6 +70,146 @@ public actor InMemoryServerService: ServerService {
         bootstraps[serverID] = bootstrap
     }
 
+    public func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let settings = ServerSettings(serverName: serverName, systemChannelID: systemChannelID)
+        bootstrap.serverSettings = settings
+        bootstraps[server.id] = bootstrap
+        return settings
+    }
+
+    public func createCategory(name: String, server: SavedServer) async throws -> BlabCore.Category {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let position = (bootstrap.categories.map(\.position).max() ?? -1) + 1
+        let category = BlabCore.Category(
+            id: "cat_preview_\(bootstrap.categories.count + 1)",
+            name: name,
+            position: position,
+            isSystem: false,
+            createdAt: .now
+        )
+        bootstrap.categories.append(category)
+        bootstraps[server.id] = bootstrap
+        return category
+    }
+
+    public func updateCategory(categoryID: String, name: String, server: SavedServer) async throws -> BlabCore.Category {
+        guard var bootstrap = bootstraps[server.id],
+              let index = bootstrap.categories.firstIndex(where: { $0.id == categoryID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let existing = bootstrap.categories[index]
+        let updated = BlabCore.Category(
+            id: existing.id,
+            name: name,
+            position: existing.position,
+            isSystem: existing.isSystem,
+            createdAt: existing.createdAt
+        )
+        bootstrap.categories[index] = updated
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
+    public func deleteCategory(categoryID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard let category = bootstrap.categories.first(where: { $0.id == categoryID }) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard !category.isSystem, !bootstrap.rooms.contains(where: { $0.categoryID == categoryID }) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        bootstrap.categories.removeAll { $0.id == categoryID }
+        bootstrap.categories = bootstrap.categories
+            .sorted { $0.position < $1.position }
+            .enumerated()
+            .map { offset, category in category.withPosition(offset) }
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func reorderCategories(categoryIDs: [String], server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let positions = Dictionary(uniqueKeysWithValues: categoryIDs.enumerated().map { ($0.element, $0.offset) })
+        bootstrap.categories = bootstrap.categories.map { category in
+            guard let position = positions[category.id] else { return category }
+            return category.withPosition(position)
+        }
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func createRoom(name: String, type: RoomKind, categoryID: String?, server: SavedServer) async throws -> Room {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let sectionRooms = bootstrap.rooms.filter { $0.categoryID == categoryID && $0.type != .dm }
+        let room = Room(
+            id: "room_preview_\(bootstrap.rooms.count + 1)",
+            name: name,
+            type: type,
+            position: (sectionRooms.map(\.position).max() ?? -1) + 1,
+            audioQuality: type == .voice ? "medium" : nil,
+            categoryID: categoryID,
+            createdAt: .now
+        )
+        bootstrap.rooms.append(room)
+        bootstraps[server.id] = bootstrap
+        messagesByServerAndRoom[server.id, default: [:]][room.id] = []
+        return room
+    }
+
+    public func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?, server: SavedServer) async throws -> Room {
+        guard var bootstrap = bootstraps[server.id],
+              let index = bootstrap.rooms.firstIndex(where: { $0.id == roomID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let existing = bootstrap.rooms[index]
+        let updated = Room(
+            id: existing.id,
+            name: name,
+            type: existing.type,
+            position: existing.position,
+            audioQuality: existing.type == .voice ? audioQuality : existing.audioQuality,
+            categoryID: categoryID ?? existing.categoryID,
+            createdAt: existing.createdAt
+        )
+        bootstrap.rooms[index] = updated
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
+    public func deleteRoom(roomID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        bootstrap.rooms.removeAll { $0.id == roomID }
+        bootstrap.readPositions.removeAll { $0.roomID == roomID }
+        bootstrap.mentionCounts[roomID] = nil
+        messagesByServerAndRoom[server.id, default: [:]][roomID] = nil
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func reorderRooms(roomIDs: [String], server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let positions = Dictionary(uniqueKeysWithValues: roomIDs.enumerated().map { ($0.element, $0.offset) })
+        bootstrap.rooms = bootstrap.rooms.map { room in
+            guard let position = positions[room.id] else { return room }
+            return room.withPosition(position)
+        }
+        bootstraps[server.id] = bootstrap
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         messagesByServerAndRoom[server.id]?[roomID] ?? []
     }
@@ -357,4 +497,24 @@ public struct InMemoryAuthService: AuthService {
     }
 
     public func logout(url: URL, token: String) async throws {}
+}
+
+private extension BlabCore.Category {
+    func withPosition(_ position: Int) -> BlabCore.Category {
+        BlabCore.Category(id: id, name: name, position: position, isSystem: isSystem, createdAt: createdAt)
+    }
+}
+
+private extension Room {
+    func withPosition(_ position: Int) -> Room {
+        Room(
+            id: id,
+            name: name,
+            type: type,
+            position: position,
+            audioQuality: audioQuality,
+            categoryID: categoryID,
+            createdAt: createdAt
+        )
+    }
 }

@@ -14,6 +14,11 @@ public struct ServerUnreadState: Equatable, Sendable {
     }
 }
 
+public enum ManagementMoveDirection: Sendable {
+    case up
+    case down
+}
+
 @MainActor
 @Observable
 public final class AppModel {
@@ -167,7 +172,29 @@ public final class AppModel {
         let categoriesByID = Dictionary(uniqueKeysWithValues: bootstrap.categories.map { ($0.id, $0) })
         let grouped = Dictionary(grouping: channelRooms, by: { $0.categoryID ?? "uncategorized" })
 
-        let categorySections = grouped
+        var categorySections = bootstrap.categories
+            .filter { !$0.isSystem }
+            .sorted { $0.position < $1.position }
+            .map { category in
+                RoomListSection(
+                    id: category.id,
+                    title: category.name,
+                    rooms: (grouped[category.id] ?? []).sorted { $0.position < $1.position }
+                )
+            }
+
+        let knownCategoryIDs = Set(bootstrap.categories.map(\.id))
+        let uncategorizedRooms = grouped["uncategorized"] ?? []
+        if !uncategorizedRooms.isEmpty {
+            categorySections.append(RoomListSection(
+                id: "uncategorized",
+                title: "Channels",
+                rooms: uncategorizedRooms.sorted { $0.position < $1.position }
+            ))
+        }
+
+        let unknownCategorySections = grouped
+            .filter { key, rooms in key != "uncategorized" && !knownCategoryIDs.contains(key) && !rooms.isEmpty }
             .map { key, rooms in
                 RoomListSection(
                     id: key,
@@ -175,11 +202,7 @@ public final class AppModel {
                     rooms: rooms.sorted { $0.position < $1.position }
                 )
             }
-            .sorted { lhs, rhs in
-                let lhsPosition = categoriesByID[lhs.id]?.position ?? Int.max
-                let rhsPosition = categoriesByID[rhs.id]?.position ?? Int.max
-                return lhsPosition < rhsPosition
-            }
+        categorySections.append(contentsOf: unknownCategorySections)
 
         let dmRooms = bootstrap.conversations
             .sorted { displayName(for: $0).localizedCaseInsensitiveCompare(displayName(for: $1)) == .orderedAscending }
@@ -541,6 +564,244 @@ public final class AppModel {
         return currentUserHasPermission(\.manageMessages)
     }
 
+    public var canManageChannels: Bool {
+        currentUserHasPermission(\.manageChannels)
+    }
+
+    public var canManageServerSettings: Bool {
+        currentUserHasPermission(\.manageServerSettings)
+    }
+
+    public func updateServerSettings(serverName: String, systemChannelID: String) async throws -> ServerSettings {
+        let trimmed = serverName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let updated = try await dependencies.serverService.updateServerSettings(
+            serverName: trimmed,
+            systemChannelID: systemChannelID,
+            server: server
+        )
+        bootstrap.serverSettings = updated
+        bootstrapState = .loaded(bootstrap)
+        if let index = savedServers.firstIndex(where: { $0.id == server.id }) {
+            savedServers[index].name = updated.serverName
+        }
+        try? await dependencies.sessionStore.updateServer(
+            url: server.url,
+            updates: SavedServerUpdate(name: updated.serverName)
+        )
+        return updated
+    }
+
+    public func createCategory(name: String) async throws -> BlabCore.Category {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let category = try await dependencies.serverService.createCategory(name: trimmed, server: server)
+        if !bootstrap.categories.contains(where: { $0.id == category.id }) {
+            bootstrap.categories.append(category)
+        }
+        bootstrapState = .loaded(bootstrap)
+        return category
+    }
+
+    public func updateCategory(categoryID: String, name: String) async throws -> BlabCore.Category {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let updated = try await dependencies.serverService.updateCategory(
+            categoryID: categoryID,
+            name: trimmed,
+            server: server
+        )
+        if let index = bootstrap.categories.firstIndex(where: { $0.id == categoryID }) {
+            bootstrap.categories[index] = updated
+        }
+        bootstrapState = .loaded(bootstrap)
+        return updated
+    }
+
+    public func deleteCategory(categoryID: String) async throws {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        try await dependencies.serverService.deleteCategory(categoryID: categoryID, server: server)
+        bootstrap.categories.removeAll { $0.id == categoryID }
+        bootstrapState = .loaded(bootstrap)
+    }
+
+    public func createRoom(name: String, type: RoomKind, categoryID: String?) async throws -> Room {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let room = try await dependencies.serverService.createRoom(
+            name: trimmed,
+            type: type,
+            categoryID: (categoryID ?? "").nilIfEmpty,
+            server: server
+        )
+        if !bootstrap.rooms.contains(where: { $0.id == room.id }) {
+            bootstrap.rooms.append(room)
+        }
+        bootstrapState = .loaded(bootstrap)
+        presentedSheet = nil
+        await selectRoom(room.id)
+        return room
+    }
+
+    public func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?) async throws -> Room {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let updated = try await dependencies.serverService.updateRoom(
+            roomID: roomID,
+            name: trimmed,
+            audioQuality: audioQuality,
+            categoryID: (categoryID ?? "").nilIfEmpty,
+            server: server
+        )
+        if let index = bootstrap.rooms.firstIndex(where: { $0.id == roomID }) {
+            bootstrap.rooms[index] = updated
+        }
+        bootstrapState = .loaded(bootstrap)
+        return updated
+    }
+
+    public func deleteRoom(roomID: String) async throws {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        if voiceSession.activeRoom?.id == roomID {
+            await leaveVoice()
+        }
+        try await dependencies.serverService.deleteRoom(roomID: roomID, server: server)
+        bootstrap.rooms.removeAll { $0.id == roomID }
+        bootstrap.readPositions.removeAll { $0.roomID == roomID }
+        bootstrap.mentionCounts[roomID] = nil
+        bootstrapState = .loaded(bootstrap)
+        if self.roomID == roomID {
+            route = .server(serverID: server.id)
+            timelineState = .idle
+        }
+    }
+
+    public func canMoveRoom(_ room: Room, direction: ManagementMoveDirection) -> Bool {
+        guard room.type != .dm,
+              let bootstrap = selectedBootstrap
+        else { return false }
+        let siblings = orderedRooms(in: room.categoryID, bootstrap: bootstrap)
+        guard let index = siblings.firstIndex(where: { $0.id == room.id }) else { return false }
+        switch direction {
+        case .up:
+            return index > 0
+        case .down:
+            return index < siblings.count - 1
+        }
+    }
+
+    public func moveRoom(_ room: Room, direction: ManagementMoveDirection) async {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else { return }
+        var siblings = orderedRooms(in: room.categoryID, bootstrap: bootstrap)
+        guard let source = siblings.firstIndex(where: { $0.id == room.id }) else { return }
+        let destination = direction == .up ? source - 1 : source + 1
+        guard siblings.indices.contains(destination) else { return }
+        siblings.swapAt(source, destination)
+        let roomIDs = siblings.map(\.id)
+        let positions = Dictionary(uniqueKeysWithValues: roomIDs.enumerated().map { ($0.element, $0.offset) })
+        for index in bootstrap.rooms.indices {
+            if let position = positions[bootstrap.rooms[index].id] {
+                bootstrap.rooms[index] = bootstrap.rooms[index].withPosition(position)
+            }
+        }
+        bootstrapState = .loaded(bootstrap)
+        do {
+            try await dependencies.serverService.reorderRooms(roomIDs: roomIDs, server: server)
+        } catch {
+            if let refreshed = try? await dependencies.serverService.bootstrap(for: server) {
+                bootstrapState = .loaded(refreshed)
+            }
+        }
+    }
+
+    public func canMoveCategory(_ category: BlabCore.Category, direction: ManagementMoveDirection) -> Bool {
+        guard !category.isSystem, let bootstrap = selectedBootstrap else { return false }
+        let categories = orderedManagedCategories(bootstrap: bootstrap)
+        guard let index = categories.firstIndex(where: { $0.id == category.id }) else { return false }
+        switch direction {
+        case .up:
+            return index > 0
+        case .down:
+            return index < categories.count - 1
+        }
+    }
+
+    public func moveCategory(_ category: BlabCore.Category, direction: ManagementMoveDirection) async {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else { return }
+        var managed = orderedManagedCategories(bootstrap: bootstrap)
+        guard let source = managed.firstIndex(where: { $0.id == category.id }) else { return }
+        let destination = direction == .up ? source - 1 : source + 1
+        guard managed.indices.contains(destination) else { return }
+        managed.swapAt(source, destination)
+
+        var managedIndex = 0
+        let reorderedAll = bootstrap.categories
+            .sorted { $0.position < $1.position }
+            .map { existing in
+                if existing.isSystem {
+                    return existing
+                }
+                defer { managedIndex += 1 }
+                return managed[managedIndex]
+            }
+        let categoryIDs = reorderedAll.map(\.id)
+        bootstrap.categories = reorderedAll.enumerated().map { offset, category in
+            category.withPosition(offset)
+        }
+        bootstrapState = .loaded(bootstrap)
+        do {
+            try await dependencies.serverService.reorderCategories(categoryIDs: categoryIDs, server: server)
+        } catch {
+            if let refreshed = try? await dependencies.serverService.bootstrap(for: server) {
+                bootstrapState = .loaded(refreshed)
+            }
+        }
+    }
+
     public func deleteMessage(_ message: Message) async {
         guard canDeleteMessage(message),
               let server = selectedServer ?? savedServers.first,
@@ -598,8 +859,20 @@ public final class AppModel {
         guard let bootstrap = selectedBootstrap else { return false }
         let roleIDs = Set(bootstrap.user.roles.map(\.id))
         return bootstrap.roles.contains { role in
-            roleIDs.contains(role.id) && role.permissions[keyPath: permission]
+            (role.isEveryone || roleIDs.contains(role.id)) && role.permissions[keyPath: permission]
         }
+    }
+
+    private func orderedRooms(in categoryID: String?, bootstrap: ServerBootstrap) -> [Room] {
+        bootstrap.rooms
+            .filter { $0.type != .dm && $0.categoryID == categoryID }
+            .sorted { $0.position < $1.position }
+    }
+
+    private func orderedManagedCategories(bootstrap: ServerBootstrap) -> [BlabCore.Category] {
+        bootstrap.categories
+            .filter { !$0.isSystem }
+            .sorted { $0.position < $1.position }
     }
 
     public func markCurrentRoomRead() {
@@ -1478,5 +1751,31 @@ public final class AppModel {
                 return (lhs.categoryID ?? "") < (rhs.categoryID ?? "")
             }
             .first ?? bootstrap.conversations.first?.room
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
+    }
+}
+
+private extension BlabCore.Category {
+    func withPosition(_ position: Int) -> BlabCore.Category {
+        BlabCore.Category(id: id, name: name, position: position, isSystem: isSystem, createdAt: createdAt)
+    }
+}
+
+private extension Room {
+    func withPosition(_ position: Int) -> Room {
+        Room(
+            id: id,
+            name: name,
+            type: type,
+            position: position,
+            audioQuality: audioQuality,
+            categoryID: categoryID,
+            createdAt: createdAt
+        )
     }
 }

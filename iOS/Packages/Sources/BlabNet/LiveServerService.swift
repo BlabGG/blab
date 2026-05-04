@@ -9,6 +9,51 @@ public struct LiveServerService: ServerService {
         return try await api.bootstrap()
     }
 
+    public func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.updateServerSettings(serverName: serverName, systemChannelID: systemChannelID)
+    }
+
+    public func createCategory(name: String, server: SavedServer) async throws -> BlabCore.Category {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.createCategory(name: name)
+    }
+
+    public func updateCategory(categoryID: String, name: String, server: SavedServer) async throws -> BlabCore.Category {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.updateCategory(categoryID: categoryID, name: name)
+    }
+
+    public func deleteCategory(categoryID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.deleteCategory(categoryID: categoryID)
+    }
+
+    public func reorderCategories(categoryIDs: [String], server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.reorderCategories(categoryIDs: categoryIDs)
+    }
+
+    public func createRoom(name: String, type: RoomKind, categoryID: String?, server: SavedServer) async throws -> Room {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.createRoom(name: name, type: type, categoryID: categoryID)
+    }
+
+    public func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?, server: SavedServer) async throws -> Room {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.updateRoom(roomID: roomID, name: name, audioQuality: audioQuality, categoryID: categoryID)
+    }
+
+    public func deleteRoom(roomID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.deleteRoom(roomID: roomID)
+    }
+
+    public func reorderRooms(roomIDs: [String], server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.reorderRooms(roomIDs: roomIDs)
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         return try await api.listMessages(roomID: roomID, before: before)

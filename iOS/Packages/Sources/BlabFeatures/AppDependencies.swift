@@ -116,8 +116,11 @@ public enum AppRoute: Hashable, Sendable {
 }
 
 public enum AppSheet: Identifiable, Hashable, Sendable {
+    case serverSettings
     case createCategory
     case createChannel(categoryID: String?)
+    case categorySettings(categoryID: String)
+    case channelSettings(roomID: String)
     case createDM
     case addDMMembers(roomID: String)
     case addServer

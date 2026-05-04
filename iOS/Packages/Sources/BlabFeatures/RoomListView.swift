@@ -8,6 +8,7 @@ struct RoomListView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var compactNavigationRoomID: String?
     @State private var isCompactRoomPresented = false
+    @State private var pendingDeleteRoom: Room?
 
     var body: some View {
         Group {
@@ -76,11 +77,22 @@ struct RoomListView: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 3, trailing: 16))
-                ForEach(section.rooms) { room in
-                    roomCell(for: room)
+                if section.rooms.isEmpty && section.id != "dms" {
+                    Text("No channels")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 8)
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 1, leading: 12, bottom: 1, trailing: 12))
+                } else {
+                    ForEach(section.rooms) { room in
+                        roomCell(for: room)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 1, leading: 12, bottom: 1, trailing: 12))
+                    }
                 }
             }
         }
@@ -88,6 +100,23 @@ struct RoomListView: View {
             if let compactNavigationRoomID {
                 RoomSelectionDestination(model: model, roomID: compactNavigationRoomID)
             }
+        }
+        .confirmationDialog(
+            "Delete Channel?",
+            isPresented: Binding(
+                get: { pendingDeleteRoom != nil },
+                set: { if !$0 { pendingDeleteRoom = nil } }
+            ),
+            presenting: pendingDeleteRoom
+        ) { room in
+            Button("Delete \(room.name)", role: .destructive) {
+                Task {
+                    try? await model.deleteRoom(roomID: room.id)
+                    pendingDeleteRoom = nil
+                }
+            }
+        } message: { room in
+            Text("This removes \(room.name) for everyone on the server.")
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -115,7 +144,8 @@ struct RoomListView: View {
             } label: {
                 row
             }
-                .buttonStyle(.plain)
+            .buttonStyle(.plain)
+            .modifier(RoomManagementActions(model: model, room: room, pendingDeleteRoom: $pendingDeleteRoom))
         } else {
             Button {
                 Task { await model.selectRoom(room.id) }
@@ -123,6 +153,7 @@ struct RoomListView: View {
                 row
             }
             .buttonStyle(.plain)
+            .modifier(RoomManagementActions(model: model, room: room, pendingDeleteRoom: $pendingDeleteRoom))
         }
     }
 
@@ -141,11 +172,34 @@ struct RoomListView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-            } else {
-                Button {
-                    model.presentedSheet = .createChannel(categoryID: section.id)
+            } else if model.canManageChannels {
+                Menu {
+                    Button {
+                        model.presentedSheet = .createChannel(categoryID: section.id)
+                    } label: {
+                        Label("New Channel", systemImage: "plus")
+                    }
+                    if let category = model.selectedBootstrap?.categories.first(where: { $0.id == section.id }) {
+                        Button {
+                            model.presentedSheet = .categorySettings(categoryID: category.id)
+                        } label: {
+                            Label("Category Settings", systemImage: "slider.horizontal.3")
+                        }
+                        Button {
+                            Task { await model.moveCategory(category, direction: .up) }
+                        } label: {
+                            Label("Move Up", systemImage: "arrow.up")
+                        }
+                        .disabled(!model.canMoveCategory(category, direction: .up))
+                        Button {
+                            Task { await model.moveCategory(category, direction: .down) }
+                        } label: {
+                            Label("Move Down", systemImage: "arrow.down")
+                        }
+                        .disabled(!model.canMoveCategory(category, direction: .down))
+                    }
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "ellipsis.circle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -168,6 +222,62 @@ struct RoomListView: View {
             return model.voiceSession.participants
         }
         return model.voiceParticipantsByRoom[room.id] ?? []
+    }
+}
+
+private struct RoomManagementActions: ViewModifier {
+    @Bindable var model: AppModel
+    let room: Room
+    @Binding var pendingDeleteRoom: Room?
+
+    func body(content: Content) -> some View {
+        if model.canManageChannels && room.type != .dm {
+            content
+                .contextMenu {
+                    actions
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        pendingDeleteRoom = room
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    Button {
+                        model.presentedSheet = .channelSettings(roomID: room.id)
+                    } label: {
+                        Label("Settings", systemImage: "slider.horizontal.3")
+                    }
+                    .tint(.accentColor)
+                }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button {
+            model.presentedSheet = .channelSettings(roomID: room.id)
+        } label: {
+            Label("Channel Settings", systemImage: "slider.horizontal.3")
+        }
+        Button {
+            Task { await model.moveRoom(room, direction: .up) }
+        } label: {
+            Label("Move Up", systemImage: "arrow.up")
+        }
+        .disabled(!model.canMoveRoom(room, direction: .up))
+        Button {
+            Task { await model.moveRoom(room, direction: .down) }
+        } label: {
+            Label("Move Down", systemImage: "arrow.down")
+        }
+        .disabled(!model.canMoveRoom(room, direction: .down))
+        Button(role: .destructive) {
+            pendingDeleteRoom = room
+        } label: {
+            Label("Delete Channel", systemImage: "trash")
+        }
     }
 }
 

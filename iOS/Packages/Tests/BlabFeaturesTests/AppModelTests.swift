@@ -778,6 +778,70 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(DMUserSearch.matches(user, query: "systems"))
         XCTAssertFalse(DMUserSearch.matches(user, query: "alex"))
     }
+
+    func testCreateChannelAddsAndSelectsRoom() async throws {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+
+        let room = try await model.createRoom(name: "ship-room", type: .text, categoryID: "cat_build")
+
+        XCTAssertEqual(model.roomID, room.id)
+        XCTAssertEqual(model.selectedRoom?.name, "ship-room")
+        XCTAssertEqual(model.selectedRoom?.categoryID, "cat_build")
+    }
+
+    func testServerSettingsUpdateMutatesBootstrapAndSavedServer() async throws {
+        let store = InMemorySessionStore(servers: [PreviewFixtures.savedServer])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: InMemoryServerService(
+                bootstraps: [PreviewFixtures.savedServer.id: PreviewFixtures.bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+        await model.start()
+
+        _ = try await model.updateServerSettings(serverName: "Blab Admin", systemChannelID: "room_ios")
+
+        XCTAssertEqual(model.selectedBootstrap?.serverSettings.serverName, "Blab Admin")
+        XCTAssertEqual(model.selectedBootstrap?.serverSettings.systemChannelID, "room_ios")
+        XCTAssertEqual(model.savedServers.first?.name, "Blab Admin")
+        let persisted = try await store.loadSavedServers()
+        XCTAssertEqual(persisted.first?.name, "Blab Admin")
+    }
+
+    func testRoomSectionsIncludeEmptyCategories() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.categories.append(Category(
+            id: "cat_empty",
+            name: "Minecraft",
+            position: 99,
+            isSystem: false,
+            createdAt: .distantPast
+        ))
+        let server = PreviewFixtures.savedServer
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+
+        let emptySection = model.roomSections.first { $0.id == "cat_empty" }
+        XCTAssertEqual(emptySection?.title, "Minecraft")
+        XCTAssertEqual(emptySection?.rooms, [])
+    }
 }
 
 private actor Unauthorized401ServerService: ServerService {
