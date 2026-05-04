@@ -9,7 +9,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return { serverId: params.serverId };
 }
 
-export default function UserSettingsRoute(_props: Route.ComponentProps) {
+export default function UserSettingsRoute() {
   const navigate = useNavigate();
   const params = useParams();
   const { api } = useOutletContext<{ api: ScopedApi }>();
