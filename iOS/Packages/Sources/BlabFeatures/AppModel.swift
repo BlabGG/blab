@@ -40,6 +40,7 @@ public final class AppModel {
     public var columnVisibility: NavigationSplitViewVisibility = .automatic
 
     private let dependencies: AppDependencies
+    private var activeServerID: String?
     private var globalEventsTask: Task<Void, Never>?
     private var inactiveGlobalEventsTasks: [String: Task<Void, Never>] = [:]
     private var roomEventsTask: Task<Void, Never>?
@@ -71,6 +72,7 @@ public final class AppModel {
         bootstrapState = .loaded(bootstrap)
         emojiImageCache.load(emojis: bootstrap.emojis)
         if let roomID, let serverID = servers.first?.id {
+            activeServerID = serverID
             route = .room(serverID: serverID, roomID: roomID)
         }
         if let messages {
@@ -136,6 +138,10 @@ public final class AppModel {
     }
 
     public var serverID: String? {
+        if let activeServerID {
+            return activeServerID
+        }
+
         switch route {
         case let .server(serverID):
             return serverID
@@ -230,6 +236,7 @@ public final class AppModel {
     public func selectServer(_ serverID: String) async {
         guard let server = savedServers.first(where: { $0.id == serverID }) else { return }
 
+        activeServerID = server.id
         voiceParticipantsPollingTask?.cancel()
         voiceParticipantsPollingTask = nil
         voiceParticipantsByRoom = [:]
@@ -245,15 +252,19 @@ public final class AppModel {
         draftMessage = ""
 
         do {
+            try? await dependencies.sessionStore.setActiveServerURL(server.url)
             let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+            guard selectedServer?.id == server.id else { return }
             bootstrapState = .loaded(bootstrap)
-            await persistServerSettingsMetadata(bootstrap.serverSettings, for: server, updatesName: false)
             emojiImageCache.load(emojis: bootstrap.emojis)
             route = .server(serverID: server.id)
+            await persistServerSettingsMetadata(bootstrap.serverSettings, for: server, updatesName: false)
+            guard selectedServer?.id == server.id else { return }
             updateAppBadge()
             startGlobalEvents(server: server)
             refreshInactiveServerEvents()
             await refreshVoiceParticipants(for: server, rooms: bootstrap.rooms)
+            guard selectedServer?.id == server.id else { return }
             startVoiceParticipantsPolling(server: server)
 
             if let deep = pendingDeepLink, deep.serverURL == server.url {
@@ -279,7 +290,7 @@ public final class AppModel {
     }
 
     public func selectRoom(_ roomID: String) async {
-        guard let server = selectedServer ?? savedServers.first,
+        guard let server = selectedServer,
               let bootstrap = selectedBootstrap,
               bootstrap.rooms.contains(where: { $0.id == roomID }) || bootstrap.conversations.contains(where: { $0.room.id == roomID })
         else {
@@ -1162,6 +1173,7 @@ public final class AppModel {
             if selectedServer == nil, let first = savedServers.first {
                 await selectServer(first.id)
             } else if savedServers.isEmpty {
+                activeServerID = nil
                 bootstrapState = .idle
                 timelineState = .idle
                 route = nil
@@ -1187,6 +1199,7 @@ public final class AppModel {
                 case .reconnected:
                     do {
                         let bootstrap = try await dependencies.serverService.bootstrap(for: server)
+                        guard selectedServer?.id == server.id else { return }
                         bootstrapState = .loaded(bootstrap)
                         emojiImageCache.load(emojis: bootstrap.emojis)
                     } catch {

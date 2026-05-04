@@ -326,6 +326,63 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedServer?.name, "Server B")
     }
 
+    func testSwitchingServersKeepsBootstrapAndTimelineServerAlignedBeforeMetadataPersistCompletes() async {
+        let dang = SavedServer(
+            url: URL(string: "http://dang.test")!,
+            name: "dang", token: "dang-token", username: "dan", userID: "user_1", order: 0
+        )
+        let paradise = SavedServer(
+            url: URL(string: "http://paradise.test")!,
+            name: "Paradise Gaming", token: "paradise-token", username: "dan", userID: "user_1", order: 1
+        )
+
+        var dangBootstrap = PreviewFixtures.bootstrap
+        dangBootstrap.serverSettings = ServerSettings(serverName: "dang", systemChannelID: "dang_general")
+        dangBootstrap.rooms = [
+            Room(id: "dang_general", name: "general", type: .text, position: 0, categoryID: "cat_build", createdAt: .distantPast),
+        ]
+        dangBootstrap.conversations = []
+
+        var paradiseBootstrap = PreviewFixtures.bootstrap
+        paradiseBootstrap.serverSettings = ServerSettings(serverName: "Paradise Gaming", systemChannelID: "paradise_general")
+        paradiseBootstrap.rooms = [
+            Room(id: "paradise_general", name: "general", type: .text, position: 0, categoryID: "cat_build", createdAt: .distantPast),
+        ]
+        paradiseBootstrap.conversations = []
+
+        let store = SuspendedUpdateSessionStore(servers: [dang, paradise], suspendedUpdateURL: paradise.url)
+        let serverService = RecordingServerService(bootstraps: [
+            dang.id: dangBootstrap,
+            paradise.id: paradiseBootstrap,
+        ])
+        let model = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: store,
+            serverService: serverService,
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+
+        await model.start()
+        XCTAssertEqual(model.selectedServer?.id, dang.id)
+
+        let switchTask = Task { await model.selectServer(paradise.id) }
+        await store.waitForSuspendedUpdate()
+
+        XCTAssertEqual(model.selectedServer?.id, paradise.id)
+        XCTAssertEqual(model.selectedBootstrap?.serverSettings.serverName, "Paradise Gaming")
+
+        await model.selectRoom("paradise_general")
+
+        let messageRequests = await serverService.messageRequests
+        XCTAssertEqual(messageRequests.last?.roomID, "paradise_general")
+        XCTAssertEqual(messageRequests.last?.serverID, paradise.id)
+
+        await store.releaseSuspendedUpdate()
+        await switchTask.value
+    }
+
     func testSwitchingServersKeepsActiveVoiceSession() async {
         let serverA = SavedServer(
             url: URL(string: "http://a.test")!,
@@ -901,4 +958,135 @@ private actor Unauthorized401ServerService: ServerService {
     func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
+}
+
+private actor SuspendedUpdateSessionStore: SessionStore {
+    private var servers: [SavedServer]
+    private var activeURL: URL?
+    private let suspendedUpdateURL: URL
+    private var hasSuspendedUpdate = false
+    private var updateStartedContinuation: CheckedContinuation<Void, Never>?
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+
+    init(servers: [SavedServer], suspendedUpdateURL: URL) {
+        self.servers = servers
+        self.activeURL = servers.first?.url
+        self.suspendedUpdateURL = suspendedUpdateURL
+    }
+
+    func loadSavedServers() async throws -> [SavedServer] {
+        servers
+    }
+
+    func activeServerURL() async throws -> URL? {
+        activeURL
+    }
+
+    func addServer(_ server: SavedServer) async throws {
+        servers.removeAll { $0.url == server.url }
+        servers.append(server)
+        activeURL = server.url
+    }
+
+    func removeServer(url: URL) async throws {
+        servers.removeAll { $0.url == url }
+        if activeURL == url {
+            activeURL = servers.first?.url
+        }
+    }
+
+    func updateServer(url: URL, updates: SavedServerUpdate) async throws {
+        if url == suspendedUpdateURL {
+            hasSuspendedUpdate = true
+            updateStartedContinuation?.resume()
+            updateStartedContinuation = nil
+            await withCheckedContinuation { continuation in
+                releaseContinuation = continuation
+            }
+        }
+
+        guard let index = servers.firstIndex(where: { $0.url == url }) else { return }
+        if let name = updates.name { servers[index].name = name }
+        if let token = updates.token { servers[index].token = token }
+        if let username = updates.username { servers[index].username = username }
+        if let userID = updates.userID { servers[index].userID = userID }
+        if let avatarURL = updates.avatarURL { servers[index].avatarURL = avatarURL }
+        if let serverIconURL = updates.serverIconURL { servers[index].serverIconURL = serverIconURL }
+        if let order = updates.order { servers[index].order = order }
+    }
+
+    func setActiveServerURL(_ url: URL?) async throws {
+        activeURL = url
+    }
+
+    func waitForSuspendedUpdate() async {
+        if hasSuspendedUpdate { return }
+        await withCheckedContinuation { continuation in
+            updateStartedContinuation = continuation
+        }
+    }
+
+    func releaseSuspendedUpdate() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+}
+
+private actor RecordingServerService: ServerService {
+    struct MessageRequest: Equatable {
+        let roomID: String
+        let serverID: String
+    }
+
+    private let bootstraps: [String: ServerBootstrap]
+    private(set) var messageRequests: [MessageRequest] = []
+
+    init(bootstraps: [String: ServerBootstrap]) {
+        self.bootstraps = bootstraps
+    }
+
+    func bootstrap(for server: SavedServer) async throws -> ServerBootstrap {
+        guard let bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return bootstrap
+    }
+
+    func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
+        messageRequests.append(MessageRequest(roomID: roomID, serverID: server.id))
+        return [
+            Message(
+                id: "message-\(roomID)",
+                roomID: roomID,
+                userID: server.userID,
+                username: server.username,
+                content: "Hello from \(server.name)",
+                createdAt: .distantPast
+            ),
+        ]
+    }
+
+    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+        Message(id: "sent", roomID: roomID, userID: server.userID, username: server.username, content: content, createdAt: .now)
+    }
+
+    func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws {}
+
+    func toggleReaction(emoji: String, messageID: String, roomID: String, server: SavedServer) async throws -> ToggleReactionResponse {
+        ToggleReactionResponse(added: true, reactions: [])
+    }
+
+    func markRoomRead(roomID: String, lastReadMessageID: String, server: SavedServer) async throws {}
+
+    func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
+
+    func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 }
