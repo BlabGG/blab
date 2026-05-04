@@ -62,6 +62,11 @@ public struct BlabAPI: Sendable {
         try await client.request(.get, path: "/server-settings")
     }
 
+    public func updateServerSettings(serverName: String, systemChannelID: String) async throws -> ServerSettings {
+        let body = ServerSettingsBody(serverName: serverName, systemChannelId: systemChannelID)
+        return try await client.request(.patch, path: "/server-settings", body: body)
+    }
+
     public func listUsers() async throws -> [User] {
         try await client.request(.get, path: "/users")
     }
@@ -72,6 +77,44 @@ public struct BlabAPI: Sendable {
 
     public func listEmojis() async throws -> [Emoji] {
         try await client.request(.get, path: "/emojis")
+    }
+
+    public func createCategory(name: String) async throws -> BlabCore.Category {
+        let body = CategoryBody(name: name)
+        return try await client.request(.post, path: "/categories", body: body)
+    }
+
+    public func updateCategory(categoryID: String, name: String) async throws -> BlabCore.Category {
+        let body = CategoryBody(name: name)
+        return try await client.request(.patch, path: "/categories/\(categoryID)", body: body)
+    }
+
+    public func deleteCategory(categoryID: String) async throws {
+        try await client.requestVoid(.delete, path: "/categories/\(categoryID)")
+    }
+
+    public func reorderCategories(categoryIDs: [String]) async throws {
+        let body = ReorderCategoriesBody(categoryIDs: categoryIDs)
+        try await client.requestVoid(.put, path: "/categories/order", body: body)
+    }
+
+    public func createRoom(name: String, type: RoomKind, categoryID: String?) async throws -> Room {
+        let body = RoomBody(name: name, type: type.rawValue, audioQuality: nil, categoryId: categoryID)
+        return try await client.request(.post, path: "/rooms", body: body)
+    }
+
+    public func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?) async throws -> Room {
+        let body = RoomBody(name: name, type: nil, audioQuality: audioQuality, categoryId: categoryID)
+        return try await client.request(.patch, path: "/rooms/\(roomID)", body: body)
+    }
+
+    public func deleteRoom(roomID: String) async throws {
+        try await client.requestVoid(.delete, path: "/rooms/\(roomID)")
+    }
+
+    public func reorderRooms(roomIDs: [String]) async throws {
+        let body = ReorderRoomsBody(roomIDs: roomIDs)
+        try await client.requestVoid(.put, path: "/rooms/order", body: body)
     }
 
     public func listMessages(roomID: String, before: String? = nil) async throws -> [Message] {
@@ -203,6 +246,30 @@ private struct LoginBody: Encodable, Sendable {
 
 private struct SendMessageBody: Encodable, Sendable {
     let content: String
+}
+
+private struct ServerSettingsBody: Encodable, Sendable {
+    let serverName: String
+    let systemChannelId: String
+}
+
+private struct CategoryBody: Encodable, Sendable {
+    let name: String
+}
+
+private struct RoomBody: Encodable, Sendable {
+    let name: String
+    let type: String?
+    let audioQuality: String?
+    let categoryId: String?
+}
+
+private struct ReorderCategoriesBody: Encodable, Sendable {
+    let categoryIDs: [String]
+}
+
+private struct ReorderRoomsBody: Encodable, Sendable {
+    let roomIDs: [String]
 }
 
 private struct FindOrCreateConversationBody: Encodable, Sendable {

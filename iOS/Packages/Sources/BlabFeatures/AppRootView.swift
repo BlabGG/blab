@@ -34,6 +34,11 @@ public struct AppRootView: View {
                     .safeAreaInset(edge: .bottom) {
                         UserPanelView(model: model)
                     }
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            serverManagementMenu
+                        }
+                    }
             }
             .navigationTitle(model.selectedBootstrap?.serverSettings.serverName ?? "Blab")
         } detail: {
@@ -42,15 +47,55 @@ public struct AppRootView: View {
     }
 
     @ViewBuilder
+    private var serverManagementMenu: some View {
+        if model.canManageChannels || model.canManageServerSettings {
+            Menu {
+                if model.canManageServerSettings {
+                    Button {
+                        model.presentedSheet = .serverSettings
+                    } label: {
+                        Label("Server Settings", systemImage: "gearshape")
+                    }
+                }
+                if model.canManageChannels {
+                    Button {
+                        model.presentedSheet = .createCategory
+                    } label: {
+                        Label("New Category", systemImage: "folder.badge.plus")
+                    }
+                    Button {
+                        model.presentedSheet = .createChannel(categoryID: defaultCategoryID)
+                    } label: {
+                        Label("New Channel", systemImage: "plus")
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+    }
+
+    private var defaultCategoryID: String? {
+        model.selectedBootstrap?.categories
+            .filter { !$0.isSystem }
+            .sorted { $0.position < $1.position }
+            .first?.id
+    }
+
+    @ViewBuilder
     private func sheetContent(for sheet: AppSheet) -> some View {
         NavigationStack {
             switch sheet {
+            case .serverSettings:
+                ServerSettingsView(model: model)
             case .createCategory:
-                Text("Create Category")
-                    .navigationTitle("New Category")
+                CategoryEditorView(model: model, mode: .create)
             case .createChannel(let categoryID):
-                Text("Create Channel in \(categoryID ?? "default")")
-                    .navigationTitle("New Channel")
+                ChannelEditorView(model: model, mode: .create(categoryID: categoryID))
+            case .categorySettings(let categoryID):
+                CategoryEditorView(model: model, mode: .edit(categoryID: categoryID))
+            case .channelSettings(let roomID):
+                ChannelEditorView(model: model, mode: .edit(roomID: roomID))
             case .createDM:
                 DMComposerSheet(model: model, mode: .create)
                     .navigationTitle("New DM")

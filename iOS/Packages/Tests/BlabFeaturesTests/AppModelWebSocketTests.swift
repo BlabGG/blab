@@ -118,6 +118,7 @@ final class AppModelWebSocketTests: XCTestCase {
             return XCTFail("Expected loaded bootstrap")
         }
         XCTAssertTrue(bootstrap.categories.contains(where: { $0.id == "cat_new" }))
+        XCTAssertEqual(model.roomSections.first(where: { $0.id == "cat_new" })?.rooms, [])
     }
 
     func testUserUpdatedMutatesUser() async {

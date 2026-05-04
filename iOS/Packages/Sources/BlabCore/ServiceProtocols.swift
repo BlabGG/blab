@@ -11,6 +11,15 @@ public protocol SessionStore: Sendable {
 
 public protocol ServerService: Sendable {
     func bootstrap(for server: SavedServer) async throws -> ServerBootstrap
+    func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings
+    func createCategory(name: String, server: SavedServer) async throws -> Category
+    func updateCategory(categoryID: String, name: String, server: SavedServer) async throws -> Category
+    func deleteCategory(categoryID: String, server: SavedServer) async throws
+    func reorderCategories(categoryIDs: [String], server: SavedServer) async throws
+    func createRoom(name: String, type: RoomKind, categoryID: String?, server: SavedServer) async throws -> Room
+    func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?, server: SavedServer) async throws -> Room
+    func deleteRoom(roomID: String, server: SavedServer) async throws
+    func reorderRooms(roomIDs: [String], server: SavedServer) async throws
     func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message]
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
     func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation
@@ -33,6 +42,42 @@ public protocol ServerService: Sendable {
 }
 
 public extension ServerService {
+    func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func createCategory(name: String, server: SavedServer) async throws -> Category {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func updateCategory(categoryID: String, name: String, server: SavedServer) async throws -> Category {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteCategory(categoryID: String, server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func reorderCategories(categoryIDs: [String], server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func createRoom(name: String, type: RoomKind, categoryID: String?, server: SavedServer) async throws -> Room {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?, server: SavedServer) async throws -> Room {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteRoom(roomID: String, server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func reorderRooms(roomIDs: [String], server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
     func voiceToken(roomName: String, server: SavedServer) async throws -> VoiceTokenResponse {
         throw CocoaError(.featureUnsupported)
     }

@@ -254,4 +254,49 @@ struct BlabAPITests {
 
         try await api.registerAPNSDeviceToken("abc123", environment: "sandbox")
     }
+
+    @Test("server admin endpoints send expected requests")
+    func serverAdminEndpoints() async throws {
+        StubURLProtocol.registerHandler(path: "/api/server-settings") { request in
+            #expect(request.httpMethod == "PATCH")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""serverName":"Blab Admin""#))
+            #expect(body.contains(#""systemChannelId":"r2""#))
+            let json = #"{"serverName":"Blab Admin","systemChannelId":"r2"}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+        StubURLProtocol.registerHandler(path: "/api/categories/order") { request in
+            #expect(request.httpMethod == "PUT")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""categoryIDs":["cat_a","cat_b"]"#))
+            let response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+            return (Data(), response)
+        }
+        StubURLProtocol.registerHandler(path: "/api/rooms") { request in
+            #expect(request.httpMethod == "POST")
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#""name":"ios""#))
+            #expect(body.contains(#""type":"text""#))
+            #expect(body.contains(#""categoryId":"cat_a""#))
+            let json = #"{"id":"r2","name":"ios","type":"text","position":1,"categoryId":"cat_a","createdAt":"\#(stubDate)"}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 201, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let settings = try await api.updateServerSettings(serverName: "Blab Admin", systemChannelID: "r2")
+        try await api.reorderCategories(categoryIDs: ["cat_a", "cat_b"])
+        let room = try await api.createRoom(name: "ios", type: .text, categoryID: "cat_a")
+
+        #expect(settings.serverName == "Blab Admin")
+        #expect(room.id == "r2")
+        #expect(room.categoryID == "cat_a")
+    }
 }
