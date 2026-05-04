@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { Conversation, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
@@ -24,6 +25,7 @@ export default function AddMembersModal({
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const excludedIds = new Set([currentUserId, ...existingMemberIds, ...selected.map((u) => u.id)]);
@@ -57,12 +59,18 @@ export default function AddMembersModal({
     }
   };
 
-  return (
+  const modal = (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.modal} onClick={(e) => { e.stopPropagation(); setShowDropdown(false); }}>
         <h2 style={styles.title}>Add Members</h2>
-        <div style={styles.inputArea} onClick={(e) => e.stopPropagation()}>
-          <div style={styles.pillContainer}>
+        <div style={styles.inputArea} onClick={(e) => { e.stopPropagation(); inputRef.current?.focus(); }}>
+          <div
+            style={{
+              ...styles.pillContainer,
+              borderColor: inputFocused ? "var(--accent)" : "var(--border)",
+              boxShadow: inputFocused ? "0 0 0 3px var(--focus-ring)" : "var(--control-inset-shadow)",
+            }}
+          >
             {selected.map((u) => (
               <span key={u.id} style={styles.pill}>
                 {u.username}
@@ -73,7 +81,8 @@ export default function AddMembersModal({
               ref={inputRef}
               value={filter}
               onChange={(e) => { setFilter(e.target.value); setHighlightIndex(0); setShowDropdown(true); }}
-              onFocus={() => setShowDropdown(true)}
+              onFocus={() => { setInputFocused(true); setShowDropdown(true); }}
+              onBlur={() => setInputFocused(false)}
               onKeyDown={handleKeyDown}
               placeholder={selected.length === 0 ? "Search users..." : ""}
               style={styles.input}
@@ -105,19 +114,22 @@ export default function AddMembersModal({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return modal;
+  return createPortal(modal, document.body);
 }
 
 const styles: Record<string, React.CSSProperties> = {
   overlay: { ...modalOverlay, background: "var(--overlay-strong)", zIndex: 300 },
-  modal: { ...modalCard, background: "var(--surface-1)", border: "1px solid var(--border)", padding: "var(--space-7)", display: "flex", flexDirection: "column", gap: "var(--space-4)", width: 400 },
+  modal: { ...modalCard, background: "var(--surface-1)", border: "1px solid var(--border)", padding: "var(--space-7)", display: "flex", flexDirection: "column", gap: "var(--space-4)", width: "var(--modal-width-md)" },
   title: { fontSize: "var(--font-size-xl)", fontWeight: 700, color: "var(--text-strong)" },
   inputArea: { position: "relative" },
-  pillContainer: { display: "flex", flexWrap: "wrap", gap: "var(--space-1)", padding: "8px 10px", background: "var(--surface-0)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", alignItems: "center", minHeight: 40 },
-  pill: { display: "inline-flex", alignItems: "center", gap: "var(--space-1)", padding: "2px 8px", borderRadius: 12, background: "var(--accent)", color: "white", fontSize: "var(--font-size-sm)", fontWeight: 500, whiteSpace: "nowrap" },
-  pillRemove: { background: "none", border: "none", color: "white", cursor: "pointer", padding: "0 2px", fontSize: 14, lineHeight: 1 },
-  input: { flex: 1, minWidth: 80, background: "transparent", border: "none", color: "inherit", outline: "none", fontSize: "var(--font-size-md)", fontFamily: "inherit", padding: "2px 0" },
-  dropdown: { position: "absolute", top: "100%", left: 0, right: 0, background: "var(--surface-1)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", marginTop: "var(--space-1)", padding: "4px 0", maxHeight: 200, overflowY: "auto", zIndex: 50, boxShadow: "var(--shadow-1)" },
-  dropdownItem: { display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "8px 12px", cursor: "pointer" },
+  pillContainer: { display: "flex", flexWrap: "wrap", gap: "var(--space-1)", padding: "var(--space-2) var(--space-3)", background: "var(--surface-0)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", alignItems: "center", minHeight: "calc(var(--space-7) + var(--space-2))", transition: "border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard)" },
+  pill: { display: "inline-flex", alignItems: "center", gap: "var(--space-1)", padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-sm)", background: "var(--accent)", color: "white", fontSize: "var(--font-size-sm)", fontWeight: 500, whiteSpace: "nowrap" },
+  pillRemove: { background: "none", border: "none", color: "white", cursor: "pointer", padding: "0 var(--space-1)", fontSize: "var(--font-size-sm)", lineHeight: 1 },
+  input: { flex: 1, minWidth: "calc(var(--space-7) * 2)", background: "transparent", border: "none", color: "inherit", outline: "none", boxShadow: "none", fontSize: "var(--font-size-md)", fontFamily: "inherit", padding: "var(--space-1) 0" },
+  dropdown: { position: "absolute", top: "100%", left: 0, right: 0, background: "var(--surface-1)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", marginTop: "var(--space-1)", padding: "var(--space-1) 0", maxHeight: "calc(var(--space-7) * 6)", overflowY: "auto", zIndex: 50, boxShadow: "var(--shadow-1)" },
+  dropdownItem: { display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)", cursor: "pointer" },
   dropdownUsername: { fontSize: "var(--font-size-md)", fontWeight: 500 },
   actions: { display: "flex", justifyContent: "flex-end", gap: "var(--space-3)" },
   cancelBtn: { ...secondaryButton, border: "none", background: "transparent", color: "var(--text-secondary)" },
