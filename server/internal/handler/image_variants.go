@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/gif"
@@ -25,6 +26,10 @@ const (
 	imageResizeCover imageResizeMode = iota
 	imageResizeFitWidth
 )
+
+const maxUploadedRasterDimension = 4096
+
+var errUploadedImageTooLarge = errors.New("image too large")
 
 type imageVariantSpec struct {
 	Name    string
@@ -72,8 +77,19 @@ var (
 	}
 )
 
-func decodeUploadedRasterImage(data []byte, declaredType string) (image.Image, string, error) {
+func decodeUploadedRasterImage(data []byte, declaredType string, maxDimension int) (image.Image, string, error) {
 	contentType := detectRasterImageContentType(data, declaredType)
+	config, err := decodeUploadedRasterConfig(data, contentType)
+	if err != nil {
+		return nil, contentType, err
+	}
+	if maxDimension <= 0 {
+		maxDimension = maxUploadedRasterDimension
+	}
+	if config.Width > maxDimension || config.Height > maxDimension {
+		return nil, contentType, errUploadedImageTooLarge
+	}
+
 	switch contentType {
 	case "image/jpeg":
 		img, err := jpeg.Decode(bytes.NewReader(data))
@@ -89,6 +105,21 @@ func decodeUploadedRasterImage(data []byte, declaredType string) (image.Image, s
 		return img, contentType, err
 	default:
 		return nil, "", fmt.Errorf("unsupported image type")
+	}
+}
+
+func decodeUploadedRasterConfig(data []byte, contentType string) (image.Config, error) {
+	switch contentType {
+	case "image/jpeg":
+		return jpeg.DecodeConfig(bytes.NewReader(data))
+	case "image/png":
+		return png.DecodeConfig(bytes.NewReader(data))
+	case "image/gif":
+		return gif.DecodeConfig(bytes.NewReader(data))
+	case "image/webp":
+		return webp.DecodeConfig(bytes.NewReader(data))
+	default:
+		return image.Config{}, fmt.Errorf("unsupported image type")
 	}
 }
 

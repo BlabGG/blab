@@ -250,19 +250,45 @@ func (s *userStore) ListPaginated(limit, offset int) ([]*model.User, int, error)
 	return users, total, rows.Err()
 }
 
-func (s *userStore) SetAvatarPath(userID, avatarPath string) error {
+func (s *userStore) SetAvatarPath(userID, avatarPath string) (string, error) {
 	var val interface{}
 	if avatarPath != "" {
 		val = avatarPath
 	}
-	filt, fArgs := s.d.serverFilter()
-	args := append([]interface{}{val}, fArgs...)
-	args = append(args, userID)
-	_, err := s.d.Exec("UPDATE users SET avatar_path = ? WHERE "+filt+"id = ?", args...)
+
+	tx, err := s.d.Begin()
 	if err != nil {
-		return fmt.Errorf("set avatar path: %w", err)
+		return "", fmt.Errorf("begin set avatar path: %w", err)
 	}
-	return nil
+	defer tx.Rollback()
+
+	var previous sql.NullString
+	filt, fArgs := s.d.serverFilter()
+	selectArgs := append(fArgs, userID)
+	if s.d.Dialect == DialectMySQL {
+		err = tx.QueryRow("SELECT avatar_path FROM users WHERE "+filt+"id = ? FOR UPDATE", selectArgs...).Scan(&previous)
+	} else {
+		err = tx.QueryRow("UPDATE users SET avatar_path = avatar_path WHERE "+filt+"id = ? RETURNING avatar_path", selectArgs...).Scan(&previous)
+	}
+	if err == sql.ErrNoRows {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("load avatar path for update: %w", err)
+	}
+
+	updateArgs := append([]interface{}{val}, fArgs...)
+	updateArgs = append(updateArgs, userID)
+	if _, err := tx.Exec("UPDATE users SET avatar_path = ? WHERE "+filt+"id = ?", updateArgs...); err != nil {
+		return "", fmt.Errorf("set avatar path: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("commit set avatar path: %w", err)
+	}
+	if previous.Valid {
+		return previous.String, nil
+	}
+	return "", nil
 }
 
 func (s *userStore) SetNameplate(userID, nameplate string) error {

@@ -52,6 +52,37 @@ func TestUserGetByUsername(t *testing.T) {
 	}
 }
 
+func TestSetAvatarPathReturnsPreviousPath(t *testing.T) {
+	db := setupTestDB(t)
+	s := NewUserStore(db, func(k string) string { return "/" + k })
+
+	u, err := s.Create("avataruser", "hash")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	previous, err := s.SetAvatarPath(u.ID, "avatars/user_1/1/128.jpg")
+	if err != nil {
+		t.Fatalf("set initial avatar path: %v", err)
+	}
+	if previous != "" {
+		t.Fatalf("initial previous path = %q, want empty", previous)
+	}
+	previous, err = s.SetAvatarPath(u.ID, "avatars/user_1/2/128.jpg")
+	if err != nil {
+		t.Fatalf("replace avatar path: %v", err)
+	}
+	if got, want := previous, "avatars/user_1/1/128.jpg"; got != want {
+		t.Fatalf("previous path = %q, want %q", got, want)
+	}
+	got, err := s.GetByID(u.ID)
+	if err != nil {
+		t.Fatalf("get user: %v", err)
+	}
+	if got.AvatarPath != "avatars/user_1/2/128.jpg" {
+		t.Fatalf("persisted avatar path = %q", got.AvatarPath)
+	}
+}
+
 func TestUserDuplicateUsername(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewUserStore(db, func(k string) string { return "/" + k })
