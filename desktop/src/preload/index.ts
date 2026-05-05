@@ -5,6 +5,15 @@ type WindowState = {
   isFocused: boolean;
 };
 
+type UpdaterState = {
+  available: boolean;
+  version: string | null;
+  downloaded: boolean;
+  downloading: boolean;
+  checking: boolean;
+  error: string | null;
+};
+
 contextBridge.exposeInMainWorld("electronAPI", {
   platform: process.platform,
 
@@ -58,6 +67,18 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.on("window-state-change", listener);
       return () => {
         ipcRenderer.removeListener("window-state-change", listener);
+      };
+    },
+  },
+
+  updater: {
+    getState: () => ipcRenderer.invoke("updater:get-state") as Promise<UpdaterState>,
+    installNow: () => ipcRenderer.invoke("updater:install-now") as Promise<{ ok: true } | { ok: false; error: string }>,
+    onStateChange: (callback: (state: UpdaterState) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, state: UpdaterState) => callback(state);
+      ipcRenderer.on("updater:state-change", listener);
+      return () => {
+        ipcRenderer.removeListener("updater:state-change", listener);
       };
     },
   },

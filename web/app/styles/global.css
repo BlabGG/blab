@@ -297,6 +297,45 @@ body {
   min-width: 48px;
 }
 
+.desktop-update-action {
+  flex-shrink: 0;
+  align-self: center;
+  height: 24px;
+  border: 1px solid rgba(109, 94, 252, 0.42);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: var(--accent);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-update-action:hover {
+  background: var(--accent-hover);
+}
+
+.desktop-update-action:active {
+  transform: none;
+}
+
+.desktop-update-strip {
+  min-height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 16px 6px 82px;
+  background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
+  border-bottom: 1px solid var(--panel-border);
+}
+
 .desktop-titlebar__controls {
   height: 100%;
   display: flex;

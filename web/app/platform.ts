@@ -14,12 +14,30 @@ export interface ElectronAPI {
     getState: () => Promise<ElectronWindowState>;
     onStateChange: (callback: (state: ElectronWindowState) => void) => () => void;
   };
+  updater?: {
+    getState: () => Promise<ElectronUpdaterState>;
+    installNow: () => Promise<ElectronUpdaterInstallResult>;
+    onStateChange: (callback: (state: ElectronUpdaterState) => void) => () => void;
+  };
 }
 
 export interface ElectronWindowState {
   isMaximized: boolean;
   isFocused: boolean;
 }
+
+export interface ElectronUpdaterState {
+  available: boolean;
+  version: string | null;
+  downloaded: boolean;
+  downloading: boolean;
+  checking: boolean;
+  error: string | null;
+}
+
+export type ElectronUpdaterInstallResult =
+  | { ok: true }
+  | { ok: false; error: string };
 
 declare global {
   interface Window {
