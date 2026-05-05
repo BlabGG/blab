@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { lazy, Suspense, useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useParams, useLocation } from "react-router";
 import { Bars3Icon } from "@heroicons/react/24/outline";
 import type { Category, User } from "../../types";
@@ -16,11 +16,12 @@ import ServerList from "./ServerList";
 import ServerMenu from "./ServerMenu";
 import UserPanel from "./UserPanel";
 import RoomList from "../rooms/RoomList";
-import MemberList from "./MemberList";
-import AvatarUploadModal from "../shared/AvatarUploadModal";
-import CreateCategoryModal from "../shared/CreateCategoryModal";
-import CreateRoomForm from "../shared/CreateRoomForm";
 import UpdateBanner from "../shared/UpdateBanner";
+
+const MemberList = lazy(() => import("./MemberList"));
+const AvatarUploadModal = lazy(() => import("../shared/AvatarUploadModal"));
+const CreateCategoryModal = lazy(() => import("../shared/CreateCategoryModal"));
+const CreateRoomForm = lazy(() => import("../shared/CreateRoomForm"));
 
 function useIsStandalone(): boolean {
   const [standalone, setStandalone] = useState(() => {
@@ -37,6 +38,16 @@ function useIsStandalone(): boolean {
     return () => mq.removeEventListener("change", handler);
   }, []);
   return standalone;
+}
+
+function MembersFallback() {
+  return (
+    <div style={styles.membersFallback}>
+      <div style={styles.membersFallbackLine} />
+      <div style={styles.membersFallbackLine} />
+      <div style={styles.membersFallbackLine} />
+    </div>
+  );
 }
 
 interface Props {
@@ -271,7 +282,9 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
       </main>
       {membersWide && (
         <aside style={styles.rightSidebar}>
-          <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
+          <Suspense fallback={<MembersFallback />}>
+            <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
+          </Suspense>
         </aside>
       )}
       {!membersWide && (
@@ -293,38 +306,46 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
               transition: rightDrawerTransition,
             }}
           >
-            <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
+            <Suspense fallback={<MembersFallback />}>
+              <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />
+            </Suspense>
           </aside>
         </>
       )}
       {showAvatarModal && (
-        <AvatarUploadModal
-          user={user}
-          api={api}
-          onUpdate={(u) => {
-            useServerStore.getState().setUser(u);
-          }}
-          onClose={() => setShowAvatarModal(false)}
-        />
+        <Suspense fallback={null}>
+          <AvatarUploadModal
+            user={user}
+            api={api}
+            onUpdate={(u) => {
+              useServerStore.getState().setUser(u);
+            }}
+            onClose={() => setShowAvatarModal(false)}
+          />
+        </Suspense>
       )}
       {showCreateCategory && (
-        <CreateCategoryModal
-          api={api}
-          onCreated={() => setShowCreateCategory(false)}
-          onClose={() => setShowCreateCategory(false)}
-        />
+        <Suspense fallback={null}>
+          <CreateCategoryModal
+            api={api}
+            onCreated={() => setShowCreateCategory(false)}
+            onClose={() => setShowCreateCategory(false)}
+          />
+        </Suspense>
       )}
       {showCreateChannel && (
-        <CreateRoomForm
-          api={api}
-          categories={assignableCategories}
-          onCreated={(room) => {
-            useServerStore.getState().addRoom(room);
-            setShowCreateChannel(false);
-            navigateToRoom(room);
-          }}
-          onClose={() => setShowCreateChannel(false)}
-        />
+        <Suspense fallback={null}>
+          <CreateRoomForm
+            api={api}
+            categories={assignableCategories}
+            onCreated={(room) => {
+              useServerStore.getState().addRoom(room);
+              setShowCreateChannel(false);
+              navigateToRoom(room);
+            }}
+            onClose={() => setShowCreateChannel(false)}
+          />
+        </Suspense>
       )}
       <UpdateBanner />
     </div>
@@ -344,4 +365,15 @@ const styles: Record<string, React.CSSProperties> = {
   mobileSidebarMain: { display: "flex", flexDirection: "column", minWidth: 0, background: "var(--surface-1)" },
   mobileHeader: { display: "flex", alignItems: "center", padding: "var(--space-3) var(--space-4)", minHeight: "var(--panel-header-height)", background: "var(--surface-0)" },
   hamburgerBtn,
+  membersFallback: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--space-2)",
+    padding: "var(--space-4)",
+  },
+  membersFallbackLine: {
+    height: 28,
+    borderRadius: "var(--radius-sm)",
+    background: "var(--surface-2)",
+  },
 };

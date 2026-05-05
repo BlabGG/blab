@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
-import type { Participant as LKParticipant } from "livekit-client";
 import type { Room, Participant, User } from "../../types";
 import RoomItem from "./RoomItem";
-import VoiceChannelParticipants from "../voice/VoiceChannelParticipants";
+import VoicePresenceList from "./VoicePresenceList";
 
 interface Props {
   title: string;
   section: string;
   rooms: Room[];
   currentRoomId: string | null;
-  voiceRoom: Room | null;
   voiceParticipants: Map<string, Participant[]>;
-  lkParticipants: LKParticipant[];
-  localIdentity: string | undefined;
-  speakingSet: Set<string>;
   usersByName: Map<string, User>;
   dropTarget: { section: string; index: number } | null;
   dragSection: React.RefObject<string | null>;
@@ -29,7 +24,6 @@ interface Props {
   onDragLeave: (e: React.DragEvent) => void;
   onCategoryDragStart?: (categoryId: string) => void;
   onCategoryDragEnd?: () => void;
-  onParticipantClick: (e: React.MouseEvent, participant: Participant, room: Room) => void;
   hasUnread: (roomId: string) => boolean;
   getMentionCount: (roomId: string) => number;
   categoryDraggable?: boolean;
@@ -40,11 +34,7 @@ export default function RoomSection({
   section,
   rooms,
   currentRoomId,
-  voiceRoom,
   voiceParticipants,
-  lkParticipants,
-  localIdentity,
-  speakingSet,
   usersByName,
   dropTarget,
   dragSection,
@@ -59,7 +49,6 @@ export default function RoomSection({
   onDragLeave,
   onCategoryDragStart,
   onCategoryDragEnd,
-  onParticipantClick,
   hasUnread,
   getMentionCount,
   categoryDraggable,
@@ -102,16 +91,6 @@ export default function RoomSection({
             dropTarget.index === rooms.length &&
             (!isSameSectionDrag || dragIndex.current !== rooms.length - 1);
 
-          const isVoiceRoom = room.type === "voice";
-
-          const participants: Participant[] = isVoiceRoom
-            ? (voiceRoom?.id === room.id
-              ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
-              : (voiceParticipants.get(room.id) ?? []).filter(
-                  (p) => !voiceRoom || p.identity !== localIdentity
-                ))
-            : [];
-
           return (
             <div key={room.id} style={{ position: "relative" }}>
               {showBefore && <div style={styles.indicator} />}
@@ -127,16 +106,11 @@ export default function RoomSection({
                 onDragOver={(e) => onDragOver(e, section, index)}
                 onDrop={(e) => onDrop(e, section, index)}
               />
-              {isVoiceRoom && (
-                <VoiceChannelParticipants
-                  participants={participants}
+              {room.type === "voice" && (
+                <VoicePresenceList
+                  participants={voiceParticipants.get(room.id) ?? []}
                   room={room}
-                  isConnectedRoom={voiceRoom?.id === room.id}
-                  localIdentity={localIdentity}
-                  speakingSet={speakingSet}
                   usersByName={usersByName}
-                  lkParticipants={lkParticipants}
-                  onParticipantClick={onParticipantClick}
                 />
               )}
               {showAfter && <div style={styles.indicatorBottom} />}
