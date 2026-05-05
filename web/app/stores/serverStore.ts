@@ -56,6 +56,7 @@ interface ServerState {
   unreadMap: Map<string, RoomUnread>;
   mentionCounts: Map<string, number>;
   permissions: Permissions;
+  permissionsHydrated: boolean;
 }
 
 interface ServerActions {
@@ -72,6 +73,7 @@ interface ServerActions {
     serverSettings: ServerSettings;
     readPositions: RoomUnread[];
     mentionCounts: Record<string, number>;
+    permissionsHydrated?: boolean;
   }) => void;
   teardown: () => void;
 
@@ -155,6 +157,7 @@ const initialState: ServerState = {
     manageEmojis: false,
     isSuperAdmin: false,
   },
+  permissionsHydrated: false,
 };
 
 export const useServerStore = create<ServerStore>()((set, get) => ({
@@ -181,6 +184,7 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
       unreadMap,
       mentionCounts: new Map(Object.entries(data.mentionCounts)),
       permissions,
+      permissionsHydrated: data.permissionsHydrated ?? true,
     });
   },
 
@@ -248,7 +252,7 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
       };
     }),
   setRoles: (roles) =>
-    set((state) => ({ roles, permissions: computePermissions(state.user, roles) })),
+    set((state) => ({ roles, permissions: computePermissions(state.user, roles), permissionsHydrated: true })),
 
   // Emojis
   addEmoji: (emoji) =>
@@ -395,14 +399,39 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
   },
 
   setUnreadMap: (positions) => {
-    const map = new Map<string, RoomUnread>();
-    for (const item of positions) {
-      map.set(item.roomId, item);
-    }
-    set({ unreadMap: map });
+    set((state) => {
+      const map = new Map<string, RoomUnread>();
+      for (const item of positions) {
+        const existing = state.unreadMap.get(item.roomId);
+        if (existing && msgNum(existing.lastReadMsgId) > msgNum(item.lastReadMsgId)) {
+          map.set(item.roomId, { ...item, lastReadMsgId: existing.lastReadMsgId });
+        } else {
+          map.set(item.roomId, item);
+        }
+      }
+
+      for (const [roomId, existing] of state.unreadMap) {
+        if (!map.has(roomId) && existing.latestMsgId) {
+          map.set(roomId, existing);
+        }
+      }
+
+      return { unreadMap: map };
+    });
   },
 
   setMentionCounts: (counts) => {
-    set({ mentionCounts: new Map(Object.entries(counts)) });
+    set((state) => {
+      const mentionCounts = new Map<string, number>();
+      for (const [roomId, count] of Object.entries(counts)) {
+        if (count <= 0) continue;
+        const unread = state.unreadMap.get(roomId);
+        if (!unread) continue;
+        if (!unread.lastReadMsgId || msgNum(unread.latestMsgId) > msgNum(unread.lastReadMsgId)) {
+          mentionCounts.set(roomId, count);
+        }
+      }
+      return { mentionCounts };
+    });
   },
 }));
