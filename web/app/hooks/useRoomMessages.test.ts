@@ -30,6 +30,24 @@ function makeApi(messages: Message[]) {
 }
 
 describe("useRoomMessages", () => {
+  it("keeps the room in an initial loading state until the first message fetch settles", async () => {
+    const api = makeApi([makeMessage("msg_10")]);
+    const onMarkRead = vi.fn();
+
+    const { result } = renderHook(() =>
+      useRoomMessages({
+        roomId: "room_1",
+        api,
+        lastReadMsgId: "msg_10",
+        onMarkRead,
+      }),
+    );
+
+    expect(result.current.initialLoading).toBe(true);
+    await waitFor(() => expect(result.current.initialLoading).toBe(false));
+    expect(result.current.messages).toHaveLength(1);
+  });
+
   it("does not mark the room read when the latest message is already read", async () => {
     const api = makeApi([makeMessage("msg_10")]);
     const onMarkRead = vi.fn();
