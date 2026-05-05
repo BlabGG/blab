@@ -65,6 +65,36 @@ func TestMessageListPagination(t *testing.T) {
 	}
 }
 
+func TestMessageListPaginationSameTimestamp(t *testing.T) {
+	db := setupTestDB(t)
+	us := NewUserStore(db, func(k string) string { return "/" + k })
+	ms := NewMessageStore(db)
+	rs := NewRoomStore(db)
+
+	u, _ := us.Create("sameclock", "hash")
+	room, _ := rs.Create("chat", "text", "")
+
+	for i := 0; i < 5; i++ {
+		if _, err := ms.Create(room.ID, u.ID, "msg content"); err != nil {
+			t.Fatalf("create message %d: %v", i, err)
+		}
+	}
+	if _, err := db.Exec("UPDATE messages SET created_at = ?", "2026-01-01 00:00:00"); err != nil {
+		t.Fatalf("pin timestamps: %v", err)
+	}
+
+	msgs, err := ms.List(room.ID, "msg_3", 10)
+	if err != nil {
+		t.Fatalf("list with cursor: %v", err)
+	}
+	if len(msgs) != 2 {
+		t.Fatalf("want 2 messages before msg_3, got %d", len(msgs))
+	}
+	if msgs[0].ID != "msg_2" || msgs[1].ID != "msg_1" {
+		t.Fatalf("want msg_2,msg_1 before msg_3, got %s,%s", msgs[0].ID, msgs[1].ID)
+	}
+}
+
 func TestMessageLatestIDs(t *testing.T) {
 	db := setupTestDB(t)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
