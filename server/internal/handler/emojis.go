@@ -105,7 +105,15 @@ func (h *EmojiHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	baseKey := path.Join("emojis", fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
 	key := ""
-	if detected == "image/gif" {
+	if shouldStoreOriginalUpload(detected, data) {
+		if err := validateUploadedRasterDimensions(data, detected, 1024); err != nil {
+			if errors.Is(err, errUploadedImageTooLarge) {
+				writeError(w, http.StatusBadRequest, "emoji image too large (max 1024x1024)")
+				return
+			}
+			writeError(w, http.StatusBadRequest, "failed to decode emoji file")
+			return
+		}
 		key = path.Join(baseKey, "original"+ext)
 		if err := h.storage.Save(r.Context(), key, data, detected); err != nil {
 			slog.Error("emoji upload: storage save", "error", err)

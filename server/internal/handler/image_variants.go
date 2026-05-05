@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -73,21 +74,14 @@ var (
 	knownVariantNames = []string{
 		"64.jpg", "64.png", "128.jpg", "128.png", "256.jpg", "256.png",
 		"320.jpg", "320.png", "640.jpg", "640.png", "960.jpg", "960.png", "1280.jpg", "1280.png",
-		"original.gif", "original.svg",
+		"original.gif", "original.svg", "original.webp",
 	}
 )
 
 func decodeUploadedRasterImage(data []byte, declaredType string, maxDimension int) (image.Image, string, error) {
 	contentType := detectRasterImageContentType(data, declaredType)
-	config, err := decodeUploadedRasterConfig(data, contentType)
-	if err != nil {
+	if err := validateUploadedRasterDimensions(data, contentType, maxDimension); err != nil {
 		return nil, contentType, err
-	}
-	if maxDimension <= 0 {
-		maxDimension = maxUploadedRasterDimension
-	}
-	if config.Width > maxDimension || config.Height > maxDimension {
-		return nil, contentType, errUploadedImageTooLarge
 	}
 
 	switch contentType {
@@ -108,6 +102,20 @@ func decodeUploadedRasterImage(data []byte, declaredType string, maxDimension in
 	}
 }
 
+func validateUploadedRasterDimensions(data []byte, contentType string, maxDimension int) error {
+	config, err := decodeUploadedRasterConfig(data, contentType)
+	if err != nil {
+		return err
+	}
+	if maxDimension <= 0 {
+		maxDimension = maxUploadedRasterDimension
+	}
+	if config.Width > maxDimension || config.Height > maxDimension {
+		return errUploadedImageTooLarge
+	}
+	return nil
+}
+
 func decodeUploadedRasterConfig(data []byte, contentType string) (image.Config, error) {
 	switch contentType {
 	case "image/jpeg":
@@ -117,7 +125,14 @@ func decodeUploadedRasterConfig(data []byte, contentType string) (image.Config, 
 	case "image/gif":
 		return gif.DecodeConfig(bytes.NewReader(data))
 	case "image/webp":
-		return webp.DecodeConfig(bytes.NewReader(data))
+		config, err := webp.DecodeConfig(bytes.NewReader(data))
+		if err == nil {
+			return config, nil
+		}
+		if config, ok := parseWebPCanvasConfig(data); ok {
+			return config, nil
+		}
+		return image.Config{}, err
 	default:
 		return image.Config{}, fmt.Errorf("unsupported image type")
 	}
@@ -142,6 +157,76 @@ func detectRasterImageContentType(data []byte, declaredType string) string {
 		return "image/webp"
 	}
 	return ""
+}
+
+func shouldStoreOriginalUpload(contentType string, data []byte) bool {
+	switch contentType {
+	case "image/svg+xml", "image/gif":
+		return true
+	case "image/webp":
+		return isAnimatedWebP(data)
+	default:
+		return false
+	}
+}
+
+func isAnimatedWebP(data []byte) bool {
+	if !isWebP(data) {
+		return false
+	}
+	return walkWebPChunks(data, func(chunkType string, payload []byte) bool {
+		if chunkType == "ANIM" || chunkType == "ANMF" {
+			return true
+		}
+		return chunkType == "VP8X" && len(payload) >= 1 && payload[0]&0x02 != 0
+	})
+}
+
+func parseWebPCanvasConfig(data []byte) (image.Config, bool) {
+	var config image.Config
+	if !isWebP(data) {
+		return config, false
+	}
+	ok := walkWebPChunks(data, func(chunkType string, payload []byte) bool {
+		if chunkType != "VP8X" || len(payload) < 10 {
+			return false
+		}
+		config.Width = int(readUint24LE(payload[4:7])) + 1
+		config.Height = int(readUint24LE(payload[7:10])) + 1
+		return true
+	})
+	return config, ok
+}
+
+func isWebP(data []byte) bool {
+	return len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP"
+}
+
+func walkWebPChunks(data []byte, visit func(chunkType string, payload []byte) bool) bool {
+	if !isWebP(data) {
+		return false
+	}
+	for offset := 12; offset+8 <= len(data); {
+		chunkType := string(data[offset : offset+4])
+		chunkSize := int(binary.LittleEndian.Uint32(data[offset+4 : offset+8]))
+		payloadStart := offset + 8
+		payloadEnd := payloadStart + chunkSize
+		if chunkSize < 0 || payloadEnd > len(data) {
+			return false
+		}
+		if visit(chunkType, data[payloadStart:payloadEnd]) {
+			return true
+		}
+		offset = payloadEnd
+		if chunkSize%2 == 1 {
+			offset++
+		}
+	}
+	return false
+}
+
+func readUint24LE(data []byte) uint32 {
+	return uint32(data[0]) | uint32(data[1])<<8 | uint32(data[2])<<16
 }
 
 func buildOptimizedImageVariants(baseKey string, src image.Image, specs []imageVariantSpec, defaultName string) (encodedImageVariantSet, error) {

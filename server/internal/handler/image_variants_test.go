@@ -63,6 +63,32 @@ func TestDecodeUploadedRasterImageRejectsOversizedConfigBeforeFullDecode(t *test
 	}
 }
 
+func TestShouldStoreOriginalUploadPreservesAnimatedFormats(t *testing.T) {
+	animatedWebP := minimalExtendedWebP(32, 16, true)
+	staticWebP := minimalExtendedWebP(32, 16, false)
+
+	if !shouldStoreOriginalUpload("image/gif", nil) {
+		t.Fatal("gif uploads should keep original bytes")
+	}
+	if !shouldStoreOriginalUpload("image/webp", animatedWebP) {
+		t.Fatal("animated webp uploads should keep original bytes")
+	}
+	if shouldStoreOriginalUpload("image/webp", staticWebP) {
+		t.Fatal("static webp uploads should still be optimized")
+	}
+}
+
+func TestValidateUploadedRasterDimensionsReadsAnimatedWebPCanvas(t *testing.T) {
+	data := minimalExtendedWebP(129, 32, true)
+
+	if err := validateUploadedRasterDimensions(data, "image/webp", 128); !errors.Is(err, errUploadedImageTooLarge) {
+		t.Fatalf("validate error = %v, want %v", err, errUploadedImageTooLarge)
+	}
+	if err := validateUploadedRasterDimensions(data, "image/webp", 256); err != nil {
+		t.Fatalf("validate animated webp: %v", err)
+	}
+}
+
 func minimalPNGHeader(width, height uint32) []byte {
 	var buf bytes.Buffer
 	buf.Write([]byte{137, 80, 78, 71, 13, 10, 26, 10})
@@ -85,4 +111,40 @@ func writePNGChunk(buf *bytes.Buffer, chunkType string, data []byte) {
 	crc.Write([]byte(chunkType))
 	crc.Write(data)
 	_ = binary.Write(buf, binary.BigEndian, crc.Sum32())
+}
+
+func minimalExtendedWebP(width, height int, animated bool) []byte {
+	payload := make([]byte, 10)
+	if animated {
+		payload[0] = 0x02
+	}
+	writeUint24LE(payload[4:7], uint32(width-1))
+	writeUint24LE(payload[7:10], uint32(height-1))
+	return riffWebP("VP8X", payload)
+}
+
+func riffWebP(chunkType string, payload []byte) []byte {
+	var buf bytes.Buffer
+	paddedPayloadSize := len(payload)
+	if paddedPayloadSize%2 == 1 {
+		paddedPayloadSize++
+	}
+	riffSize := uint32(4 + 8 + paddedPayloadSize)
+
+	buf.WriteString("RIFF")
+	_ = binary.Write(&buf, binary.LittleEndian, riffSize)
+	buf.WriteString("WEBP")
+	buf.WriteString(chunkType)
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(len(payload)))
+	buf.Write(payload)
+	if len(payload)%2 == 1 {
+		buf.WriteByte(0)
+	}
+	return buf.Bytes()
+}
+
+func writeUint24LE(dst []byte, value uint32) {
+	dst[0] = byte(value)
+	dst[1] = byte(value >> 8)
+	dst[2] = byte(value >> 16)
 }
