@@ -1,6 +1,10 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"testing"
@@ -48,4 +52,37 @@ func TestBuildOptimizedImageVariantsPreservesAlphaWithPNG(t *testing.T) {
 	if got, want := set.Variants[0].ContentType, "image/png"; got != want {
 		t.Fatalf("content type = %q, want %q", got, want)
 	}
+}
+
+func TestDecodeUploadedRasterImageRejectsOversizedConfigBeforeFullDecode(t *testing.T) {
+	data := minimalPNGHeader(4097, 1)
+
+	_, _, err := decodeUploadedRasterImage(data, "image/png", maxUploadedRasterDimension)
+	if !errors.Is(err, errUploadedImageTooLarge) {
+		t.Fatalf("decode error = %v, want %v", err, errUploadedImageTooLarge)
+	}
+}
+
+func minimalPNGHeader(width, height uint32) []byte {
+	var buf bytes.Buffer
+	buf.Write([]byte{137, 80, 78, 71, 13, 10, 26, 10})
+
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], width)
+	binary.BigEndian.PutUint32(ihdr[4:8], height)
+	ihdr[8] = 8
+	ihdr[9] = 2
+	writePNGChunk(&buf, "IHDR", ihdr)
+	writePNGChunk(&buf, "IEND", nil)
+	return buf.Bytes()
+}
+
+func writePNGChunk(buf *bytes.Buffer, chunkType string, data []byte) {
+	_ = binary.Write(buf, binary.BigEndian, uint32(len(data)))
+	buf.WriteString(chunkType)
+	buf.Write(data)
+	crc := crc32.NewIEEE()
+	crc.Write([]byte(chunkType))
+	crc.Write(data)
+	_ = binary.Write(buf, binary.BigEndian, crc.Sum32())
 }

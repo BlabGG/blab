@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -58,15 +59,13 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	src, _, err := decodeUploadedRasterImage(data, header.Header.Get("Content-Type"))
+	src, _, err := decodeUploadedRasterImage(data, header.Header.Get("Content-Type"), maxUploadedRasterDimension)
 	if err != nil {
+		if errors.Is(err, errUploadedImageTooLarge) {
+			writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "failed to decode image")
-		return
-	}
-
-	bounds := src.Bounds()
-	if bounds.Dx() > 4096 || bounds.Dy() > 4096 {
-		writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
 		return
 	}
 
@@ -84,13 +83,14 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := variantSet.DefaultKey
-	if err := h.users.SetAvatarPath(user.ID, key); err != nil {
+	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, key)
+	if err != nil {
 		deleteImageFamily(r.Context(), h.storage, key)
 		slog.Error("avatar upload: set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-	deleteImageFamily(r.Context(), h.storage, user.AvatarPath)
+	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {
@@ -112,13 +112,13 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deleteImageFamily(r.Context(), h.storage, user.AvatarPath)
-	_ = h.storage.Delete(r.Context(), "avatars/"+user.ID+".png")
-
-	if err := h.users.SetAvatarPath(user.ID, ""); err != nil {
+	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, "")
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
+	_ = h.storage.Delete(r.Context(), "avatars/"+user.ID+".png")
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {

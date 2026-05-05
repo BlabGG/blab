@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -177,14 +178,13 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	} else {
-		src, _, err := decodeUploadedRasterImage(data, contentType)
+		src, _, err := decodeUploadedRasterImage(data, contentType, maxUploadedRasterDimension)
 		if err != nil {
+			if errors.Is(err, errUploadedImageTooLarge) {
+				writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+				return
+			}
 			writeError(w, http.StatusBadRequest, "failed to decode image")
-			return
-		}
-		bounds := src.Bounds()
-		if bounds.Dx() > 4096 || bounds.Dy() > 4096 {
-			writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
 			return
 		}
 		variantSet, err := buildOptimizedImageVariants(baseKey, src, opts.specs, opts.defaultName)

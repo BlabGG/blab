@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -112,14 +113,13 @@ func (h *EmojiHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		src, _, err := decodeUploadedRasterImage(data, detected)
+		src, _, err := decodeUploadedRasterImage(data, detected, 1024)
 		if err != nil {
+			if errors.Is(err, errUploadedImageTooLarge) {
+				writeError(w, http.StatusBadRequest, "emoji image too large (max 1024x1024)")
+				return
+			}
 			writeError(w, http.StatusBadRequest, "failed to decode emoji file")
-			return
-		}
-		bounds := src.Bounds()
-		if bounds.Dx() > 1024 || bounds.Dy() > 1024 {
-			writeError(w, http.StatusBadRequest, "emoji image too large (max 1024x1024)")
 			return
 		}
 		variantSet, err := buildOptimizedImageVariants(baseKey, src, emojiVariantSpecs, "64")
