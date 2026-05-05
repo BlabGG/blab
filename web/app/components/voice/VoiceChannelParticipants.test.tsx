@@ -93,6 +93,11 @@ describe("VoiceChannelParticipants", () => {
     expect(container.innerHTML).toBe("");
   });
 
+  it("does not render participants without an identity", () => {
+    const { container } = renderParticipants([makeParticipant({ identity: "", sid: "" })]);
+    expect(container.innerHTML).toBe("");
+  });
+
   it("renders multiple participants with different states", () => {
     renderParticipants([
       makeParticipant({ identity: "alice", sid: "PA_alice", isMuted: true, isDeafened: false }),

@@ -310,30 +310,36 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
   setVoiceParticipants: (roomId, participants) =>
     set((state) => {
       const next = new Map(state.voiceParticipants);
-      next.set(roomId, participants);
+      next.set(roomId, participants.filter((p) => p.identity.trim() !== ""));
       return { voiceParticipants: next };
     }),
   addVoiceParticipant: (roomId, identity) =>
     set((state) => {
+      const normalizedIdentity = identity.trim();
+      if (!normalizedIdentity) return state;
       const next = new Map(state.voiceParticipants);
       const current = next.get(roomId) ?? [];
-      if (current.some((p) => p.identity === identity)) return state;
-      next.set(roomId, [...current, { identity, sid: identity, isMuted: true, isCameraOn: false, isScreenSharing: false }]);
+      if (current.some((p) => p.identity === normalizedIdentity)) return state;
+      next.set(roomId, [...current, { identity: normalizedIdentity, sid: normalizedIdentity, isMuted: true, isCameraOn: false, isScreenSharing: false }]);
       return { voiceParticipants: next };
     }),
   removeVoiceParticipant: (roomId, identity) =>
     set((state) => {
+      const normalizedIdentity = identity.trim();
+      if (!normalizedIdentity) return state;
       const next = new Map(state.voiceParticipants);
       const current = next.get(roomId);
       if (!current) return state;
-      next.set(roomId, current.filter((p) => p.identity !== identity));
+      next.set(roomId, current.filter((p) => p.identity !== normalizedIdentity));
       return { voiceParticipants: next };
     }),
   updateVoiceTrackStatus: (roomId, identity, status) =>
     set((state) => {
+      const normalizedIdentity = identity.trim();
+      if (!normalizedIdentity) return state;
       const current = state.voiceParticipants.get(roomId);
       if (!current) return state;
-      const idx = current.findIndex((p) => p.identity === identity);
+      const idx = current.findIndex((p) => p.identity === normalizedIdentity);
       if (idx === -1) return state;
       const updated = [...current];
       updated[idx] = { ...updated[idx], ...status };

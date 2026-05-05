@@ -3,6 +3,7 @@ import { redirect, useNavigate } from "react-router";
 import type { Route } from "./+types/servers.$serverId";
 import { useMultiServerStore } from "../stores/multiServerStore";
 import { useServerStore } from "../stores/serverStore";
+import { useVoiceStore } from "../stores/voiceStore";
 import { ServerApiClient, ServerNetworkError, createScopedApi } from "../services/api/client";
 import type { ScopedApi } from "../services/api/client";
 import { GlobalEventsService } from "../services/websocket/GlobalEventsService";
@@ -82,6 +83,30 @@ async function loadCriticalServerBootstrap(api: ScopedApi) {
 }
 
 type ServerRooms = Awaited<ReturnType<ScopedApi["listRooms"]>>;
+
+function voiceRoomForRequest(request: Request | undefined, rooms: ServerRooms) {
+  if (!request?.url) return null;
+
+  const url = new URL(request.url);
+  const channelMatch = url.pathname.match(/\/channels\/([^/]+)/);
+  if (!channelMatch) return null;
+
+  const roomId = decodeURIComponent(channelMatch[1]);
+  return (rooms ?? []).find((room) => room.id === roomId && room.type === "voice") ?? null;
+}
+
+function startInitialVoiceJoin(request: Request | undefined, rooms: ServerRooms, serverUrl: string, token: string) {
+  const room = voiceRoomForRequest(request, rooms);
+  if (!room) return;
+
+  void import("../components/rooms/VoiceAwareRoomList");
+
+  const voiceStore = useVoiceStore.getState();
+  if (voiceStore.suppressedAutoJoinRoomId === room.id) return;
+  if (voiceStore.voiceRoom?.id === room.id) return;
+
+  voiceStore.joinVoice(room, serverUrl, token);
+}
 
 function hydrateDeferredServerBootstrap(api: ScopedApi, rooms: ServerRooms, serverUrl: string) {
   const store = useServerStore.getState;
@@ -223,6 +248,8 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     mentionCounts: {},
     permissionsHydrated: false,
   });
+
+  startInitialVoiceJoin(request, rooms ?? [], serverUrl, token);
 
   // Tear down previous GlobalEventsService
   if (activeEventsService) {

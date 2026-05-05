@@ -113,6 +113,15 @@ describe("ParticipantList", () => {
     expect(screen.getByTestId("participant-tile-bob")).toBeInTheDocument();
   });
 
+  it("does not render the pre-connect local participant before LiveKit has an identity", () => {
+    liveKitState.participants = [participant("")];
+
+    render(<ParticipantList />);
+
+    expect(screen.queryByText(/In Room/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("participant-tile-")).not.toBeInTheDocument();
+  });
+
   it("keeps muted video publications out of the video section while other video remains active", () => {
     const alice = participant("alice");
     const bob = participant("bob");

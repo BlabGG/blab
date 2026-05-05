@@ -35,6 +35,32 @@ interface Props {
   categoryDraggable?: boolean;
 }
 
+function liveKitParticipantSnapshot(participant: LKParticipant): Participant | null {
+  const identity = participant.identity.trim();
+  if (!identity) return null;
+  return { identity, sid: participant.sid || identity };
+}
+
+function mergeVoiceParticipants(
+  storedParticipants: Participant[],
+  liveKitParticipants: Participant[],
+): Participant[] {
+  const byIdentity = new Map<string, Participant>();
+
+  for (const participant of storedParticipants) {
+    const identity = participant.identity.trim();
+    if (!identity) continue;
+    byIdentity.set(identity, { ...participant, identity });
+  }
+
+  for (const participant of liveKitParticipants) {
+    const existing = byIdentity.get(participant.identity);
+    byIdentity.set(participant.identity, { ...existing, ...participant });
+  }
+
+  return Array.from(byIdentity.values());
+}
+
 export default function VoiceAwareRoomSection({
   title,
   section,
@@ -104,12 +130,18 @@ export default function VoiceAwareRoomSection({
 
           const isVoiceRoom = room.type === "voice";
 
+          const storedParticipants = (voiceParticipants.get(room.id) ?? []).filter((p) => {
+            const identity = p.identity.trim();
+            if (!identity) return false;
+            return !voiceRoom || identity !== localIdentity;
+          });
+          const liveKitParticipants = lkParticipants
+            .map(liveKitParticipantSnapshot)
+            .filter((p): p is Participant => p !== null);
           const participants: Participant[] = isVoiceRoom
             ? (voiceRoom?.id === room.id
-              ? lkParticipants.map((p) => ({ identity: p.identity, sid: p.sid }))
-              : (voiceParticipants.get(room.id) ?? []).filter(
-                  (p) => !voiceRoom || p.identity !== localIdentity
-                ))
+              ? mergeVoiceParticipants(voiceParticipants.get(room.id) ?? [], liveKitParticipants)
+              : storedParticipants)
             : [];
 
           return (

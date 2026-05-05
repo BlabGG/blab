@@ -6,8 +6,9 @@ import type { ScopedApi } from "../services/api/client";
 import type { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import type { User } from "../types";
 import { logError } from "../utils/logger";
+import VoiceRoomView from "../components/voice/VoiceRoomView";
+
 const TextRoomView = lazy(() => import("../components/messages/TextRoomView"));
-const VoiceRoomView = lazy(() => import("../components/voice/VoiceRoomView"));
 
 export default function ChannelRoute() {
   const navigate = useNavigate();
@@ -66,12 +67,10 @@ export default function ChannelRoute() {
 
   if (room.type === "voice") {
     return (
-      <Suspense fallback={null}>
-        <VoiceRoomView
-          room={room}
-          onLeave={handleLeaveVoice}
-        />
-      </Suspense>
+      <VoiceRoomView
+        room={room}
+        onLeave={handleLeaveVoice}
+      />
     );
   }
 

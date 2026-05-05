@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Outlet, useNavigate } from "react-router";
 import type { ScopedApi } from "../../services/api/client";
 import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
@@ -11,8 +11,7 @@ import { logError } from "../../utils/logger";
 import AppShell from "../layout/AppShell";
 import AddServerModal from "../auth/AddServerModal";
 import ErrorBoundary from "../shared/ErrorBoundary";
-
-const VoiceSessionProvider = lazy(() => import("../voice/VoiceSessionProvider"));
+import VoiceSessionProvider from "../voice/VoiceSessionProvider";
 
 interface Props {
   serverUrl: string;
@@ -31,6 +30,7 @@ export default function AuthenticatedServerApp({
   const voiceRoom = useVoiceStore((s) => s.voiceRoom);
   const voiceToken = useVoiceStore((s) => s.token);
   const voiceWsUrl = useVoiceStore((s) => s.wsUrl);
+  const handleConnected = useVoiceStore((s) => s.handleConnected);
   const handleDisconnected = useVoiceStore((s) => s.handleDisconnected);
 
   const showAddServer = useUIStore((s) => s.showAddServer);
@@ -95,20 +95,15 @@ export default function AuthenticatedServerApp({
     </>
   );
 
-  if (!voiceToken || !voiceWsUrl) {
-    return appContent;
-  }
-
   return (
-    <Suspense fallback={appContent}>
-      <VoiceSessionProvider
-        token={voiceToken}
-        serverUrl={voiceWsUrl}
-        audioQuality={voiceRoom?.audioQuality}
-        onDisconnected={handleDisconnected}
-      >
-        {appContent}
-      </VoiceSessionProvider>
-    </Suspense>
+    <VoiceSessionProvider
+      token={voiceToken}
+      serverUrl={voiceWsUrl}
+      audioQuality={voiceRoom?.audioQuality}
+      onConnected={handleConnected}
+      onDisconnected={handleDisconnected}
+    >
+      {appContent}
+    </VoiceSessionProvider>
   );
 }
