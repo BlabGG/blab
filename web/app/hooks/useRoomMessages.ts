@@ -8,6 +8,20 @@ import { logError } from "../utils/logger";
 /** Number of messages fetched per page — must match the server's page size. */
 const MESSAGES_PAGE_SIZE = 50;
 
+function messageSeq(id: string | null | undefined): number | null {
+  if (!id) return null;
+  const seq = Number(id.replace(/^msg_/, ""));
+  return Number.isFinite(seq) ? seq : null;
+}
+
+function shouldAdvanceReadPosition(currentMsgId: string | null | undefined, nextMsgId: string): boolean {
+  if (currentMsgId === nextMsgId) return false;
+  const currentSeq = messageSeq(currentMsgId);
+  const nextSeq = messageSeq(nextMsgId);
+  if (currentSeq !== null && nextSeq !== null) return nextSeq > currentSeq;
+  return true;
+}
+
 interface Options {
   roomId: string;
   api: ScopedApi;
@@ -24,6 +38,17 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
   const lastReadRef = useRef(lastReadMsgId);
 
   useEffect(() => {
+    lastReadRef.current = lastReadMsgId;
+  }, [lastReadMsgId]);
+
+  const markReadIfNeeded = useCallback((msgId: string) => {
+    if (!shouldAdvanceReadPosition(lastReadRef.current, msgId)) return;
+    lastReadRef.current = msgId;
+    onMarkRead(roomId, msgId);
+    api.markRoomRead(roomId, msgId).catch(() => {});
+  }, [api, onMarkRead, roomId]);
+
+  useEffect(() => {
     const controller = new AbortController();
     (async () => {
       try {
@@ -32,8 +57,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
         setMessages(reversed);
         if (data.length > 0) {
           setOldestId(data[data.length - 1].id);
-          onMarkRead(roomId, data[0].id);
-          api.markRoomRead(roomId, data[0].id).catch(() => {});
+          markReadIfNeeded(data[0].id);
         }
         setHasMore(data.length === MESSAGES_PAGE_SIZE);
       } catch (e) {
@@ -41,7 +65,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
       }
     })();
     return () => controller.abort();
-  }, [roomId, api, onMarkRead]);
+  }, [roomId, api, markReadIfNeeded]);
 
   // Room WebSocket
   useEffect(() => {
@@ -54,9 +78,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
             return [...prev, msg];
           });
           shouldScroll.current = true;
-          lastReadRef.current = msg.id;
-          onMarkRead(roomId, msg.id);
-          api.markRoomRead(roomId, msg.id).catch(() => {});
+          markReadIfNeeded(msg.id);
         },
         onReactionUpdate: (messageId, reactions) => {
           setMessages((prev) =>
@@ -71,7 +93,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
       },
     );
     return () => ws.destroy();
-  }, [roomId, api, onMarkRead]);
+  }, [roomId, api, markReadIfNeeded]);
 
   const loadOlder = useCallback(async () => {
     if (!oldestId) return;
