@@ -74,8 +74,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          nuget install Microsoft.Trusted.Signing.Client -OutputDirectory "${{ runner.temp }}\TrustedSigning"
+          nuget install Microsoft.ArtifactSigning.Client -x -OutputDirectory "${{ runner.temp }}\TrustedSigning"
           $dlib = Get-ChildItem "${{ runner.temp }}\TrustedSigning" -Recurse -Filter "Azure.CodeSigning.Dlib.dll" | Select-Object -First 1
+          if (-not $dlib) {
+            throw "Azure.CodeSigning.Dlib.dll was not found in the Artifact Signing client package."
+          }
           echo "TRUSTED_SIGNING_DLIB_PATH=$($dlib.FullName)" >> $env:GITHUB_ENV
 
       - name: Configure AWS credentials (OIDC)
