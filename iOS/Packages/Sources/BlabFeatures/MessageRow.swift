@@ -10,6 +10,8 @@ struct MessageRow: View {
     var emojiImageCache: EmojiImageCache?
     var onToggleReaction: ((String) -> Void)?
     var onAddReaction: (() -> Void)?
+    var onTapUserMention: ((User) -> Void)?
+    var onTapChannelMention: ((Room) -> Void)?
     var onPresentActions: (() -> Void)?
 
     var body: some View {
@@ -23,6 +25,9 @@ struct MessageRow: View {
             }
             renderedContent
                 .font(.body)
+                .environment(\.openURL, OpenURLAction { url in
+                    handleMentionURL(url)
+                })
             if !message.reactions.isEmpty {
                 ReactionBar(
                     reactions: message.reactions,
@@ -48,6 +53,28 @@ struct MessageRow: View {
     private enum ContentSegment {
         case text(String)
         case emoji(String) // emoji name without colons
+    }
+
+    private enum MentionLink {
+        static let scheme = "blab-mention"
+        static let userHost = "user"
+        static let channelHost = "channel"
+
+        static func userURL(id: String) -> URL? {
+            url(host: userHost, id: id)
+        }
+
+        static func channelURL(id: String) -> URL? {
+            url(host: channelHost, id: id)
+        }
+
+        private static func url(host: String, id: String) -> URL? {
+            var components = URLComponents()
+            components.scheme = scheme
+            components.host = host
+            components.path = "/" + id
+            return components.url
+        }
     }
 
     private var renderedContent: Text {
@@ -84,13 +111,47 @@ struct MessageRow: View {
             return Text(string)
         }
 
-        let validUsernames = Set(users.map(\.username))
-        let validChannelNames = Set(rooms.filter { $0.type == .text }.map(\.name))
+        var userLinks: [String: URL] = [:]
+        for user in users {
+            userLinks[user.username] = MentionLink.userURL(id: user.id)
+        }
 
-        styleMentions(in: &attributed, prefix: "@", validNames: validUsernames)
-        styleMentions(in: &attributed, prefix: "#", validNames: validChannelNames)
+        var channelLinks: [String: URL] = [:]
+        for room in rooms where room.type == .text {
+            channelLinks[room.name] = MentionLink.channelURL(id: room.id)
+        }
+
+        linkMentions(in: &attributed, prefix: "@", linksByName: userLinks)
+        linkMentions(in: &attributed, prefix: "#", linksByName: channelLinks)
 
         return Text(attributed)
+    }
+
+    private func handleMentionURL(_ url: URL) -> OpenURLAction.Result {
+        guard url.scheme == MentionLink.scheme else {
+            return .systemAction
+        }
+
+        guard let host = url.host,
+              let id = url.pathComponents.dropFirst().first?.removingPercentEncoding
+        else {
+            return .handled
+        }
+
+        switch host {
+        case MentionLink.userHost:
+            if let user = users.first(where: { $0.id == id }) {
+                onTapUserMention?(user)
+            }
+        case MentionLink.channelHost:
+            if let room = rooms.first(where: { $0.id == id && $0.type == .text }) {
+                onTapChannelMention?(room)
+            }
+        default:
+            break
+        }
+
+        return .handled
     }
 
     private func parseSegments(_ content: String) -> [ContentSegment] {
@@ -150,7 +211,7 @@ struct MessageRow: View {
         return segments
     }
 
-    private func styleMentions(in attributed: inout AttributedString, prefix: String, validNames: Set<String>) {
+    private func linkMentions(in attributed: inout AttributedString, prefix: String, linksByName: [String: URL]) {
         let plain = String(attributed.characters)
         var searchStart = plain.startIndex
 
@@ -172,13 +233,14 @@ struct MessageRow: View {
             }
 
             let name = String(plain[nameStart..<nameEnd])
-            guard !name.isEmpty, validNames.contains(name) else {
+            guard !name.isEmpty, let url = linksByName[name] else {
                 searchStart = nameEnd
                 continue
             }
 
             let attrStart = AttributedString.Index(triggerIndex, within: attributed)!
             let attrEnd = AttributedString.Index(nameEnd, within: attributed)!
+            attributed[attrStart..<attrEnd].link = url
             attributed[attrStart..<attrEnd].foregroundColor = .accentColor
             attributed[attrStart..<attrEnd].font = .body.weight(.medium)
             searchStart = nameEnd
