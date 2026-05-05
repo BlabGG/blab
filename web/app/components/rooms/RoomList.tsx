@@ -44,7 +44,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   const usersByName = new Map(users.map((u) => [u.username, u]));
   const { speakingSet } = useSpeakingTracker(lkRoom);
   useTrackStatusReporter(lkRoom, voiceRoom, api);
-  const { volumeMap, handleVolumeChange } = useVolumeControl(lkParticipants, lkRoom, api);
+  const { volumeMap, handleVolumeChange } = useVolumeControl(lkParticipants, lkRoom, voiceRoom, api);
   const { dropTarget, dragSection, dragIndex, handleDragStart, handleDragEnd, handleDragOver, handleDrop, handleDragLeave } = useRoomDragDrop(rooms, setRooms, api);
   const {
     dropTargetIndex: categoryDropTarget,
