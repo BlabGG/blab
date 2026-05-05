@@ -54,9 +54,11 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 	var err error
 
 	// SQLite uses rowid for tie-breaking, MySQL uses numeric id.
-	tiebreaker := "m.rowid"
+	outerTiebreaker := "m.rowid"
+	innerTiebreaker := "rowid"
 	if s.d.multi() {
-		tiebreaker = "m.id"
+		outerTiebreaker = "m.id"
+		innerTiebreaker = "id"
 	}
 
 	filt, fArgs := s.d.serverFilterFor("m")
@@ -67,7 +69,7 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 			 FROM messages m JOIN users u ON u.id = m.user_id
 			 WHERE %sm.room_id = ?
 			 ORDER BY m.created_at DESC, %s DESC
-			 LIMIT ?`, filt, tiebreaker),
+			 LIMIT ?`, filt, outerTiebreaker),
 			args...,
 		)
 	} else {
@@ -80,7 +82,7 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 			        OR (m.created_at = (SELECT created_at FROM messages WHERE id = ?)
 			            AND %s < (SELECT %s FROM messages WHERE id = ?)))
 			 ORDER BY m.created_at DESC, %s DESC
-			 LIMIT ?`, filt, tiebreaker, tiebreaker, tiebreaker),
+			 LIMIT ?`, filt, outerTiebreaker, innerTiebreaker, outerTiebreaker),
 			args...,
 		)
 	}
