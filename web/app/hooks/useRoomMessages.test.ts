@@ -66,4 +66,37 @@ describe("useRoomMessages", () => {
 
     expect(onMarkRead).toHaveBeenCalledWith("room_1", "msg_11");
   });
+
+  it("retries marking read after a failed write when the room is reopened", async () => {
+    const api = makeApi([makeMessage("msg_11")]);
+    vi.mocked(api.markRoomRead)
+      .mockRejectedValueOnce(new Error("temporary failure"))
+      .mockResolvedValueOnce(undefined);
+    const onMarkRead = vi.fn();
+
+    const first = renderHook(() =>
+      useRoomMessages({
+        roomId: "room_1",
+        api,
+        lastReadMsgId: "msg_10",
+        onMarkRead,
+      }),
+    );
+
+    await waitFor(() => expect(api.markRoomRead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMarkRead).not.toHaveBeenCalled());
+    first.unmount();
+
+    renderHook(() =>
+      useRoomMessages({
+        roomId: "room_1",
+        api,
+        lastReadMsgId: "msg_10",
+        onMarkRead,
+      }),
+    );
+
+    await waitFor(() => expect(api.markRoomRead).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onMarkRead).toHaveBeenCalledWith("room_1", "msg_11"));
+  });
 });

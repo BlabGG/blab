@@ -36,16 +36,27 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
   const [hasMore, setHasMore] = useState(true);
   const shouldScroll = useRef(true);
   const lastReadRef = useRef(lastReadMsgId);
+  const persistedReadRef = useRef(lastReadMsgId);
 
   useEffect(() => {
     lastReadRef.current = lastReadMsgId;
+    persistedReadRef.current = lastReadMsgId;
   }, [lastReadMsgId]);
 
   const markReadIfNeeded = useCallback((msgId: string) => {
     if (!shouldAdvanceReadPosition(lastReadRef.current, msgId)) return;
+    const previousRead = lastReadRef.current;
     lastReadRef.current = msgId;
-    onMarkRead(roomId, msgId);
-    api.markRoomRead(roomId, msgId).catch(() => {});
+    api.markRoomRead(roomId, msgId)
+      .then(() => {
+        persistedReadRef.current = msgId;
+        onMarkRead(roomId, msgId);
+      })
+      .catch(() => {
+        if (lastReadRef.current === msgId) {
+          lastReadRef.current = persistedReadRef.current ?? previousRead;
+        }
+      });
   }, [api, onMarkRead, roomId]);
 
   useEffect(() => {
