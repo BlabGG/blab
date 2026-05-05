@@ -103,6 +103,17 @@ final class WebSocketEventTests: XCTestCase {
         XCTAssertEqual(s.serverName, "New Name")
     }
 
+    func testDecodeRoleUpdated() throws {
+        let json = """
+        {"type":"role_updated","payload":{"id":"role_mod","name":"Mods","color":"#22c55e","icon":"M","position":2,"displaySeparately":true,"mentionable":false,"isSystem":false,"isEveryone":false,"permissions":{"manageChannels":false,"manageServerSettings":false,"manageRoles":false,"manageMessages":true,"manageEmojis":false},"createdAt":"2025-01-01T00:00:00Z"}}
+        """
+        let event = try decode(ServerEvent.self, from: json)
+        guard case .roleUpdated(let role) = event else { return XCTFail("Expected roleUpdated") }
+        XCTAssertEqual(role.id, "role_mod")
+        XCTAssertEqual(role.color, "#22c55e")
+        XCTAssertTrue(role.permissions.manageMessages)
+    }
+
     func testDecodeUnknownServerEvent() throws {
         let json = """
         {"type":"some_future_event","payload":{}}

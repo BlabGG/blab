@@ -19,8 +19,8 @@ public enum ServerEvent: Sendable {
     case serverSettingsUpdated(ServerSettings)
     case emojiCreated(EmojiPayload)
     case emojiDeleted(EmojiDeletedPayload)
-    case roleCreated(RolePayload)
-    case roleUpdated(RolePayload)
+    case roleCreated(Role)
+    case roleUpdated(Role)
     case roleDeleted(RoleDeletedPayload)
     case rolesReordered(RolesReorderedPayload)
     case roleMemberAdded(RoleMemberPayload)
@@ -76,9 +76,9 @@ extension ServerEvent: Decodable {
         case "emoji_deleted":
             self = .emojiDeleted(try container.decode(EmojiDeletedPayload.self, forKey: .payload))
         case "role_created":
-            self = .roleCreated(try container.decode(RolePayload.self, forKey: .payload))
+            self = .roleCreated(try container.decode(Role.self, forKey: .payload))
         case "role_updated":
-            self = .roleUpdated(try container.decode(RolePayload.self, forKey: .payload))
+            self = .roleUpdated(try container.decode(Role.self, forKey: .payload))
         case "role_deleted":
             self = .roleDeleted(try container.decode(RoleDeletedPayload.self, forKey: .payload))
         case "roles_reordered":

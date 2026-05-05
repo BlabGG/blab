@@ -274,6 +274,125 @@ public actor InMemoryServerService: ServerService {
         bootstraps[server.id] = bootstrap
     }
 
+    public func createRole(_ mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let role = Role(
+            id: "role_preview_\(bootstrap.roles.count + 1)",
+            name: mutation.name,
+            color: mutation.color,
+            icon: mutation.icon,
+            position: mutation.position,
+            displaySeparately: mutation.displaySeparately,
+            mentionable: mutation.mentionable,
+            permissions: mutation.permissions,
+            createdAt: .now
+        )
+        bootstrap.roles.append(role)
+        bootstraps[server.id] = bootstrap
+        return role
+    }
+
+    public func updateRole(roleID: String, mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        guard var bootstrap = bootstraps[server.id],
+              let index = bootstrap.roles.firstIndex(where: { $0.id == roleID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let existing = bootstrap.roles[index]
+        let updated = Role(
+            id: existing.id,
+            name: mutation.name,
+            color: mutation.color,
+            icon: mutation.icon,
+            position: mutation.position,
+            displaySeparately: mutation.displaySeparately,
+            mentionable: mutation.mentionable,
+            isSystem: existing.isSystem,
+            isEveryone: existing.isEveryone,
+            permissions: mutation.permissions,
+            createdAt: existing.createdAt
+        )
+        bootstrap.roles[index] = updated
+        applyRoleDefinition(updated, in: &bootstrap)
+        bootstraps[server.id] = bootstrap
+        return updated
+    }
+
+    public func deleteRole(roleID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id],
+              let role = bootstrap.roles.first(where: { $0.id == roleID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard !role.isSystem else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        bootstrap.roles.removeAll { $0.id == roleID }
+        applyRoleRemoval(roleID: roleID, in: &bootstrap)
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func reorderRoles(roleIDs: [String], server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let positions = Dictionary(uniqueKeysWithValues: roleIDs.enumerated().map { ($0.element, $0.offset) })
+        bootstrap.roles = bootstrap.roles.map { role in
+            guard let position = positions[role.id] else { return role }
+            return role.withPosition(position)
+        }
+        let updatedRoles = bootstrap.roles
+        for role in updatedRoles {
+            applyRoleDefinition(role, in: &bootstrap)
+        }
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func listRoleMembers(roleID: String, server: SavedServer) async throws -> [String] {
+        guard let bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return usersIncludingCurrent(in: bootstrap)
+            .filter { $0.roles.contains(where: { $0.id == roleID }) }
+            .map(\.id)
+    }
+
+    public func addRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id],
+              let role = bootstrap.roles.first(where: { $0.id == roleID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard !role.isEveryone else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        applyRoleMembership(role: role, userID: userID, isMember: true, in: &bootstrap)
+        bootstraps[server.id] = bootstrap
+    }
+
+    public func removeRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id],
+              let role = bootstrap.roles.first(where: { $0.id == roleID })
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard !role.isEveryone else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        if role.isSystem {
+            let count = usersIncludingCurrent(in: bootstrap)
+                .filter { $0.roles.contains(where: { $0.id == roleID }) }
+                .count
+            guard count > 1 else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        }
+        applyRoleMembership(role: role, userID: userID, isMember: false, in: &bootstrap)
+        bootstraps[server.id] = bootstrap
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         messagesByServerAndRoom[server.id]?[roomID] ?? []
     }
@@ -566,6 +685,108 @@ public struct InMemoryAuthService: AuthService {
 private extension BlabCore.Category {
     func withPosition(_ position: Int) -> BlabCore.Category {
         BlabCore.Category(id: id, name: name, position: position, isSystem: isSystem, createdAt: createdAt)
+    }
+}
+
+private func usersIncludingCurrent(in bootstrap: ServerBootstrap) -> [User] {
+    var users = bootstrap.users
+    if let index = users.firstIndex(where: { $0.id == bootstrap.user.id }) {
+        users[index] = bootstrap.user
+    } else {
+        users.append(bootstrap.user)
+    }
+    return users
+}
+
+private func applyRoleDefinition(_ role: Role, in bootstrap: inout ServerBootstrap) {
+    updateUserCopies(roleID: role.id, in: &bootstrap) { user in
+        user.withRoleDefinition(role)
+    }
+}
+
+private func applyRoleRemoval(roleID: String, in bootstrap: inout ServerBootstrap) {
+    updateUserCopies(roleID: roleID, in: &bootstrap) { user in
+        user.withoutRole(roleID)
+    }
+}
+
+private func applyRoleMembership(role: Role, userID: String, isMember: Bool, in bootstrap: inout ServerBootstrap) {
+    updateUserCopies(userID: userID, in: &bootstrap) { user in
+        isMember ? user.withRoleDefinition(role) : user.withoutRole(role.id)
+    }
+}
+
+private func updateUserCopies(roleID: String, in bootstrap: inout ServerBootstrap, transform: (User) -> User) {
+    updateUserCopies(in: &bootstrap, where: { $0.roles.contains { $0.id == roleID } }, transform: transform)
+}
+
+private func updateUserCopies(userID: String, in bootstrap: inout ServerBootstrap, transform: (User) -> User) {
+    updateUserCopies(in: &bootstrap, where: { $0.id == userID }, transform: transform)
+}
+
+private func updateUserCopies(in bootstrap: inout ServerBootstrap, where shouldUpdate: (User) -> Bool, transform: (User) -> User) {
+    if shouldUpdate(bootstrap.user) {
+        bootstrap.user = transform(bootstrap.user)
+    }
+    for index in bootstrap.users.indices where shouldUpdate(bootstrap.users[index]) {
+        bootstrap.users[index] = transform(bootstrap.users[index])
+    }
+    for conversationIndex in bootstrap.conversations.indices {
+        var members = bootstrap.conversations[conversationIndex].members
+        var changed = false
+        for memberIndex in members.indices where shouldUpdate(members[memberIndex]) {
+            members[memberIndex] = transform(members[memberIndex])
+            changed = true
+        }
+        if changed {
+            bootstrap.conversations[conversationIndex] = Conversation(
+                room: bootstrap.conversations[conversationIndex].room,
+                members: members
+            )
+        }
+    }
+}
+
+private extension User {
+    func withRoleDefinition(_ role: Role) -> User {
+        let userRole = UserRole(id: role.id, name: role.name, color: role.color, icon: role.icon, position: role.position)
+        var nextRoles = roles.filter { $0.id != role.id }
+        nextRoles.append(userRole)
+        return withRoles(nextRoles.sorted { $0.position < $1.position })
+    }
+
+    func withoutRole(_ roleID: String) -> User {
+        withRoles(roles.filter { $0.id != roleID })
+    }
+
+    func withRoles(_ roles: [UserRole]) -> User {
+        User(
+            id: id,
+            username: username,
+            createdAt: createdAt,
+            lastSeenAt: lastSeenAt,
+            avatarURL: avatarURL,
+            nameplate: nameplate,
+            roles: roles
+        )
+    }
+}
+
+private extension Role {
+    func withPosition(_ position: Int) -> Role {
+        Role(
+            id: id,
+            name: name,
+            color: color,
+            icon: icon,
+            position: position,
+            displaySeparately: displaySeparately,
+            mentionable: mentionable,
+            isSystem: isSystem,
+            isEveryone: isEveryone,
+            permissions: permissions,
+            createdAt: createdAt
+        )
     }
 }
 

@@ -474,6 +474,34 @@ public struct Role: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+public struct RoleMutation: Codable, Equatable, Sendable {
+    public let name: String
+    public let color: String
+    public let icon: String
+    public let position: Int
+    public let displaySeparately: Bool
+    public let mentionable: Bool
+    public let permissions: RolePermissions
+
+    public init(
+        name: String,
+        color: String = "",
+        icon: String = "",
+        position: Int = 0,
+        displaySeparately: Bool = false,
+        mentionable: Bool = false,
+        permissions: RolePermissions = RolePermissions()
+    ) {
+        self.name = name
+        self.color = color
+        self.icon = icon
+        self.position = position
+        self.displaySeparately = displaySeparately
+        self.mentionable = mentionable
+        self.permissions = permissions
+    }
+}
+
 public struct Emoji: Identifiable, Codable, Equatable, Sendable {
     public let id: String
     public let name: String

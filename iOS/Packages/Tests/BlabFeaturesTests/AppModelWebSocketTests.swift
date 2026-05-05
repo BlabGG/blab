@@ -156,6 +156,58 @@ final class AppModelWebSocketTests: XCTestCase {
         XCTAssertEqual(bootstrap.serverSettings.serverName, "Renamed Server")
     }
 
+    func testRolesReorderedUpdatesUserRoleCopies() async {
+        var bootstrap = PreviewFixtures.bootstrap
+        let adminRole = Role(
+            id: "role_admin",
+            name: "Admin",
+            color: "#e74c3c",
+            position: 1,
+            permissions: RolePermissions(manageRoles: true),
+            createdAt: .distantPast
+        )
+        let modRole = Role(
+            id: "role_mod",
+            name: "Mod",
+            color: "#22c55e",
+            position: 2,
+            createdAt: .distantPast
+        )
+        bootstrap.roles = [
+            Role(id: "role_everyone", name: "@everyone", position: 0, isSystem: true, isEveryone: true, createdAt: .distantPast),
+            adminRole,
+            modRole,
+        ]
+        bootstrap.users = [
+            User(id: "user_1", username: "dan", createdAt: .distantPast),
+            User(
+                id: "user_2",
+                username: "alex",
+                createdAt: .distantPast,
+                roles: [
+                    UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1),
+                    UserRole(id: "role_mod", name: "Mod", color: "#22c55e", position: 2),
+                ]
+            ),
+        ]
+        let (model, globalEvents, _) = makeModel(bootstrap: bootstrap)
+        await model.start()
+        await waitForEventStreams()
+
+        globalEvents.send(.event(.rolesReordered(RolesReorderedPayload(roleIDs: ["role_mod", "role_everyone", "role_admin"]))))
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        guard case .loaded(let updatedBootstrap) = model.bootstrapState,
+              let updatedUser = updatedBootstrap.users.first(where: { $0.id == "user_2" })
+        else {
+            return XCTFail("Expected loaded bootstrap")
+        }
+        XCTAssertEqual(updatedBootstrap.roles.first(where: { $0.id == "role_mod" })?.position, 0)
+        XCTAssertEqual(updatedUser.roles.first(where: { $0.id == "role_mod" })?.position, 0)
+        XCTAssertEqual(updatedUser.roles.first(where: { $0.id == "role_admin" })?.position, 2)
+    }
+
     func testVoiceEventsUpdateParticipantPresence() async {
         let (model, globalEvents, _) = makeModel()
         await model.start()
