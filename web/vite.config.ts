@@ -1,5 +1,5 @@
-/// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, type UserConfig } from 'vite'
+import type { InlineConfig } from 'vitest/node'
 import react from '@vitejs/plugin-react'
 import { reactRouter } from '@react-router/dev/vite'
 
@@ -12,8 +12,7 @@ const rtcProxySecure = process.env.VITE_RTC_PROXY_SECURE
   ? process.env.VITE_RTC_PROXY_SECURE !== 'false'
   : apiProxySecure;
 
-// https://vite.dev/config/
-export default defineConfig({
+const config: UserConfig & { test: InlineConfig } = {
   test: {
     globals: true,
     environment: "jsdom",
@@ -58,4 +57,7 @@ export default defineConfig({
       },
     },
   },
-})
+};
+
+// https://vite.dev/config/
+export default defineConfig(config)
