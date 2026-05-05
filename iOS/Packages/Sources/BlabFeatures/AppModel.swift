@@ -394,6 +394,34 @@ public final class AppModel {
         isLoadingOlderMessages = false
     }
 
+    public func messages(for roomID: String) async throws -> [Message] {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let messages = try await dependencies.serverService.messages(for: roomID, before: nil, server: server)
+        return messages.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    public func sendMessage(_ content: String, to roomID: String) async throws -> Message {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try await dependencies.serverService.sendMessage(content, to: roomID, server: server)
+    }
+
+    public func toggleReaction(emoji: String, messageID: String, in roomID: String) async throws -> [Reaction] {
+        guard let server = selectedServer ?? savedServers.first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let response = try await dependencies.serverService.toggleReaction(
+            emoji: emoji,
+            messageID: messageID,
+            roomID: roomID,
+            server: server
+        )
+        return response.reactions
+    }
+
     public func sendDraft() async {
         let trimmed = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -967,6 +995,38 @@ public final class AppModel {
         Task {
             try? await dependencies.serverService.markRoomRead(
                 roomID: roomID, lastReadMessageID: effectiveLatestID, server: server
+            )
+        }
+    }
+
+    public func markRoomRead(roomID: String, latestMessageID: String?) {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else { return }
+
+        let existingLatestID = bootstrap.readPositions.first(where: { $0.roomID == roomID })?.latestMessageID ?? ""
+        let effectiveLatestID = [latestMessageID, existingLatestID]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .max { extractMsgNumber($0) < extractMsgNumber($1) }
+
+        guard let effectiveLatestID else { return }
+
+        upsertReadPosition(
+            roomID: roomID,
+            lastReadMessageID: effectiveLatestID,
+            latestMessageID: effectiveLatestID,
+            in: &bootstrap
+        )
+        bootstrap.mentionCounts[roomID] = 0
+        bootstrapState = .loaded(bootstrap)
+        updateAppBadge()
+
+        Task {
+            try? await dependencies.serverService.markRoomRead(
+                roomID: roomID,
+                lastReadMessageID: effectiveLatestID,
+                server: server
             )
         }
     }
