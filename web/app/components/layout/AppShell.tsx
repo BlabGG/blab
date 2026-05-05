@@ -89,6 +89,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const setShowAvatarModal = useUIStore((s) => s.setShowAvatarModal);
 
   const leaveVoice = useVoiceStore((s) => s.leaveVoice);
+  const voiceRoom = useVoiceStore((s) => s.voiceRoom);
 
   const layoutRef = useRef<HTMLDivElement>(null);
 
@@ -107,6 +108,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     currentRoute?.type === "dm"
       ? conversations.find((c) => c.room.id === currentRoomId)?.room ?? null
       : rooms.find((r) => r.id === currentRoomId) ?? null;
+  const currentUsername = user?.username ?? "";
   useTabTitle({ currentRoom, conversations, userId: user?.id ?? "" });
 
   const mobileSidebarWidth = 320;
@@ -173,6 +175,24 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     }
   }, [api, navigate, params.serverId, user]);
 
+  const handleLeaveVoice = useCallback(async () => {
+    const leavingRoom = voiceRoom;
+    if (leavingRoom && currentUsername) {
+      useServerStore.getState().removeVoiceParticipant(leavingRoom.id, currentUsername);
+    }
+
+    const isViewingVoiceRoom = currentRoute?.type === "channel" && currentRoom?.type === "voice";
+    if (isViewingVoiceRoom) {
+      useVoiceStore.getState().suppressAutoJoin(currentRoom.id);
+      const leavePromise = leaveVoice();
+      navigate(`/servers/${params.serverId}`);
+      await leavePromise;
+      return;
+    }
+
+    await leaveVoice();
+  }, [currentRoom, currentRoute, currentUsername, leaveVoice, navigate, params.serverId, voiceRoom]);
+
   const assignableCategories = categories.filter((c) => !c.isSystem);
 
   if (!user) return null;
@@ -193,7 +213,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         currentRoomId={currentRoomId}
         onSelectRoom={navigateToRoom}
         onOpenSettings={permissions.manageChannels ? handleOpenSettings : undefined}
-        onLeaveVoice={leaveVoice}
+        onLeaveVoice={handleLeaveVoice}
         onOpenCategorySettings={handleOpenCategorySettings}
         api={api}
       />
