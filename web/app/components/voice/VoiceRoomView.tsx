@@ -1,5 +1,6 @@
 import type { Room } from "../../types";
 import { useVoiceStore } from "../../stores/voiceStore";
+import { useVoiceSessionActive } from "./VoiceSessionContext";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
 import RoomHeader from "../shared/RoomHeader";
@@ -11,8 +12,14 @@ interface Props {
 }
 
 export default function VoiceRoomView({ room, onLeave }: Props) {
+  const voiceRoom = useVoiceStore((s) => s.voiceRoom);
+  const voiceToken = useVoiceStore((s) => s.token);
+  const voiceWsUrl = useVoiceStore((s) => s.wsUrl);
   const connecting = useVoiceStore((s) => s.connecting);
   const error = useVoiceStore((s) => s.error);
+  const isVoiceSessionActive = useVoiceSessionActive();
+  const hasActiveVoiceContext =
+    isVoiceSessionActive && voiceRoom?.id === room.id && Boolean(voiceToken && voiceWsUrl);
 
   if (error) {
     return (
@@ -23,7 +30,7 @@ export default function VoiceRoomView({ room, onLeave }: Props) {
     );
   }
 
-  if (connecting) {
+  if (connecting || !hasActiveVoiceContext) {
     return (
       <div style={styles.center}>
         <p>Connecting to voice...</p>
