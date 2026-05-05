@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -101,16 +102,43 @@ func (h *EmojiHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key := fmt.Sprintf("emojis/%s_%d%s", name, time.Now().UnixNano(), ext)
-	if err := h.storage.Save(r.Context(), key, data, detected); err != nil {
-		slog.Error("emoji upload: storage save", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
+	baseKey := path.Join("emojis", fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
+	key := ""
+	if detected == "image/gif" {
+		key = path.Join(baseKey, "original"+ext)
+		if err := h.storage.Save(r.Context(), key, data, detected); err != nil {
+			slog.Error("emoji upload: storage save", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+	} else {
+		src, _, err := decodeUploadedRasterImage(data, detected)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "failed to decode emoji file")
+			return
+		}
+		bounds := src.Bounds()
+		if bounds.Dx() > 1024 || bounds.Dy() > 1024 {
+			writeError(w, http.StatusBadRequest, "emoji image too large (max 1024x1024)")
+			return
+		}
+		variantSet, err := buildOptimizedImageVariants(baseKey, src, emojiVariantSpecs, "64")
+		if err != nil {
+			slog.Error("emoji upload: encode variants", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if err := saveImageVariants(r.Context(), h.storage, variantSet.Variants); err != nil {
+			slog.Error("emoji upload: storage save", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		key = variantSet.DefaultKey
 	}
 
 	emoji, err := h.emojis.Create(name, key)
 	if err != nil {
-		_ = h.storage.Delete(r.Context(), key)
+		deleteImageFamily(r.Context(), h.storage, key)
 		if err == store.ErrConflict {
 			writeError(w, http.StatusConflict, "emoji name already exists")
 			return
@@ -159,7 +187,7 @@ func (h *EmojiHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = h.storage.Delete(r.Context(), existing.ImagePath)
+	deleteImageFamily(r.Context(), h.storage, existing.ImagePath)
 	go h.globalHub.Broadcast(hub.Event{Type: "emoji_deleted", Payload: map[string]string{"emojiId": id}})
 	w.WriteHeader(http.StatusNoContent)
 }
