@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useServerStore } from "../stores/serverStore";
 import { useVoiceStore } from "../stores/voiceStore";
@@ -6,8 +6,8 @@ import type { ScopedApi } from "../services/api/client";
 import type { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import type { User } from "../types";
 import { logError } from "../utils/logger";
-import TextRoomView from "../components/messages/TextRoomView";
-import VoiceRoomView from "../components/voice/VoiceRoomView";
+const TextRoomView = lazy(() => import("../components/messages/TextRoomView"));
+const VoiceRoomView = lazy(() => import("../components/voice/VoiceRoomView"));
 
 export default function ChannelRoute() {
   const navigate = useNavigate();
@@ -46,15 +46,21 @@ export default function ChannelRoute() {
 
   if (room.type === "voice") {
     return (
-      <VoiceRoomView
-        room={room}
-        onLeave={() => {
-          useVoiceStore.getState().leaveVoice();
-          navigate(`/servers/${params.serverId}`);
-        }}
-      />
+      <Suspense fallback={null}>
+        <VoiceRoomView
+          room={room}
+          onLeave={() => {
+            useVoiceStore.getState().leaveVoice();
+            navigate(`/servers/${params.serverId}`);
+          }}
+        />
+      </Suspense>
     );
   }
 
-  return <TextRoomView room={room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} />;
+  return (
+    <Suspense fallback={null}>
+      <TextRoomView room={room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} />
+    </Suspense>
+  );
 }

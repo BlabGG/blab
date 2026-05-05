@@ -1,11 +1,11 @@
-import { useCallback } from "react";
+import { lazy, Suspense, useCallback } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useServerStore } from "../stores/serverStore";
 import type { ScopedApi } from "../services/api/client";
 import type { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import type { User } from "../types";
 import { logError } from "../utils/logger";
-import TextRoomView from "../components/messages/TextRoomView";
+const TextRoomView = lazy(() => import("../components/messages/TextRoomView"));
 
 export default function DMRoute() {
   const navigate = useNavigate();
@@ -32,5 +32,9 @@ export default function DMRoute() {
 
   if (!conversation) return null;
 
-  return <TextRoomView room={conversation.room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} conversation={conversation} />;
+  return (
+    <Suspense fallback={null}>
+      <TextRoomView room={conversation.room} api={api} currentUserId={currentUserId} onSendMessage={handleSendMessage} onChannelClick={handleChannelClick} conversation={conversation} />
+    </Suspense>
+  );
 }
