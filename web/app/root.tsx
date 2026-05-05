@@ -1,5 +1,4 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
-import "@livekit/components-styles";
 import "./styles/global.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {

@@ -1,22 +1,19 @@
-import { useEffect, useRef } from "react";
-import { Outlet, redirect, useNavigate } from "react-router";
+import { lazy, Suspense } from "react";
+import { redirect, useNavigate } from "react-router";
 import type { Route } from "./+types/servers.$serverId";
-import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
-import { AudioPresets } from "livekit-client";
 import { useMultiServerStore } from "../stores/multiServerStore";
 import { useServerStore } from "../stores/serverStore";
-import { useVoiceStore } from "../stores/voiceStore";
-import { useUIStore } from "../stores/uiStore";
 import { ServerApiClient, ServerNetworkError, createScopedApi } from "../services/api/client";
 import type { ScopedApi } from "../services/api/client";
 import { GlobalEventsService } from "../services/websocket/GlobalEventsService";
-import { ServerEventsManager } from "../services/websocket/ServerEventsManager";
-import AppShell from "../components/layout/AppShell";
 import AddServerModal from "../components/auth/AddServerModal";
-import ErrorBoundary from "../components/shared/ErrorBoundary";
-import VoiceOutputMuteSync from "../components/voice/VoiceOutputMuteSync";
-import { logError } from "../utils/logger";
 import { decodeServerUrl } from "../utils/serverUrl";
+
+const AuthenticatedServerApp = lazy(() => import("../components/server/AuthenticatedServerApp"));
+
+type ServerRouteLoaderData =
+  | { kind: "auth"; serverUrl: string }
+  | { kind: "unauth"; serverUrl: string; returnPath: string };
 
 function isSafeInternalPath(path: string): boolean {
   if (!path.startsWith("/")) return false;
@@ -40,17 +37,8 @@ function getReturnPath(request?: Request): string {
   return "/";
 }
 
-function redirectToAddServerWithReturn(serverId: string, request?: Request) {
-  const params = new URLSearchParams();
-  params.set("server", serverId);
-  params.set("redirect", getReturnPath(request));
-  return redirect(`/add-server?${params.toString()}`);
-}
-
-// Module-level refs for cleanup across navigations
 let activeEventsService: GlobalEventsService | null = null;
 let activeApi: ScopedApi | null = null;
-let eventsManager: ServerEventsManager | null = null;
 
 function isUnauthorizedError(err: unknown): boolean {
   return err instanceof Error && err.message.startsWith("API error 401:");
@@ -115,7 +103,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
   const server = multiStore.servers.find((s) => s.url === serverUrl);
 
   if (!server || !server.token) {
-    return redirectToAddServerWithReturn(serverId!, request);
+    return { kind: "unauth", serverUrl, returnPath: getReturnPath(request) } satisfies ServerRouteLoaderData;
   }
 
   // Switch active server in multi-server store
@@ -143,7 +131,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     const exchangedToken = await exchangeTokenFromCookie(serverUrl);
     if (!exchangedToken) {
       multiStore.updateServer(serverUrl, { token: "" });
-      return redirectToAddServerWithReturn(serverId!, request);
+      return { kind: "unauth", serverUrl, returnPath: getReturnPath(request) } satisfies ServerRouteLoaderData;
     }
 
     token = exchangedToken;
@@ -156,7 +144,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     } catch (retryErr) {
       if (isUnauthorizedError(retryErr)) {
         multiStore.updateServer(serverUrl, { token: "" });
-        return redirectToAddServerWithReturn(serverId!, request);
+        return { kind: "unauth", serverUrl, returnPath: getReturnPath(request) } satisfies ServerRouteLoaderData;
       }
       throw retryErr;
     }
@@ -222,100 +210,47 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     }),
   );
 
-  return { serverUrl, serverName: serverSettings.serverName };
+  return { kind: "auth", serverUrl } satisfies ServerRouteLoaderData;
 }
 
-export default function ServerLayout({ loaderData }: Route.ComponentProps) {
-  const { serverUrl } = loaderData;
+type UnauthenticatedServerAccessProps = Omit<Extract<ServerRouteLoaderData, { kind: "unauth" }>, "kind">;
+
+function UnauthenticatedServerAccess({ serverUrl, returnPath }: UnauthenticatedServerAccessProps) {
   const navigate = useNavigate();
-
-  const voiceRoom = useVoiceStore((s) => s.voiceRoom);
-  const voiceToken = useVoiceStore((s) => s.token);
-  const voiceWsUrl = useVoiceStore((s) => s.wsUrl);
-  const handleDisconnected = useVoiceStore((s) => s.handleDisconnected);
-
-  const showAddServer = useUIStore((s) => s.showAddServer);
-  const setShowAddServer = useUIStore((s) => s.setShowAddServer);
-
   const servers = useMultiServerStore((s) => s.servers);
-  const setServerUnread = useMultiServerStore((s) => s.setServerUnread);
-
-  // Background events manager for inactive servers
-  const eventsManagerRef = useRef(eventsManager);
-  const activeServerUrl = useMultiServerStore((s) => s.activeServerUrl);
-
-  useEffect(() => {
-    if (!eventsManagerRef.current) {
-      eventsManagerRef.current = new ServerEventsManager((url, hasUnread) => {
-        setServerUnread(url, hasUnread);
-      });
-      eventsManager = eventsManagerRef.current;
-    }
-    eventsManagerRef.current.sync(servers, activeServerUrl);
-  }, [servers, activeServerUrl, setServerUnread]);
-
-  // Voice participants polling (30s fallback)
-  useEffect(() => {
-    const api = activeApi;
-    if (!api) return;
-    const id = setInterval(async () => {
-      const rooms = useServerStore.getState().rooms.filter((r) => r.type === "voice");
-      for (const r of rooms) {
-        try {
-          const parts = await api.listParticipants(r.id);
-          useServerStore.getState().setVoiceParticipants(r.id, parts);
-        } catch { /* ignore */ }
-      }
-    }, 30000);
-    return () => clearInterval(id);
-  }, [serverUrl]);
-
-
-  const handleLogout = () => {
-    const api = activeApi;
-    if (api) {
-      api.logout().catch((e) => logError("Server.logout", e));
-    }
-    activeEventsService?.destroy();
-    activeEventsService = null;
-    activeApi = null;
-    useMultiServerStore.getState().removeServer(serverUrl);
-    useServerStore.getState().teardown();
-    useVoiceStore.getState().leaveVoice();
-    navigate("/");
-  };
-
-  const handleAddServer = () => setShowAddServer(true);
-
-  const audioPreset =
-    voiceRoom?.audioQuality === "low"
-      ? AudioPresets.speech
-      : voiceRoom?.audioQuality === "high"
-        ? AudioPresets.musicHighQuality
-        : AudioPresets.music;
 
   return (
-    <LiveKitRoom
-      serverUrl={voiceWsUrl ?? undefined}
-      token={voiceToken ?? undefined}
-      connect={!!voiceToken && !!voiceWsUrl}
-      audio={true}
-      video={false}
-      options={{ webAudioMix: true, publishDefaults: { audioPreset } }}
-      style={{ display: "contents" }}
-      onDisconnected={handleDisconnected}
-      onError={(err) => console.error("[LiveKit] error:", err)}
-    >
-      <RoomAudioRenderer />
-      <VoiceOutputMuteSync />
-      <ErrorBoundary>
-        <AppShell onLogout={handleLogout} onAddServer={handleAddServer} api={activeApi!}>
-          <Outlet context={{ api: activeApi!, serverUrl, eventsService: activeEventsService }} />
-        </AppShell>
-      </ErrorBoundary>
-      {showAddServer && (
-        <AddServerModal onClose={() => setShowAddServer(false)} />
-      )}
-    </LiveKitRoom>
+    <AddServerModal
+      onClose={() => {
+        if (servers.length > 0) navigate("/");
+      }}
+      isInitial={servers.length === 0}
+      initialServerUrl={serverUrl}
+      returnPath={returnPath}
+    />
+  );
+}
+
+export default function ServerRoute({ loaderData }: Route.ComponentProps) {
+  const data = loaderData as ServerRouteLoaderData;
+
+  if (data.kind === "unauth") {
+    return <UnauthenticatedServerAccess serverUrl={data.serverUrl} returnPath={data.returnPath} />;
+  }
+
+  if (!activeApi) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <AuthenticatedServerApp
+        serverUrl={data.serverUrl}
+        api={activeApi}
+        eventsService={activeEventsService}
+        onClearActiveServer={() => {
+          activeEventsService = null;
+          activeApi = null;
+        }}
+      />
+    </Suspense>
   );
 }

@@ -5,6 +5,9 @@ import { useMultiServerStore } from "./stores/multiServerStore";
 import { useUIStore } from "./stores/uiStore";
 
 if ("serviceWorker" in navigator) {
+  const hadServiceWorkerController = !!navigator.serviceWorker.controller;
+  let reloadingForServiceWorkerUpdate = false;
+
   navigator.serviceWorker
     .register("/sw.js")
     .then((registration) => {
@@ -38,6 +41,8 @@ if ("serviceWorker" in navigator) {
       });
 
       navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadServiceWorkerController || reloadingForServiceWorkerUpdate) return;
+        reloadingForServiceWorkerUpdate = true;
         window.location.reload();
       });
 
