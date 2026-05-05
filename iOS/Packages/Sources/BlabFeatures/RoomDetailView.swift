@@ -10,7 +10,7 @@ struct RoomDetailView: View {
         if let room = model.selectedRoom, room.type == .voice {
             VoiceRoomView(model: model, room: room)
                 .navigationTitle(model.displayName(for: room))
-        } else if model.selectedRoom != nil {
+        } else if let room = model.selectedRoom {
             VStack(spacing: 0) {
                 MessageListView(model: model)
                 MessageComposerView(model: model)
@@ -18,13 +18,20 @@ struct RoomDetailView: View {
             .messageRoomNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    MessageRoomTitlePill(
-                        title: messageRoomTitle,
-                        avatarUser: singleDMParticipant,
-                        showsHashtag: model.selectedRoom?.type == .text,
-                        statusText: messageRoomStatusText,
-                        isOnline: messageRoomHasOnlinePresence
-                    )
+                    Button {
+                        model.presentedSheet = .roomDetails(roomID: room.id)
+                    } label: {
+                        MessageRoomTitlePill(
+                            title: messageRoomTitle,
+                            avatarUser: singleDMParticipant,
+                            showsHashtag: room.type == .text,
+                            statusText: messageRoomStatusText,
+                            isOnline: messageRoomHasOnlinePresence
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens room details")
+                    .accessibilityIdentifier("message-room-title-pill")
                 }
                 if let conversation = model.selectedConversation {
                     ToolbarItem(placement: .primaryAction) {

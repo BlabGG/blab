@@ -82,6 +82,46 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.canDeleteMessage(otherMessage))
     }
 
+    func testRoomEditingRequiresManageChannelsPermissionAndSkipsDMs() async {
+        let restrictedModel = AppModel(dependencies: .localScaffold(environment: .preview))
+        await restrictedModel.start()
+
+        guard let restrictedRoom = restrictedModel.room(withID: "room_general") else {
+            return XCTFail("Expected preview room")
+        }
+        XCTAssertFalse(restrictedModel.canEditRoom(restrictedRoom))
+
+        let server = PreviewFixtures.savedServer
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.user = User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            roles: [UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1)]
+        )
+        let adminModel = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+        await adminModel.start()
+
+        guard let editableRoom = adminModel.room(withID: "room_general"),
+              let dmRoom = adminModel.room(withID: "room_dm_1")
+        else {
+            return XCTFail("Expected preview rooms")
+        }
+
+        XCTAssertTrue(adminModel.canEditRoom(editableRoom))
+        XCTAssertFalse(adminModel.canEditRoom(dmRoom))
+    }
+
     func testDeleteMessageRemovesItFromTimeline() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()
