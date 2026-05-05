@@ -95,6 +95,36 @@ public struct BlabAPI: Sendable {
         try await client.request(.get, path: "/roles")
     }
 
+    public func createRole(_ mutation: RoleMutation) async throws -> Role {
+        try await client.request(.post, path: "/roles", body: mutation)
+    }
+
+    public func updateRole(roleID: String, mutation: RoleMutation) async throws -> Role {
+        try await client.request(.patch, path: "/roles/\(roleID)", body: mutation)
+    }
+
+    public func deleteRole(roleID: String) async throws {
+        try await client.requestVoid(.delete, path: "/roles/\(roleID)")
+    }
+
+    public func reorderRoles(roleIDs: [String]) async throws {
+        let body = ReorderRolesBody(roleIds: roleIDs)
+        try await client.requestVoid(.put, path: "/roles/order", body: body)
+    }
+
+    public func listRoleMembers(roleID: String) async throws -> [String] {
+        try await client.request(.get, path: "/roles/\(roleID)/members")
+    }
+
+    public func addRoleMember(roleID: String, userID: String) async throws {
+        let body = RoleMemberBody(userId: userID)
+        try await client.requestVoid(.post, path: "/roles/\(roleID)/members", body: body)
+    }
+
+    public func removeRoleMember(roleID: String, userID: String) async throws {
+        try await client.requestVoid(.delete, path: "/roles/\(roleID)/members/\(userID)")
+    }
+
     public func listEmojis() async throws -> [Emoji] {
         try await client.request(.get, path: "/emojis")
     }
@@ -290,6 +320,14 @@ private struct ReorderCategoriesBody: Encodable, Sendable {
 
 private struct ReorderRoomsBody: Encodable, Sendable {
     let roomIDs: [String]
+}
+
+private struct ReorderRolesBody: Encodable, Sendable {
+    let roleIds: [String]
+}
+
+private struct RoleMemberBody: Encodable, Sendable {
+    let userId: String
 }
 
 private struct FindOrCreateConversationBody: Encodable, Sendable {

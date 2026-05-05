@@ -50,13 +50,20 @@ public struct AppRootView: View {
 
     @ViewBuilder
     private var serverManagementMenu: some View {
-        if model.canManageChannels || model.canManageServerSettings {
+        if model.canManageChannels || model.canManageServerSettings || model.canManageRoles {
             Menu {
                 if model.canManageServerSettings {
                     Button {
                         model.presentedSheet = .serverSettings
                     } label: {
                         Label("Server Settings", systemImage: "gearshape")
+                    }
+                }
+                if model.canManageRoles {
+                    Button {
+                        model.presentedSheet = .rolesSettings
+                    } label: {
+                        Label("Roles", systemImage: "person.badge.shield.checkmark")
                     }
                 }
                 if model.canManageChannels {
@@ -92,6 +99,8 @@ public struct AppRootView: View {
                 RoomDetailsSheetView(model: model, roomID: roomID)
             case .serverSettings:
                 ServerSettingsView(model: model)
+            case .rolesSettings:
+                RolesManagementView(model: model)
             case .createCategory:
                 CategoryEditorView(model: model, mode: .create)
             case .createChannel(let categoryID):

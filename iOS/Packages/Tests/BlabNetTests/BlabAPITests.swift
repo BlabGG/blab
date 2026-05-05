@@ -300,6 +300,83 @@ struct BlabAPITests {
         #expect(room.categoryID == "cat_a")
     }
 
+    @Test("role admin endpoints send expected requests")
+    func roleAdminEndpoints() async throws {
+        StubURLProtocol.registerHandler(path: "/api/roles") { request in
+            let path = request.url!.path
+            let method = request.httpMethod ?? ""
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            let response: HTTPURLResponse
+            let data: Data
+
+            switch (method, path) {
+            case ("POST", "/api/roles"):
+                #expect(body.contains(#""name":"Mods""#))
+                #expect(body.contains(##""color":"#22c55e""##))
+                #expect(body.contains(#""manageMessages":true"#))
+                response = HTTPURLResponse(url: request.url!, statusCode: 201, httpVersion: nil, headerFields: nil)!
+                data = ##"{"id":"role_mods","name":"Mods","color":"#22c55e","icon":"M","position":2,"displaySeparately":true,"mentionable":true,"isSystem":false,"isEveryone":false,"permissions":{"manageChannels":false,"manageServerSettings":false,"manageRoles":false,"manageMessages":true,"manageEmojis":false},"createdAt":"\##(stubDate)"}"##.data(using: .utf8)!
+            case ("PATCH", "/api/roles/role_mods"):
+                #expect(body.contains(#""name":"Moderators""#))
+                #expect(body.contains(#""mentionable":false"#))
+                response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                data = ##"{"id":"role_mods","name":"Moderators","color":"#3b82f6","icon":"*","position":2,"displaySeparately":false,"mentionable":false,"isSystem":false,"isEveryone":false,"permissions":{"manageChannels":true,"manageServerSettings":false,"manageRoles":false,"manageMessages":true,"manageEmojis":false},"createdAt":"\##(stubDate)"}"##.data(using: .utf8)!
+            case ("PUT", "/api/roles/order"):
+                #expect(body.contains(#""roleIds":["role_everyone","role_mods"]"#))
+                response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+                data = Data()
+            case ("GET", "/api/roles/role_mods/members"):
+                response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                data = #"["user_2"]"#.data(using: .utf8)!
+            case ("POST", "/api/roles/role_mods/members"):
+                #expect(body.contains(#""userId":"user_3""#))
+                response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+                data = Data()
+            case ("DELETE", "/api/roles/role_mods/members/user_3"), ("DELETE", "/api/roles/role_mods"):
+                response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+                data = Data()
+            default:
+                response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!
+                data = "unexpected role request: \(method) \(path)".data(using: .utf8)!
+            }
+            return (data, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let created = try await api.createRole(RoleMutation(
+            name: "Mods",
+            color: "#22c55e",
+            icon: "M",
+            position: 2,
+            displaySeparately: true,
+            mentionable: true,
+            permissions: RolePermissions(manageMessages: true)
+        ))
+        let updated = try await api.updateRole(roleID: created.id, mutation: RoleMutation(
+            name: "Moderators",
+            color: "#3b82f6",
+            icon: "*",
+            position: 2,
+            permissions: RolePermissions(manageChannels: true, manageMessages: true)
+        ))
+        try await api.reorderRoles(roleIDs: ["role_everyone", "role_mods"])
+        let members = try await api.listRoleMembers(roleID: "role_mods")
+        try await api.addRoleMember(roleID: "role_mods", userID: "user_3")
+        try await api.removeRoleMember(roleID: "role_mods", userID: "user_3")
+        try await api.deleteRole(roleID: "role_mods")
+
+        #expect(created.id == "role_mods")
+        #expect(updated.name == "Moderators")
+        #expect(updated.permissions.manageChannels)
+        #expect(members == ["user_2"])
+    }
+
     @Test("server banner upload posts multipart data and decodes banner URL")
     func serverBannerUpload() async throws {
         StubURLProtocol.registerHandler(path: "/api/server-settings/banner") { request in

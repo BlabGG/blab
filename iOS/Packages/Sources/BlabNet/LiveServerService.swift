@@ -74,6 +74,41 @@ public struct LiveServerService: ServerService {
         try await api.reorderRooms(roomIDs: roomIDs)
     }
 
+    public func createRole(_ mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.createRole(mutation)
+    }
+
+    public func updateRole(roleID: String, mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.updateRole(roleID: roleID, mutation: mutation)
+    }
+
+    public func deleteRole(roleID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.deleteRole(roleID: roleID)
+    }
+
+    public func reorderRoles(roleIDs: [String], server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.reorderRoles(roleIDs: roleIDs)
+    }
+
+    public func listRoleMembers(roleID: String, server: SavedServer) async throws -> [String] {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.listRoleMembers(roleID: roleID)
+    }
+
+    public func addRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.addRoleMember(roleID: roleID, userID: userID)
+    }
+
+    public func removeRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.removeRoleMember(roleID: roleID, userID: userID)
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         return try await api.listMessages(roomID: roomID, before: before)

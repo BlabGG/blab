@@ -115,10 +115,11 @@ public enum AppRoute: Hashable, Sendable {
     case room(serverID: String, roomID: String)
 }
 
-public enum AppSheet: Identifiable, Hashable, Sendable {
-    case roomDetails(roomID: String)
-    case serverSettings
-    case createCategory
+    public enum AppSheet: Identifiable, Hashable, Sendable {
+        case roomDetails(roomID: String)
+        case serverSettings
+        case rolesSettings
+        case createCategory
     case createChannel(categoryID: String?)
     case categorySettings(categoryID: String)
     case channelSettings(roomID: String)

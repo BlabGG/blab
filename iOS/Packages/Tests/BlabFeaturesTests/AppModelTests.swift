@@ -122,6 +122,74 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(adminModel.canEditRoom(dmRoom))
     }
 
+    func testRoleManagementCreatesUpdatesReordersMembersAndDeletesRoles() async throws {
+        let restrictedModel = AppModel(dependencies: .localScaffold(environment: .preview))
+        await restrictedModel.start()
+        XCTAssertFalse(restrictedModel.canManageRoles)
+
+        let server = PreviewFixtures.savedServer
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.user = User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            roles: [UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1)]
+        )
+        let adminModel = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+        await adminModel.start()
+        XCTAssertTrue(adminModel.canManageRoles)
+
+        let created = try await adminModel.createRole(named: "Moderators")
+        XCTAssertEqual(adminModel.role(withID: created.id)?.name, "Moderators")
+
+        let updated = try await adminModel.updateRole(
+            roleID: created.id,
+            mutation: RoleMutation(
+                name: "Mods",
+                color: "#22c55e",
+                icon: "M",
+                position: created.position,
+                displaySeparately: true,
+                mentionable: true,
+                permissions: RolePermissions(manageMessages: true)
+            )
+        )
+        XCTAssertEqual(updated.name, "Mods")
+        XCTAssertEqual(adminModel.role(withID: created.id)?.color, "#22c55e")
+        XCTAssertTrue(adminModel.role(withID: created.id)?.permissions.manageMessages == true)
+
+        try await adminModel.addRoleMember(roleID: created.id, userID: "user_2")
+        XCTAssertTrue(adminModel.currentServerUsers.first { $0.id == "user_2" }?.roles.contains(where: { $0.id == created.id }) == true)
+        let roleMembers = try await adminModel.listRoleMembers(roleID: created.id)
+        XCTAssertTrue(roleMembers.contains("user_2"))
+
+        let source = adminModel.selectedBootstrap?.roles
+            .sorted { $0.position < $1.position }
+            .firstIndex { $0.id == created.id }
+        XCTAssertNotNil(source)
+        if let source {
+            await adminModel.moveRoles(fromOffsets: IndexSet(integer: source), toOffset: 1)
+        }
+        XCTAssertEqual(adminModel.role(withID: created.id)?.position, 1)
+        XCTAssertEqual(adminModel.currentServerUsers.first { $0.id == "user_2" }?.roles.first { $0.id == created.id }?.position, 1)
+
+        try await adminModel.removeRoleMember(roleID: created.id, userID: "user_2")
+        XCTAssertFalse(adminModel.currentServerUsers.first { $0.id == "user_2" }?.roles.contains(where: { $0.id == created.id }) == true)
+
+        try await adminModel.deleteRole(roleID: created.id)
+        XCTAssertNil(adminModel.role(withID: created.id))
+    }
+
     func testDeleteMessageRemovesItFromTimeline() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()

@@ -24,6 +24,13 @@ public protocol ServerService: Sendable {
     func updateRoom(roomID: String, name: String, audioQuality: String?, categoryID: String?, server: SavedServer) async throws -> Room
     func deleteRoom(roomID: String, server: SavedServer) async throws
     func reorderRooms(roomIDs: [String], server: SavedServer) async throws
+    func createRole(_ mutation: RoleMutation, server: SavedServer) async throws -> Role
+    func updateRole(roleID: String, mutation: RoleMutation, server: SavedServer) async throws -> Role
+    func deleteRole(roleID: String, server: SavedServer) async throws
+    func reorderRoles(roleIDs: [String], server: SavedServer) async throws
+    func listRoleMembers(roleID: String, server: SavedServer) async throws -> [String]
+    func addRoleMember(roleID: String, userID: String, server: SavedServer) async throws
+    func removeRoleMember(roleID: String, userID: String, server: SavedServer) async throws
     func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message]
     func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
     func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation
@@ -95,6 +102,34 @@ public extension ServerService {
     }
 
     func reorderRooms(roomIDs: [String], server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func createRole(_ mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func updateRole(roleID: String, mutation: RoleMutation, server: SavedServer) async throws -> Role {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func deleteRole(roleID: String, server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func reorderRoles(roleIDs: [String], server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func listRoleMembers(roleID: String, server: SavedServer) async throws -> [String] {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func addRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func removeRoleMember(roleID: String, userID: String, server: SavedServer) async throws {
         throw CocoaError(.featureUnsupported)
     }
 
