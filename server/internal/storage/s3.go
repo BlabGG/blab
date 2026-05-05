@@ -57,10 +57,11 @@ func NewS3(cfg S3Config) *S3 {
 
 func (s *S3) Save(ctx context.Context, key string, data []byte, contentType string) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:      aws.String(s.bucket),
-		Key:         aws.String(s.keyPrefix + key),
-		Body:        bytes.NewReader(data),
-		ContentType: aws.String(contentType),
+		Bucket:       aws.String(s.bucket),
+		Key:          aws.String(s.keyPrefix + key),
+		Body:         bytes.NewReader(data),
+		ContentType:  aws.String(contentType),
+		CacheControl: aws.String(CacheControlForKey(key)),
 	})
 	return err
 }
