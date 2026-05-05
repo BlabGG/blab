@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import type { Permissions } from "../../stores/serverStore";
+import { responsiveImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   serverName: string;
@@ -25,6 +26,9 @@ export default function ServerMenu({
 }: Props) {
   const [show, setShow] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const bannerImageAttrs = serverBannerUrl
+    ? responsiveImageVariantAttrs(serverBannerUrl, [320, 640, 960, 1280], "260px", 640)
+    : null;
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -46,7 +50,14 @@ export default function ServerMenu({
     >
       {serverBannerUrl && (
         <>
-          <img src={serverBannerUrl} alt="" style={styles.bannerImage} />
+          <img
+            {...bannerImageAttrs!}
+            alt=""
+            style={styles.bannerImage}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
           <div style={styles.bannerShade} />
         </>
       )}

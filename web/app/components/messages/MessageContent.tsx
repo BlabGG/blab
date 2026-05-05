@@ -9,6 +9,7 @@ import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { remarkMentions } from "../../utils/remarkMentions";
 import { remarkCustomEmojis } from "../../utils/remarkCustomEmojis";
 import { remarkLineBreaks } from "../../utils/remarkLineBreaks";
+import { fixedImageVariantAttrs, responsiveImageVariantAttrs } from "../../utils/imageVariants";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
@@ -153,12 +154,14 @@ export default function MessageContent({
       if (!url) {
         return <>{props.children as React.ReactNode}</>;
       }
+      const imageAttrs = fixedImageVariantAttrs(url, 20, [64]);
       return (
         <img
-          src={url}
+          {...imageAttrs}
           alt={`:${name}:`}
           title={`:${name}:`}
           style={styles.customEmoji}
+          decoding="async"
         />
       );
     },
@@ -240,9 +243,21 @@ export default function MessageContent({
       {imageUrls.map((url, i) => {
         if (embeddedSoFar >= embedCount) return null;
         embeddedSoFar++;
+        const imageAttrs = responsiveImageVariantAttrs(
+          url,
+          [320, 640, 960, 1280],
+          "(max-width: 480px) calc(100vw - 48px), 400px",
+          640,
+        );
         return (
           <a key={`img-${i}`} href={url} target="_blank" rel="noopener noreferrer">
-            <img src={url} alt="" style={styles.image} loading="lazy" />
+            <img
+              {...imageAttrs}
+              alt=""
+              style={styles.image}
+              loading="lazy"
+              decoding="async"
+            />
           </a>
         );
       })}

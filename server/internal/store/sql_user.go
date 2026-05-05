@@ -26,6 +26,19 @@ func (s *userStore) avatarURL(path sql.NullString) string {
 	return ""
 }
 
+func (s *userStore) hydrateUser(u *model.User, lastSeen sql.NullTime, avatarPath, nameplate sql.NullString) {
+	if lastSeen.Valid {
+		u.LastSeenAt = &lastSeen.Time
+	}
+	if avatarPath.Valid {
+		u.AvatarPath = avatarPath.String
+	}
+	if nameplate.Valid {
+		u.Nameplate = nameplate.String
+	}
+	u.AvatarURL = s.avatarURL(avatarPath)
+}
+
 func (s *userStore) Create(username, passwordHash string) (*model.User, error) {
 	id, err := s.d.nextID(s.d, "user_seq", "user")
 	if err != nil {
@@ -70,9 +83,7 @@ func (s *userStore) GetByUsername(username string) (*model.User, string, error) 
 	if err != nil {
 		return nil, "", fmt.Errorf("query user: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, hash, nil
 }
 
@@ -92,9 +103,7 @@ func (s *userStore) GetByID(id string) (*model.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query user: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, nil
 }
 
@@ -125,9 +134,7 @@ func (s *userStore) GetByIDs(ids []string) ([]*model.User, error) {
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	if users == nil {
@@ -165,9 +172,7 @@ func (s *userStore) GetSession(token string) (*model.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query session: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, nil
 }
 
@@ -210,9 +215,7 @@ func (s *userStore) ListAll() ([]*model.User, error) {
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	return users, rows.Err()
@@ -241,27 +244,51 @@ func (s *userStore) ListPaginated(limit, offset int) ([]*model.User, int, error)
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, 0, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	return users, total, rows.Err()
 }
 
-func (s *userStore) SetAvatarPath(userID, avatarPath string) error {
+func (s *userStore) SetAvatarPath(userID, avatarPath string) (string, error) {
 	var val interface{}
 	if avatarPath != "" {
 		val = avatarPath
 	}
-	filt, fArgs := s.d.serverFilter()
-	args := append([]interface{}{val}, fArgs...)
-	args = append(args, userID)
-	_, err := s.d.Exec("UPDATE users SET avatar_path = ? WHERE "+filt+"id = ?", args...)
+
+	tx, err := s.d.Begin()
 	if err != nil {
-		return fmt.Errorf("set avatar path: %w", err)
+		return "", fmt.Errorf("begin set avatar path: %w", err)
 	}
-	return nil
+	defer tx.Rollback()
+
+	var previous sql.NullString
+	filt, fArgs := s.d.serverFilter()
+	selectArgs := append(fArgs, userID)
+	if s.d.Dialect == DialectMySQL {
+		err = tx.QueryRow("SELECT avatar_path FROM users WHERE "+filt+"id = ? FOR UPDATE", selectArgs...).Scan(&previous)
+	} else {
+		err = tx.QueryRow("UPDATE users SET avatar_path = avatar_path WHERE "+filt+"id = ? RETURNING avatar_path", selectArgs...).Scan(&previous)
+	}
+	if err == sql.ErrNoRows {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("load avatar path for update: %w", err)
+	}
+
+	updateArgs := append([]interface{}{val}, fArgs...)
+	updateArgs = append(updateArgs, userID)
+	if _, err := tx.Exec("UPDATE users SET avatar_path = ? WHERE "+filt+"id = ?", updateArgs...); err != nil {
+		return "", fmt.Errorf("set avatar path: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("commit set avatar path: %w", err)
+	}
+	if previous.Valid {
+		return previous.String, nil
+	}
+	return "", nil
 }
 
 func (s *userStore) SetNameplate(userID, nameplate string) error {
