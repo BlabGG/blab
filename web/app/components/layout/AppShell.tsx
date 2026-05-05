@@ -144,12 +144,12 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   }, [membersWide]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const navigateToRoom = useCallback((room: { id: string; type: string }) => {
-    if (room.type === "dm") {
-      navigate(`/servers/${params.serverId}/dms/${room.id}`);
-    } else {
-      navigate(`/servers/${params.serverId}/channels/${room.id}`);
-    }
-  }, [navigate, params.serverId]);
+    const targetPath = room.type === "dm"
+      ? `/servers/${params.serverId}/dms/${room.id}`
+      : `/servers/${params.serverId}/channels/${room.id}`;
+    if (location.pathname === targetPath) return;
+    navigate(targetPath);
+  }, [location.pathname, navigate, params.serverId]);
 
   const handleOpenSettings = useCallback((room: { id: string }) => {
     navigate(`/servers/${params.serverId}/channels/${room.id}/settings`);
