@@ -7,7 +7,12 @@ import { parseCustomEmojiToken } from "../../utils/customEmoji";
 import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 const EmojiReactionPicker = lazy(() => import("./EmojiReactionPicker"));
-const MessageContent = lazy(() => import("./MessageContent"));
+const loadMessageContent = () => import("./MessageContent");
+const MessageContent = lazy(loadMessageContent);
+
+export function preloadMessageContent() {
+  void loadMessageContent();
+}
 
 interface Props {
   msg: Message;
@@ -83,7 +88,7 @@ export default function MessageItem({
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <Suspense fallback={<span style={styles.messageContentFallback}>{msg.content}</span>}>
+          <Suspense fallback={<MessageContentFallback content={msg.content} />}>
             <MessageContent
               content={msg.content}
               users={users}
@@ -151,6 +156,21 @@ export default function MessageItem({
   );
 }
 
+function MessageContentFallback({ content }: { content: string }) {
+  const lines = content.split("\n");
+  return (
+    <div className="message-content" style={styles.messageContentFallbackWrapper}>
+      <div style={styles.messageContentFallbackText}>
+        {lines.map((line, index) => (
+          <p key={index} style={styles.messageContentFallbackParagraph}>
+            {line || "\u00a0"}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ReactionChip({ reaction, active, customEmoji, users, onClick }: {
   reaction: Reaction;
   active: boolean;
@@ -204,7 +224,9 @@ const styles: Record<string, React.CSSProperties> = {
   messageHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, cursor: "pointer" },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
-  messageContentFallback: { display: "block", color: "var(--text-normal)", whiteSpace: "pre-wrap" },
+  messageContentFallbackWrapper: { marginTop: "2px", wordBreak: "break-word" },
+  messageContentFallbackText: { wordBreak: "break-word", whiteSpace: "pre-wrap" },
+  messageContentFallbackParagraph: { margin: "0 0 4px 0", color: "var(--text-normal)" },
   hoverActions: { position: "absolute" as const, top: -16, right: 8, gap: 0, background: "var(--bg-secondary)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden" },
   actionBtn: { padding: "6px 8px", display: "flex", alignItems: "center" },
   pickerWrap: { position: "absolute" as const, right: 0, bottom: "100%", zIndex: 100, marginBottom: 4 },

@@ -8,10 +8,12 @@ import AddMembersModal from "../shared/AddMembersModal";
 import MentionAutocomplete from "./MentionAutocomplete";
 import Avatar from "../shared/Avatar";
 import UserPopover from "../shared/UserPopover";
-import MessageItem from "./MessageItem";
+import MessageItem, { preloadMessageContent } from "./MessageItem";
 import DeleteMessageModal from "./DeleteMessageModal";
 import RoomHeader from "../shared/RoomHeader";
 import { logError } from "../../utils/logger";
+
+preloadMessageContent();
 
 interface Props {
   room: Room;
@@ -38,7 +40,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
   const markRead = useServerStore((s) => s.markRead);
   const {
-    messages, setMessages, hasMore, sending, shouldScroll, lastReadRef,
+    messages, setMessages, initialLoading, hasMore, sending, shouldScroll, lastReadRef,
     loadOlder, send, handleToggleReaction,
   } = useRoomMessages({ roomId: room.id, api, lastReadMsgId, onMarkRead: markRead });
   const effectiveDmRecipient =
@@ -179,7 +181,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
             />
           );
         })}
-        {messages.length === 0 && (
+        {!initialLoading && messages.length === 0 && (
           <div style={styles.emptyState}>
             <p style={styles.emptyText}>No messages yet. Start the conversation.</p>
           </div>

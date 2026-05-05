@@ -31,6 +31,7 @@ interface Options {
 
 export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [oldestId, setOldestId] = useState<string | undefined>(undefined);
   const [hasMore, setHasMore] = useState(true);
@@ -61,6 +62,12 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
 
   useEffect(() => {
     const controller = new AbortController();
+    setInitialLoading(true);
+    setMessages([]);
+    setOldestId(undefined);
+    setHasMore(true);
+    shouldScroll.current = true;
+
     (async () => {
       try {
         const data = await api.listMessages(roomId, undefined, { signal: controller.signal });
@@ -73,6 +80,8 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
         setHasMore(data.length === MESSAGES_PAGE_SIZE);
       } catch (e) {
         if (!controller.signal.aborted) logError("Messages.load", e);
+      } finally {
+        if (!controller.signal.aborted) setInitialLoading(false);
       }
     })();
     return () => controller.abort();
@@ -153,6 +162,7 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
   return {
     messages,
     setMessages,
+    initialLoading,
     hasMore,
     sending,
     shouldScroll,
