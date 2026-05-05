@@ -156,7 +156,7 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	contentType, _, ok := detectServerImageType(data, header.Header.Get("Content-Type"), header.Filename)
+	contentType, ext, ok := detectServerImageType(data, header.Header.Get("Content-Type"), header.Filename)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "unsupported image type")
 		return
@@ -170,8 +170,18 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 
 	baseKey := path.Join(opts.keyPrefix, fmt.Sprintf("server_%d", time.Now().UnixNano()))
 	key := ""
-	if contentType == "image/svg+xml" {
-		key = path.Join(baseKey, "original.svg")
+	if shouldStoreOriginalUpload(contentType, data) {
+		if contentType != "image/svg+xml" {
+			if err := validateUploadedRasterDimensions(data, contentType, maxUploadedRasterDimension); err != nil {
+				if errors.Is(err, errUploadedImageTooLarge) {
+					writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+					return
+				}
+				writeError(w, http.StatusBadRequest, "failed to decode image")
+				return
+			}
+		}
+		key = path.Join(baseKey, "original"+ext)
 		if err := h.storage.Save(r.Context(), key, data, contentType); err != nil {
 			slog.Error(opts.logPrefix+": storage save", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
