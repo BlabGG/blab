@@ -1,5 +1,6 @@
 import type { User } from "../../types";
 import { useServerStore } from "../../stores/serverStore";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   user: User;
@@ -13,10 +14,12 @@ export default function Avatar({ user, size = 32 }: Props) {
     const src = serverUrl && user.avatarUrl.startsWith("/")
       ? serverUrl + user.avatarUrl
       : user.avatarUrl;
+    const imageAttrs = fixedImageVariantAttrs(src, size, [64, 128, 256]);
     return (
       <img
-        src={src}
+        {...imageAttrs}
         alt={user.username}
+        decoding="async"
         style={{
           width: size,
           height: size,

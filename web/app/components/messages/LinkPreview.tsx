@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import type { ScopedApi } from "../../services/api/client";
 import { logError } from "../../utils/logger";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface LinkPreviewData {
   title?: string;
@@ -42,7 +43,13 @@ export default function LinkPreview({ url, api }: Props) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" style={styles.card}>
       {data.image && (
-        <img src={data.image} alt="" style={styles.thumb} loading="lazy" />
+        <img
+          {...fixedImageVariantAttrs(data.image, 80, [64, 128, 256])}
+          alt=""
+          style={styles.thumb}
+          loading="lazy"
+          decoding="async"
+        />
       )}
       <div style={styles.body}>
         {data.title && <div style={styles.title}>{data.title}</div>}

@@ -13,6 +13,7 @@ import {
   settingsContent,
   settingsForm,
 } from "../../styles/shared";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   api: ScopedApi;
@@ -105,7 +106,13 @@ export default function EmojisSettingsPanel({ api, onClose }: Props) {
         <div style={styles.grid}>
           {emojis.map((emoji) => (
             <div key={emoji.id} style={styles.card}>
-              <img src={emoji.imageUrl} alt={`:${emoji.name}:`} style={styles.image} />
+              <img
+                {...fixedImageVariantAttrs(emoji.imageUrl, 48, [64])}
+                alt={`:${emoji.name}:`}
+                style={styles.image}
+                loading="lazy"
+                decoding="async"
+              />
               <div style={styles.meta}>
                 <code style={styles.code}>:{emoji.name}:</code>
                 <button

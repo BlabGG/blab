@@ -5,6 +5,7 @@ import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 import { getEmojiShortcodeSuggestions, replaceEmojiShortcodeNearCursor } from "../../utils/emojiShortcode";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface MentionSuggestion {
   type: "user" | "role" | "channel" | "emoji";
@@ -216,10 +217,14 @@ function appendTextWithCustomEmojis(
     }
 
     const img = document.createElement("img");
-    img.src = imageUrl;
+    const imageAttrs = fixedImageVariantAttrs(imageUrl, 20, [64]);
+    img.src = imageAttrs.src;
+    if (imageAttrs.srcSet) img.srcset = imageAttrs.srcSet;
+    if (imageAttrs.sizes) img.sizes = imageAttrs.sizes;
     img.alt = full;
     img.title = full;
     img.dataset.emojiToken = full;
+    img.decoding = "async";
     img.style.display = "inline-block";
     img.style.width = "20px";
     img.style.height = "20px";
@@ -536,7 +541,13 @@ export default function MentionAutocomplete({
                 </span>
               ) : s.type === "emoji" ? (
                 s.isCustomEmoji ? (
-                  <img src={s.imageUrl} alt={s.label} style={styles.customEmojiIcon} />
+                  <img
+                    {...fixedImageVariantAttrs(s.imageUrl ?? "", 24, [64])}
+                    alt={s.label}
+                    style={styles.customEmojiIcon}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   <span style={styles.emojiIcon}>{s.emoji}</span>
                 )

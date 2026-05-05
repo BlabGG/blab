@@ -11,6 +11,7 @@ import {
   settingsContent,
   settingsForm,
 } from "../../styles/shared";
+import { fixedImageVariantAttrs, responsiveImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   api: ScopedApi;
@@ -70,6 +71,15 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
   const shownIconUrl = removeIcon ? "" : iconPreviewUrl || currentIconUrl;
   const currentBannerUrl = settings?.serverBannerUrl ? api.resolveUrl(settings.serverBannerUrl) : "";
   const shownBannerUrl = removeBanner ? "" : bannerPreviewUrl || currentBannerUrl;
+  const shownIconAttrs = shownIconUrl ? fixedImageVariantAttrs(shownIconUrl, 72, [64, 128, 256]) : null;
+  const shownBannerAttrs = shownBannerUrl
+    ? responsiveImageVariantAttrs(
+        shownBannerUrl,
+        [320, 640, 960, 1280],
+        "(max-width: 720px) calc(100vw - 48px), 640px",
+        640,
+      )
+    : null;
 
   const validateImageFile = (file: File, label: string) => {
     const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"];
@@ -176,7 +186,12 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
             <div style={styles.iconRow}>
               <div style={styles.iconPreview}>
                 {shownIconUrl ? (
-                  <img src={shownIconUrl} alt="Server icon preview" style={styles.iconImage} />
+                  <img
+                    {...shownIconAttrs!}
+                    alt="Server icon preview"
+                    style={styles.iconImage}
+                    decoding="async"
+                  />
                 ) : (
                   <span style={styles.iconEmpty}>{serverName.charAt(0).toUpperCase() || "B"}</span>
                 )}
@@ -247,7 +262,13 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
             </label>
             <div style={styles.bannerPreview}>
               {shownBannerUrl ? (
-                <img src={shownBannerUrl} alt="Server banner preview" style={styles.bannerImage} />
+                <img
+                  {...shownBannerAttrs!}
+                  alt="Server banner preview"
+                  style={styles.bannerImage}
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : (
                 <span style={styles.bannerEmpty}>No banner selected</span>
               )}

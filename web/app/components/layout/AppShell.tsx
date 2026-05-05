@@ -169,7 +169,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
     <>
       <ServerMenu
         serverName={serverName}
-        serverBannerUrl={serverBannerUrl}
+        serverBannerUrl={isMobile ? "" : serverBannerUrl}
         permissions={permissions}
         onServerSettings={() => navigate(`/servers/${params.serverId}/settings`)}
         onEmojisSettings={() => navigate(`/servers/${params.serverId}/settings/emojis`)}
