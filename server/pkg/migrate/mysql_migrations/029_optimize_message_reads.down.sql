@@ -1,0 +1,2 @@
+DROP INDEX idx_reactions_server_message_order ON reactions;
+DROP INDEX idx_messages_server_room_created_id ON messages;
