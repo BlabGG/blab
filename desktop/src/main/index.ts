@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, shell, session, nativeImage } from "electron";
+import type { NativeImage } from "electron";
 import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import { setupTray } from "./tray";
@@ -13,7 +14,7 @@ const appIcon = nativeImage.createFromPath(
   join(__dirname, "../../build/icon.png"),
 );
 
-function createInsetIcon(icon: nativeImage, scale = 0.86): nativeImage {
+function createInsetIcon(icon: NativeImage, scale = 0.86): NativeImage {
   if (icon.isEmpty()) return icon;
 
   const { width, height } = icon.getSize();
@@ -81,9 +82,13 @@ function createWindow(): void {
     sendWindowState();
   });
 
-  for (const eventName of ["maximize", "unmaximize", "restore", "enter-full-screen", "leave-full-screen", "focus", "blur"] as const) {
-    mainWindow.on(eventName, sendWindowState);
-  }
+  mainWindow.on("maximize", sendWindowState);
+  mainWindow.on("unmaximize", sendWindowState);
+  mainWindow.on("restore", sendWindowState);
+  mainWindow.on("enter-full-screen", sendWindowState);
+  mainWindow.on("leave-full-screen", sendWindowState);
+  mainWindow.on("focus", sendWindowState);
+  mainWindow.on("blur", sendWindowState);
 
   // Open external links in default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

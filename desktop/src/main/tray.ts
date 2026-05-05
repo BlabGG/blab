@@ -1,4 +1,5 @@
 import { app, Tray, Menu, nativeImage } from "electron";
+import type { NativeImage } from "electron";
 import { join } from "path";
 import { getMainWindow } from "./index";
 
@@ -7,7 +8,7 @@ let tray: Tray | null = null;
 export function setupTray(): void {
   // Use a template image for macOS (auto dark/light mode)
   const iconPath = join(__dirname, "../../build/trayTemplate.png");
-  let icon: nativeImage;
+  let icon: NativeImage;
 
   try {
     icon = nativeImage.createFromPath(iconPath);
