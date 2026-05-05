@@ -13,6 +13,7 @@ public extension URL {
     }
 
     func blabImageVariant(fittingPixelWidth pixelWidth: Double, candidates: [Int]) -> URL {
+        let candidates = BlabImageVariantURL.validCandidates(for: self, candidates: candidates)
         guard let width = BlabImageVariantURL.preferredWidth(for: pixelWidth, candidates: candidates) else {
             return self
         }
@@ -21,7 +22,12 @@ public extension URL {
 }
 
 private enum BlabImageVariantURL {
-    private static let generatedDirectories = Set(["avatars", "server-icons", "server-banners", "emojis"])
+    private static let generatedWidthsByDirectory: [String: Set<Int>] = [
+        "avatars": Set(BlabImageVariantWidths.avatars),
+        "server-icons": Set(BlabImageVariantWidths.serverIcons),
+        "server-banners": Set(BlabImageVariantWidths.serverBanners),
+        "emojis": Set(BlabImageVariantWidths.emojis),
+    ]
     private static let generatedBasenames = Set(["64", "128", "256", "320", "640", "960", "1280"])
     private static let generatedWidths = Set([64, 128, 256, 320, 640, 960, 1280])
     private static let supportedExtensions = Set(["jpg", "jpeg", "png"])
@@ -32,7 +38,9 @@ private enum BlabImageVariantURL {
         else { return url }
 
         let imagePath = components.path
-        guard isGeneratedMediaPath(imagePath) else { return url }
+        guard let validWidths = validWidths(for: imagePath), validWidths.contains(requestedWidth) else {
+            return url
+        }
 
         let nsPath = imagePath as NSString
         let ext = nsPath.pathExtension.lowercased()
@@ -40,13 +48,25 @@ private enum BlabImageVariantURL {
 
         let filename = nsPath.lastPathComponent as NSString
         let basename = filename.deletingPathExtension
-        guard generatedBasenames.contains(basename) else { return url }
+        guard let currentWidth = Int(basename),
+              generatedBasenames.contains(basename),
+              validWidths.contains(currentWidth)
+        else { return url }
 
         let normalizedExt = ext == "jpeg" ? "jpg" : ext
         let directory = nsPath.deletingLastPathComponent
         let nextFilename = "\(requestedWidth).\(normalizedExt)"
         components.path = (directory as NSString).appendingPathComponent(nextFilename)
         return components.url ?? url
+    }
+
+    static func validCandidates(for url: URL, candidates: [Int]) -> [Int] {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) ?? URLComponents(string: url.relativeString),
+              let validWidths = validWidths(for: components.path)
+        else {
+            return candidates.filter { generatedWidths.contains($0) }
+        }
+        return candidates.filter { validWidths.contains($0) }
     }
 
     static func preferredWidth(for pixelWidth: Double, candidates: [Int]) -> Int? {
@@ -56,8 +76,11 @@ private enum BlabImageVariantURL {
         return sorted.first { $0 >= target } ?? largest
     }
 
-    private static func isGeneratedMediaPath(_ path: String) -> Bool {
+    private static func validWidths(for path: String) -> Set<Int>? {
         let components = path.split(separator: "/").map(String.init)
-        return components.contains { generatedDirectories.contains($0) }
+        guard let directory = components.first(where: { generatedWidthsByDirectory[$0] != nil }) else {
+            return nil
+        }
+        return generatedWidthsByDirectory[directory]
     }
 }

@@ -1,5 +1,11 @@
-const GENERATED_VARIANT_RE = /\/(?:64|128|256|320|640|960|1280)\.(?:jpe?g|png)$/i;
-const GENERATED_MEDIA_PATH_RE = /\/(?:api\/files\/)?(?:avatars|server-icons|server-banners|emojis)\//;
+const GENERATED_VARIANT_RE = /\/(64|128|256|320|640|960|1280)\.(?:jpe?g|png)$/i;
+const GENERATED_MEDIA_PATH_RE = /\/(?:api\/files\/)?(avatars|server-icons|server-banners|emojis)\//;
+const VALID_WIDTHS_BY_FAMILY: Record<string, ReadonlySet<number>> = {
+  avatars: new Set([64, 128, 256]),
+  "server-icons": new Set([64, 128, 256]),
+  "server-banners": new Set([320, 640, 960, 1280]),
+  emojis: new Set([64]),
+};
 
 type VariantImageAttrs = {
   src: string;
@@ -23,8 +29,11 @@ function splitUrl(url: string) {
 
 export function imageVariantUrl(url: string, width: number): string | null {
   const { path, suffix } = splitUrl(url);
-  if (!GENERATED_MEDIA_PATH_RE.test(path)) return null;
-  if (!GENERATED_VARIANT_RE.test(path)) return null;
+  const family = path.match(GENERATED_MEDIA_PATH_RE)?.[1];
+  const validWidths = family ? VALID_WIDTHS_BY_FAMILY[family] : undefined;
+  if (!validWidths?.has(width)) return null;
+  const variantMatch = path.match(GENERATED_VARIANT_RE);
+  if (!variantMatch || !validWidths.has(Number(variantMatch[1]))) return null;
   return path.replace(GENERATED_VARIANT_RE, (match) => {
     const ext = match.slice(match.lastIndexOf("."));
     return `/${width}${ext}`;
