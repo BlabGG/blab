@@ -1,4 +1,40 @@
-import { browserLiveKitWsUrl } from "./voiceStore";
+import type { Room } from "../types";
+import { browserLiveKitWsUrl, useVoiceStore } from "./voiceStore";
+
+const room: Room = {
+  id: "voice-1",
+  name: "Voice",
+  type: "voice",
+  position: 0,
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
+function okJson(data: unknown) {
+  return new Response(JSON.stringify(data), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function noContent() {
+  return new Response(null, { status: 204 });
+}
+
+beforeEach(() => {
+  useVoiceStore.setState({
+    voiceRoom: null,
+    token: null,
+    wsUrl: null,
+    connecting: false,
+    error: "",
+    suppressedAutoJoinRoomId: null,
+  });
+});
+
+afterEach(async () => {
+  await useVoiceStore.getState().leaveVoice();
+  vi.unstubAllGlobals();
+});
 
 describe("browserLiveKitWsUrl", () => {
   it("strips the native /rtc path before passing the URL to LiveKit JS", () => {
@@ -15,5 +51,59 @@ describe("browserLiveKitWsUrl", () => {
 
   it("falls back to the current server origin when no token URL is provided", () => {
     expect(browserLiveKitWsUrl("", "https://abc.blab.test")).toBe("wss://abc.blab.test");
+  });
+});
+
+describe("voice leave", () => {
+  it("clears local voice state immediately and waits for the stable leave request", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === "https://abc.blab.test/api/token") {
+        return okJson({ token: "livekit-token", wsUrl: "wss://livekit.blab.test" });
+      }
+      if (url === "https://abc.blab.test/api/rooms/voice-1/voice-join") {
+        return noContent();
+      }
+      if (url === "https://abc.blab.test/api/rooms/voice-1/voice-leave") {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return noContent();
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    useVoiceStore.getState().joinVoice(room, "https://abc.blab.test", "auth-token");
+    await vi.waitFor(() => expect(useVoiceStore.getState().connecting).toBe(false));
+
+    const leavePromise = useVoiceStore.getState().leaveVoice();
+
+    expect(useVoiceStore.getState()).toMatchObject({
+      voiceRoom: null,
+      token: null,
+      wsUrl: null,
+      connecting: false,
+    });
+
+    await leavePromise;
+    const leaveCall = fetchMock.mock.calls.find(([input]) =>
+      String(input).endsWith("/api/rooms/voice-1/voice-leave")
+    );
+
+    expect(leaveCall?.[0]).toBe("https://abc.blab.test/api/rooms/voice-1/voice-leave");
+    expect(leaveCall?.[1]?.headers).toEqual(expect.objectContaining({
+      Authorization: "Bearer auth-token",
+    }));
+  });
+});
+
+describe("auto-join suppression", () => {
+  it("keeps an intentional leave suppressed until the route clears it", async () => {
+    useVoiceStore.getState().suppressAutoJoin(room.id);
+    await useVoiceStore.getState().leaveVoice();
+
+    expect(useVoiceStore.getState().suppressedAutoJoinRoomId).toBe(room.id);
+
+    useVoiceStore.getState().clearAutoJoinSuppression();
+    expect(useVoiceStore.getState().suppressedAutoJoinRoomId).toBeNull();
   });
 });

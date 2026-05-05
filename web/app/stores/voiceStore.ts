@@ -8,11 +8,14 @@ interface VoiceState {
   wsUrl: string | null;
   connecting: boolean;
   error: string;
+  suppressedAutoJoinRoomId: string | null;
 }
 
 interface VoiceActions {
   joinVoice: (room: Room, serverUrl: string | null, token: string | null) => void;
-  leaveVoice: () => void;
+  leaveVoice: () => Promise<void>;
+  suppressAutoJoin: (roomId: string) => void;
+  clearAutoJoinSuppression: () => void;
   handleDisconnected: () => void;
 }
 
@@ -65,10 +68,15 @@ if (typeof window !== "undefined") {
   });
 }
 
-async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiRequestWithAuth<T>(
+  path: string,
+  serverUrl: string | null,
+  token: string | null,
+  options?: RequestInit,
+): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const base = activeServerUrl ? `${activeServerUrl}/api` : "/api";
-  if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
+  const base = serverUrl ? `${serverUrl}/api` : "/api";
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${base}${path}`, { ...options, headers });
   if (!res.ok) {
@@ -79,17 +87,24 @@ async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  return apiRequestWithAuth(path, activeServerUrl, activeToken, options);
+}
+
 export const useVoiceStore = create<VoiceStore>()((set) => ({
   voiceRoom: null,
   token: null,
   wsUrl: null,
   connecting: false,
   error: "",
+  suppressedAutoJoinRoomId: null,
 
   joinVoice: (room, serverUrl, token) => {
     const oldRoom = voiceRoomRef;
+    const oldServerUrl = activeServerUrl;
+    const oldToken = activeToken;
     if (oldRoom && oldRoom.id !== room.id) {
-      apiRequest(`/rooms/${oldRoom.id}/voice-leave`, { method: "POST" }).catch((e) =>
+      apiRequestWithAuth(`/rooms/${oldRoom.id}/voice-leave`, oldServerUrl, oldToken, { method: "POST" }).catch((e) =>
         logError("Voice.leave", e)
       );
     }
@@ -98,7 +113,7 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
     voiceRoomRef = room;
     activeServerUrl = serverUrl;
     activeToken = token;
-    set({ voiceRoom: room, connecting: true, error: "" });
+    set({ voiceRoom: room, connecting: true, error: "", suppressedAutoJoinRoomId: null });
 
     apiRequest<{ token: string; wsUrl: string }>("/token", {
       method: "POST",
@@ -119,20 +134,37 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
         logError("Voice.getToken", e);
         if (requestId !== id) return;
         voiceRoomRef = null;
-        set({ voiceRoom: null, token: null, wsUrl: null, error: "Failed to get voice token", connecting: false });
+        set({
+          voiceRoom: null,
+          token: null,
+          wsUrl: null,
+          error: "Failed to get voice token",
+          connecting: false,
+        });
       });
   },
 
   leaveVoice: () => {
     const oldRoom = voiceRoomRef;
-    if (oldRoom) {
-      apiRequest(`/rooms/${oldRoom.id}/voice-leave`, { method: "POST" }).catch((e) =>
-        logError("Voice.leave", e)
-      );
-    }
+    const oldServerUrl = activeServerUrl;
+    const oldToken = activeToken;
     requestId++;
     voiceRoomRef = null;
+    activeServerUrl = null;
+    activeToken = null;
     set({ voiceRoom: null, token: null, wsUrl: null, connecting: false, error: "" });
+    if (!oldRoom) return Promise.resolve();
+    return apiRequestWithAuth<void>(`/rooms/${oldRoom.id}/voice-leave`, oldServerUrl, oldToken, { method: "POST" }).catch((e) => {
+      logError("Voice.leave", e);
+    });
+  },
+
+  suppressAutoJoin: (roomId) => {
+    set({ suppressedAutoJoinRoomId: roomId });
+  },
+
+  clearAutoJoinSuppression: () => {
+    set({ suppressedAutoJoinRoomId: null });
   },
 
   handleDisconnected: () => {

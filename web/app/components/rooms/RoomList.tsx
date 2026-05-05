@@ -16,7 +16,7 @@ export interface RoomListProps {
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
   onOpenSettings?: (room: Room) => void;
-  onLeaveVoice: () => void;
+  onLeaveVoice: () => void | Promise<void>;
   onOpenCategorySettings: (cat: Category) => void;
   api: ScopedApi;
 }

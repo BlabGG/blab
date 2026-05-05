@@ -23,7 +23,7 @@ const screenShareQualityOptions: { label: string; preset: VideoPreset }[] = [
 const DEFAULT_SCREEN_SHARE_QUALITY = "1080p";
 
 interface Props {
-  onLeave: () => void;
+  onLeave: () => void | Promise<void>;
 }
 
 export default function ControlBar({ onLeave }: Props) {

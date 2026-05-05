@@ -8,7 +8,7 @@ import { primaryButton } from "../../styles/shared";
 
 interface Props {
   room: Room;
-  onLeave: () => void;
+  onLeave: () => void | Promise<void>;
 }
 
 export default function VoiceRoomView({ room, onLeave }: Props) {
