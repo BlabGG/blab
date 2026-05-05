@@ -15,6 +15,7 @@ export default function ChannelRoute() {
   const { api } = useOutletContext<{ api: ScopedApi; serverUrl: string; eventsService: GlobalEventsService | null }>();
   const room = useServerStore((s) => s.rooms.find((r) => r.id === params.roomId));
   const currentUserId = useServerStore((s) => s.user?.id) ?? "";
+  const currentUsername = useServerStore((s) => s.user?.username) ?? "";
 
   const handleChannelClick = useCallback((roomId: string) => {
     navigate(`/servers/${params.serverId}/channels/${roomId}`);
@@ -36,11 +37,30 @@ export default function ChannelRoute() {
   useEffect(() => {
     if (!room || room.type !== "voice") return;
     const voiceStore = useVoiceStore.getState();
+    if (voiceStore.suppressedAutoJoinRoomId === room.id) return;
     const serverStore = useServerStore.getState();
     if (voiceStore.voiceRoom?.id !== room.id) {
       voiceStore.joinVoice(room, serverStore.serverUrl, serverStore.token);
     }
   }, [room]);
+
+  useEffect(() => {
+    if (!room || room.type !== "voice") {
+      useVoiceStore.getState().clearAutoJoinSuppression();
+    }
+  }, [room]);
+
+  const handleLeaveVoice = useCallback(async () => {
+    if (room && currentUsername) {
+      useServerStore.getState().removeVoiceParticipant(room.id, currentUsername);
+    }
+    if (room) {
+      useVoiceStore.getState().suppressAutoJoin(room.id);
+    }
+    const leavePromise = useVoiceStore.getState().leaveVoice();
+    navigate(`/servers/${params.serverId}`);
+    await leavePromise;
+  }, [currentUsername, navigate, params.serverId, room]);
 
   if (!room) return null;
 
@@ -49,10 +69,7 @@ export default function ChannelRoute() {
       <Suspense fallback={null}>
         <VoiceRoomView
           room={room}
-          onLeave={() => {
-            useVoiceStore.getState().leaveVoice();
-            navigate(`/servers/${params.serverId}`);
-          }}
+          onLeave={handleLeaveVoice}
         />
       </Suspense>
     );

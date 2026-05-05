@@ -5,7 +5,7 @@ import { useVoiceStore } from "../../stores/voiceStore";
 import { useVoiceUiStore } from "../../stores/voiceUiStore";
 
 interface Props {
-  onLeave: () => void;
+  onLeave: () => void | Promise<void>;
 }
 
 export default function VoiceStatusBar({ onLeave }: Props) {
