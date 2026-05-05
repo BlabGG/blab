@@ -9,17 +9,18 @@ export default function EmojisSettingsRoute() {
   const params = useParams();
   const { api } = useOutletContext<{ api: ScopedApi }>();
   const canManageEmojis = useServerStore((s) => s.permissions.manageEmojis);
+  const permissionsHydrated = useServerStore((s) => s.permissionsHydrated);
 
   useEffect(() => {
-    if (!canManageEmojis) {
+    if (permissionsHydrated && !canManageEmojis) {
       navigate(`/servers/${params.serverId}`, { replace: true });
     }
-  }, [canManageEmojis, navigate, params.serverId]);
+  }, [canManageEmojis, navigate, params.serverId, permissionsHydrated]);
 
   const handleClose = () => {
     navigate(`/servers/${params.serverId}`);
   };
 
-  if (!canManageEmojis) return null;
+  if (!permissionsHydrated || !canManageEmojis) return null;
   return <EmojisSettingsPanel api={api} onClose={handleClose} />;
 }

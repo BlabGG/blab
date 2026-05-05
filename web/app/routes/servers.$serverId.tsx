@@ -8,6 +8,7 @@ import type { ScopedApi } from "../services/api/client";
 import { GlobalEventsService } from "../services/websocket/GlobalEventsService";
 import AddServerModal from "../components/auth/AddServerModal";
 import { decodeServerUrl } from "../utils/serverUrl";
+import { logError } from "../utils/logger";
 
 const AuthenticatedServerApp = lazy(() => import("../components/server/AuthenticatedServerApp"));
 
@@ -63,33 +64,73 @@ async function exchangeTokenFromCookie(serverUrl: string): Promise<string | null
   }
 }
 
-async function loadServerBootstrap(api: ScopedApi) {
-  const [user, rooms, roles, emojis, categories, conversations, readPositions, mentionCounts, serverSettings, users] =
+async function loadCriticalServerBootstrap(api: ScopedApi) {
+  const [user, rooms, categories, serverSettings] =
     await Promise.all([
       api.getMe(),
       api.listRooms(),
-      api.listRoles(),
-      api.listEmojis(),
       api.listCategories(),
-      api.listConversations(),
-      api.listReadPositions(),
-      api.listMentionCounts(),
       api.getServerSettings(),
-      api.listUsers(),
     ]);
 
   return {
     user,
     rooms,
-    roles,
-    emojis,
     categories,
-    conversations,
-    readPositions,
-    mentionCounts,
     serverSettings,
-    users,
   };
+}
+
+type ServerRooms = Awaited<ReturnType<ScopedApi["listRooms"]>>;
+
+function hydrateDeferredServerBootstrap(api: ScopedApi, rooms: ServerRooms, serverUrl: string) {
+  const store = useServerStore.getState;
+  const isActiveServer = () => store().serverUrl === serverUrl;
+
+  api.listRoles()
+    .then((roles) => {
+      if (isActiveServer()) store().setRoles(roles ?? []);
+    })
+    .catch((err) => logError("Server.bootstrap.roles", err));
+
+  api.listEmojis()
+    .then((emojis) => {
+      if (isActiveServer()) store().setEmojis(emojis ?? []);
+    })
+    .catch((err) => logError("Server.bootstrap.emojis", err));
+
+  api.listConversations()
+    .then((conversations) => {
+      if (isActiveServer()) store().setConversations(conversations ?? []);
+    })
+    .catch((err) => logError("Server.bootstrap.conversations", err));
+
+  Promise.all([api.listReadPositions(), api.listMentionCounts()])
+    .then(([readPositions, mentionCounts]) => {
+      if (!isActiveServer()) return;
+      store().setUnreadMap(readPositions ?? []);
+      store().setMentionCounts(mentionCounts ?? {});
+    })
+    .catch((err) => logError("Server.bootstrap.unread", err));
+
+  api.listUsers()
+    .then((users) => {
+      if (isActiveServer()) store().setUsers(users ?? []);
+    })
+    .catch((err) => logError("Server.bootstrap.users", err));
+
+  Promise.all(
+    (rooms ?? [])
+      .filter((room) => room.type === "voice")
+      .map(async (room) => {
+        try {
+          const participants = await api.listParticipants(room.id);
+          if (isActiveServer()) store().setVoiceParticipants(room.id, participants);
+        } catch (err) {
+          logError("Server.bootstrap.voiceParticipants", err);
+        }
+      }),
+  ).catch((err) => logError("Server.bootstrap.voiceParticipants", err));
 }
 
 export function getActiveApi(): ScopedApi | null {
@@ -117,7 +158,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
 
   let bootstrap;
   try {
-    bootstrap = await loadServerBootstrap(api);
+    bootstrap = await loadCriticalServerBootstrap(api);
   } catch (err) {
     if (isNetworkError(err)) {
       multiStore.removeServer(serverUrl);
@@ -140,7 +181,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     api = createScopedApi(client);
 
     try {
-      bootstrap = await loadServerBootstrap(api);
+      bootstrap = await loadCriticalServerBootstrap(api);
     } catch (retryErr) {
       if (isUnauthorizedError(retryErr)) {
         multiStore.updateServer(serverUrl, { token: "" });
@@ -153,14 +194,8 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
   const {
     user,
     rooms,
-    roles,
-    emojis,
     categories,
-    conversations,
-    readPositions,
-    mentionCounts,
     serverSettings,
-    users,
   } = bootstrap;
 
   // Update server info
@@ -178,14 +213,15 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     token,
     user,
     rooms: rooms ?? [],
-    roles: roles ?? [],
-    emojis: emojis ?? [],
+    roles: [],
+    emojis: [],
     categories: categories ?? [],
-    conversations: conversations ?? [],
-    users: users ?? [],
+    conversations: [],
+    users: [],
     serverSettings,
-    readPositions,
-    mentionCounts,
+    readPositions: [],
+    mentionCounts: {},
+    permissionsHydrated: false,
   });
 
   // Tear down previous GlobalEventsService
@@ -199,16 +235,7 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
   activeEventsService = eventsService;
   activeApi = api;
 
-  // Fetch voice participants for voice rooms
-  const voiceRooms = (rooms ?? []).filter((r) => r.type === "voice");
-  Promise.all(
-    voiceRooms.map(async (r) => {
-      try {
-        const parts = await api.listParticipants(r.id);
-        useServerStore.getState().setVoiceParticipants(r.id, parts);
-      } catch { /* ignore */ }
-    }),
-  );
+  hydrateDeferredServerBootstrap(api, rooms ?? [], serverUrl);
 
   return { kind: "auth", serverUrl } satisfies ServerRouteLoaderData;
 }
