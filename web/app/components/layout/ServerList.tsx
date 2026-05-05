@@ -4,6 +4,7 @@ import { PlusIcon } from "@heroicons/react/24/outline";
 import { useMultiServerStore } from "../../stores/multiServerStore";
 import { encodeServerUrl } from "../../utils/serverUrl";
 import { isElectron } from "../../platform";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   onAddServer: () => void;
@@ -51,6 +52,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
             ? `${server.url}${server.serverIconUrl}`
             : server.serverIconUrl
           : "";
+        const iconImageAttrs = iconUrl ? fixedImageVariantAttrs(iconUrl, 40, [64, 128, 256]) : null;
         const wrapperStyle = mobileInSidebar
           ? styles.mobileIconWrapper
           : {
@@ -79,7 +81,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
               title={server.name}
             >
               {iconUrl ? (
-                <img src={iconUrl} alt="" style={styles.serverIconImage} />
+                <img {...iconImageAttrs!} alt="" style={styles.serverIconImage} decoding="async" />
               ) : (
                 server.name.charAt(0).toUpperCase()
               )}
