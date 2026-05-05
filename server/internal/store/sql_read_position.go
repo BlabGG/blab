@@ -7,8 +7,17 @@ type readPositionStore struct{ d *DB }
 func NewReadPositionStore(d *DB) ReadPositionStore { return &readPositionStore{d: d} }
 
 func (s *readPositionStore) Set(userID, roomID, lastReadMsgID string, lastReadSeq int) error {
-	query := "INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?) " +
-		s.d.upsert([]string{"user_id", "room_id"}, []string{"last_read_msg_id", "last_read_seq"})
+	query := `INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (server_id, user_id, room_id) DO UPDATE SET
+			last_read_msg_id = excluded.last_read_msg_id,
+			last_read_seq = excluded.last_read_seq
+		WHERE excluded.last_read_seq > read_positions.last_read_seq`
+	if s.d.Dialect == DialectMySQL {
+		query = `INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE
+				last_read_msg_id = IF(VALUES(last_read_seq) > last_read_seq, VALUES(last_read_msg_id), last_read_msg_id),
+				last_read_seq = GREATEST(last_read_seq, VALUES(last_read_seq))`
+	}
 	_, err := s.d.Exec(query, s.d.ServerID, userID, roomID, lastReadMsgID, lastReadSeq)
 	if err != nil {
 		return fmt.Errorf("upsert read position: %w", err)

@@ -69,7 +69,7 @@ CREATE TABLE read_positions (
    server_id        INTEGER NOT NULL DEFAULT 1,
    last_read_msg_id TEXT NOT NULL,
    last_read_seq    INTEGER NOT NULL DEFAULT 0,
-   PRIMARY KEY (user_id, room_id)
+   PRIMARY KEY (server_id, user_id, room_id)
 );
 
 CREATE TABLE mentions (

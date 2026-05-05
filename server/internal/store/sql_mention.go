@@ -21,7 +21,7 @@ func (s *mentionStore) CountUnreadByRoom(userID string) (map[string]int, error) 
 	args = append(args, userID)
 	rows, err := s.d.Query(
 		`SELECT m.room_id, COUNT(*) FROM mentions m
-		 LEFT JOIN read_positions rp ON rp.user_id = ? AND rp.room_id = m.room_id
+		 LEFT JOIN read_positions rp ON rp.server_id = m.server_id AND rp.user_id = ? AND rp.room_id = m.room_id
 		 WHERE `+filt+`m.user_id = ?
 		   AND (rp.last_read_seq IS NULL OR rp.last_read_seq = 0
 		        OR m.message_seq > rp.last_read_seq)
