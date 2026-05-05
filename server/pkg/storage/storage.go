@@ -9,5 +9,11 @@ type (
 	Local    = istorage.Local
 )
 
-func NewS3(cfg S3Config) *S3                      { return istorage.NewS3(cfg) }
+const (
+	CacheControlImmutableMedia = istorage.CacheControlImmutableMedia
+	CacheControlMutableMedia   = istorage.CacheControlMutableMedia
+)
+
+func NewS3(cfg S3Config) *S3                    { return istorage.NewS3(cfg) }
 func NewLocal(baseDir, urlPrefix string) *Local { return istorage.NewLocal(baseDir, urlPrefix) }
+func CacheControlForKey(key string) string      { return istorage.CacheControlForKey(key) }

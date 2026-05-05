@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/dlett/blab/server/internal/hub"
@@ -136,11 +137,55 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // ServeFiles returns a handler that serves locally-stored files under the
 // given URL prefix from baseDir. Only used in local storage mode.
 func ServeFiles(urlPrefix, baseDir string) http.HandlerFunc {
-	fs := http.StripPrefix(urlPrefix, http.FileServer(http.Dir(baseDir)))
+	dir := http.Dir(baseDir)
+	prefix := "/" + strings.Trim(urlPrefix, "/") + "/"
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		fs.ServeHTTP(w, r)
+		rawKey := strings.TrimPrefix(r.URL.Path, prefix)
+		if rawKey == r.URL.Path {
+			http.NotFound(w, r)
+			return
+		}
+		key, ok := cleanServedFileKey(rawKey)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+
+		file, err := dir.Open(key)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
+
+		info, err := file.Stat()
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+
+		w.Header().Set("Cache-Control", storage.CacheControlForKey(key))
+		w.Header().Set("ETag", localFileETag(info))
+		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 	}
+}
+
+func cleanServedFileKey(raw string) (string, bool) {
+	raw = strings.TrimSpace(strings.TrimLeft(raw, "/"))
+	if raw == "" || strings.Contains(raw, "\x00") {
+		return "", false
+	}
+	for _, segment := range strings.Split(raw, "/") {
+		if segment == ".." {
+			return "", false
+		}
+	}
+	cleaned := strings.TrimLeft(path.Clean("/"+raw), "/")
+	return cleaned, cleaned != "." && cleaned != ""
+}
+
+func localFileETag(info os.FileInfo) string {
+	return fmt.Sprintf(`W/"%x-%x"`, info.Size(), info.ModTime().UnixNano())
 }
 
 // EnsureDir creates the upload directory if it doesn't exist.
