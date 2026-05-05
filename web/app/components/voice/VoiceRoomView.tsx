@@ -1,6 +1,10 @@
 import type { Room } from "../../types";
 import { useVoiceStore } from "../../stores/voiceStore";
-import { useVoiceSessionActive } from "./VoiceSessionContext";
+import {
+  useVoiceSessionActive,
+  useVoiceSessionConnectionState,
+} from "./VoiceSessionContext";
+import { ConnectionState } from "livekit-client";
 import ParticipantList from "./ParticipantList";
 import ControlBar from "./ControlBar";
 import RoomHeader from "../shared/RoomHeader";
@@ -18,8 +22,12 @@ export default function VoiceRoomView({ room, onLeave }: Props) {
   const connecting = useVoiceStore((s) => s.connecting);
   const error = useVoiceStore((s) => s.error);
   const isVoiceSessionActive = useVoiceSessionActive();
+  const connectionState = useVoiceSessionConnectionState();
   const hasActiveVoiceContext =
-    isVoiceSessionActive && voiceRoom?.id === room.id && Boolean(voiceToken && voiceWsUrl);
+    isVoiceSessionActive &&
+    connectionState === ConnectionState.Connected &&
+    voiceRoom?.id === room.id &&
+    Boolean(voiceToken && voiceWsUrl);
 
   if (error) {
     return (

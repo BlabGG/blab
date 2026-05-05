@@ -55,6 +55,31 @@ describe("browserLiveKitWsUrl", () => {
 });
 
 describe("voice leave", () => {
+  it("announces voice presence only after the LiveKit room connects", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "https://abc.blab.test/api/token") {
+        return okJson({ token: "livekit-token", wsUrl: "wss://livekit.blab.test" });
+      }
+      if (url.includes("/voice-join") || url.includes("/voice-leave")) {
+        return noContent();
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    useVoiceStore.getState().joinVoice(room, "https://abc.blab.test", "auth-token");
+    await vi.waitFor(() => expect(useVoiceStore.getState().token).toBe("livekit-token"));
+
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/voice-join"))).toBe(false);
+
+    useVoiceStore.getState().handleConnected();
+
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/voice-join"))).toBe(true);
+    });
+  });
+
   it("clears local voice state immediately and waits for the stable leave request", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
@@ -93,6 +118,42 @@ describe("voice leave", () => {
     expect(leaveCall?.[1]?.headers).toEqual(expect.objectContaining({
       Authorization: "Bearer auth-token",
     }));
+  });
+
+  it("clears stale LiveKit credentials while a new room token is loading", async () => {
+    const nextRoom: Room = { ...room, id: "voice-2", name: "Next Voice" };
+    let resolveNextToken: (res: Response) => void = () => {};
+    const nextTokenPromise = new Promise<Response>((resolve) => {
+      resolveNextToken = resolve;
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "https://abc.blab.test/api/token") {
+        const stateRoom = useVoiceStore.getState().voiceRoom;
+        if (stateRoom?.id === nextRoom.id) return nextTokenPromise;
+        return okJson({ token: "first-livekit-token", wsUrl: "wss://livekit.blab.test" });
+      }
+      if (url.includes("/voice-join") || url.includes("/voice-leave")) {
+        return noContent();
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    useVoiceStore.getState().joinVoice(room, "https://abc.blab.test", "auth-token");
+    await vi.waitFor(() => expect(useVoiceStore.getState().token).toBe("first-livekit-token"));
+
+    useVoiceStore.getState().joinVoice(nextRoom, "https://abc.blab.test", "auth-token");
+
+    expect(useVoiceStore.getState()).toMatchObject({
+      voiceRoom: nextRoom,
+      token: null,
+      wsUrl: null,
+      connecting: true,
+    });
+
+    resolveNextToken(okJson({ token: "second-livekit-token", wsUrl: "wss://livekit.blab.test" }));
+    await vi.waitFor(() => expect(useVoiceStore.getState().token).toBe("second-livekit-token"));
   });
 });
 

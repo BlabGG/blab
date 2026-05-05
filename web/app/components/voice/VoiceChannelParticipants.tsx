@@ -30,12 +30,13 @@ export default function VoiceChannelParticipants({
 }: Props) {
   const isOutputMuted = useVoiceUiStore((s) => s.isOutputMuted);
   const storeParticipants = useServerStore((s) => s.voiceParticipants.get(room.id));
+  const visibleParticipants = participants.filter((p) => p.identity.trim() !== "");
 
-  if (participants.length === 0) return null;
+  if (visibleParticipants.length === 0) return null;
 
   return (
     <div style={styles.participantList}>
-      {participants.map((p) => {
+      {visibleParticipants.map((p) => {
         const isSpeaking = isConnectedRoom && speakingSet.has(p.identity);
         const pUser = usersByName.get(p.identity);
 

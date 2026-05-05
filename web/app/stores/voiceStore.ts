@@ -16,6 +16,7 @@ interface VoiceActions {
   leaveVoice: () => Promise<void>;
   suppressAutoJoin: (roomId: string) => void;
   clearAutoJoinSuppression: () => void;
+  handleConnected: () => void;
   handleDisconnected: () => void;
 }
 
@@ -113,7 +114,14 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
     voiceRoomRef = room;
     activeServerUrl = serverUrl;
     activeToken = token;
-    set({ voiceRoom: room, connecting: true, error: "", suppressedAutoJoinRoomId: null });
+    set({
+      voiceRoom: room,
+      token: null,
+      wsUrl: null,
+      connecting: true,
+      error: "",
+      suppressedAutoJoinRoomId: null,
+    });
 
     apiRequest<{ token: string; wsUrl: string }>("/token", {
       method: "POST",
@@ -121,9 +129,6 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
     })
       .then((data) => {
         if (requestId !== id) return;
-        apiRequest(`/rooms/${room.id}/voice-join`, { method: "POST" }).catch((e) =>
-          logError("Voice.join", e)
-        );
         set({
           token: data.token,
           wsUrl: browserLiveKitWsUrl(data.wsUrl, serverUrl),
@@ -165,6 +170,14 @@ export const useVoiceStore = create<VoiceStore>()((set) => ({
 
   clearAutoJoinSuppression: () => {
     set({ suppressedAutoJoinRoomId: null });
+  },
+
+  handleConnected: () => {
+    const room = voiceRoomRef;
+    if (!room) return;
+    apiRequest(`/rooms/${room.id}/voice-join`, { method: "POST" }).catch((e) =>
+      logError("Voice.join", e)
+    );
   },
 
   handleDisconnected: () => {

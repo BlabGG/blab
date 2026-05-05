@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
+import { ConnectionState } from "livekit-client";
 import type { Room } from "../../types";
 import { useVoiceStore } from "../../stores/voiceStore";
-import { VoiceSessionActiveContext } from "./VoiceSessionContext";
+import {
+  VoiceSessionActiveContext,
+  VoiceSessionConnectionStateContext,
+} from "./VoiceSessionContext";
 import VoiceRoomView from "./VoiceRoomView";
 
 vi.mock("./ParticipantList", () => ({
@@ -46,12 +50,30 @@ describe("VoiceRoomView", () => {
     expect(screen.queryByRole("button", { name: "Leave voice" })).not.toBeInTheDocument();
   });
 
-  it("renders participants and controls once the active voice context is available", () => {
+  it("keeps waiting while the active voice context is still connecting", () => {
     setVoiceState({ voiceRoom: room, token: "token", wsUrl: "wss://voice.blab.test" });
 
     render(
       <VoiceSessionActiveContext.Provider value>
-        <VoiceRoomView room={room} onLeave={vi.fn()} />
+        <VoiceSessionConnectionStateContext.Provider value={ConnectionState.Connecting}>
+          <VoiceRoomView room={room} onLeave={vi.fn()} />
+        </VoiceSessionConnectionStateContext.Provider>
+      </VoiceSessionActiveContext.Provider>,
+    );
+
+    expect(screen.getByText("Connecting to voice...")).toBeInTheDocument();
+    expect(screen.queryByTestId("participant-list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Leave voice" })).not.toBeInTheDocument();
+  });
+
+  it("renders participants and controls once the active voice context is connected", () => {
+    setVoiceState({ voiceRoom: room, token: "token", wsUrl: "wss://voice.blab.test" });
+
+    render(
+      <VoiceSessionActiveContext.Provider value>
+        <VoiceSessionConnectionStateContext.Provider value={ConnectionState.Connected}>
+          <VoiceRoomView room={room} onLeave={vi.fn()} />
+        </VoiceSessionConnectionStateContext.Provider>
       </VoiceSessionActiveContext.Provider>,
     );
 
@@ -69,7 +91,9 @@ describe("VoiceRoomView", () => {
 
     render(
       <VoiceSessionActiveContext.Provider value>
-        <VoiceRoomView room={room} onLeave={vi.fn()} />
+        <VoiceSessionConnectionStateContext.Provider value={ConnectionState.Connected}>
+          <VoiceRoomView room={room} onLeave={vi.fn()} />
+        </VoiceSessionConnectionStateContext.Provider>
       </VoiceSessionActiveContext.Provider>,
     );
 

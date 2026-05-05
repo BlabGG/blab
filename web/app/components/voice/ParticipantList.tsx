@@ -14,8 +14,13 @@ export default function ParticipantList() {
   const serverUsers = useServerStore((s) => s.users);
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
 
+  const visibleParticipants = useMemo(
+    () => participants.filter((p) => p.identity.trim() !== ""),
+    [participants]
+  );
+
   const activeVideoTracks = useMemo(
-    () => allTracks.filter((t) => !t.publication.isMuted),
+    () => allTracks.filter((t) => t.participant.identity.trim() !== "" && !t.publication.isMuted),
     [allTracks]
   );
 
@@ -53,8 +58,8 @@ export default function ParticipantList() {
     [activeVideoTracks]
   );
 
-  const videoParticipants = participants.filter((p) => videoParticipantIds.has(p.identity));
-  const audioOnlyParticipants = participants.filter((p) => !videoParticipantIds.has(p.identity));
+  const videoParticipants = visibleParticipants.filter((p) => videoParticipantIds.has(p.identity));
+  const audioOnlyParticipants = visibleParticipants.filter((p) => !videoParticipantIds.has(p.identity));
 
   const hasVideo = cameraTracks.length > 0 || screenShareTracks.length > 0;
 
@@ -114,7 +119,7 @@ export default function ParticipantList() {
       {audioOnlyParticipants.length > 0 && (
         <>
           <h3 style={styles.header}>
-            {hasVideo ? `Audio Only — ${audioOnlyParticipants.length}` : `In Room — ${participants.length}`}
+            {hasVideo ? `Audio Only — ${audioOnlyParticipants.length}` : `In Room — ${visibleParticipants.length}`}
           </h3>
           <div style={styles.list}>
             {audioOnlyParticipants.map((p) => (

@@ -59,7 +59,7 @@ export default function VoiceAwareRoomList({
     setPopover({ participant, room, x: e.clientX, y: e.clientY });
   };
 
-  const localIdentity = lkRoom.localParticipant?.identity || undefined;
+  const localIdentity = lkRoom.localParticipant?.identity || user?.username || undefined;
 
   const nonDmCategories = [...categories]
     .filter((category) => !category.isSystem)
