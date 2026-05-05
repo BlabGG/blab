@@ -308,7 +308,7 @@ private struct ReactionChip: View {
                 let name = String(reaction.emoji.dropFirst().dropLast())
                 if let custom = emojis.first(where: { $0.name == name }),
                    let url = URL(string: custom.imageUrl) {
-                    AsyncImage(url: url) { image in
+                    AsyncImage(url: url.blabImageVariant(width: 64)) { image in
                         image.resizable().scaledToFit()
                     } placeholder: {
                         Text(reaction.emoji).font(.caption2)

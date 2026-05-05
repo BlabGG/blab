@@ -133,9 +133,14 @@ struct ServerSwitcherView: View {
 
 private struct ServerIconImage: View {
     let url: URL
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        AsyncImage(url: url) { phase in
+        let variantURL = url.blabImageVariant(
+            fittingPixelWidth: 40 * Double(displayScale),
+            candidates: BlabImageVariantWidths.serverIcons
+        )
+        AsyncImage(url: variantURL) { phase in
             if let image = phase.image {
                 image
                     .resizable()

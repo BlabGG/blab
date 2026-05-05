@@ -220,11 +220,16 @@ private struct DMIconView: View {
 struct UserAvatar: View {
     let user: User
     let size: CGFloat
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Group {
             if let url = user.avatarURL {
-                AsyncImage(url: url) { image in
+                let variantURL = url.blabImageVariant(
+                    fittingPixelWidth: Double(size * displayScale),
+                    candidates: BlabImageVariantWidths.avatars
+                )
+                AsyncImage(url: variantURL) { image in
                     image
                         .resizable()
                         .scaledToFill()

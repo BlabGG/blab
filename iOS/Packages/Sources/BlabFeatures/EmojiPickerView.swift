@@ -219,7 +219,7 @@ struct EmojiPickerView: View {
             dismiss()
         } label: {
             if let url = URL(string: emoji.imageUrl) {
-                AsyncImage(url: url) { image in
+                AsyncImage(url: url.blabImageVariant(width: 64)) { image in
                     image.resizable().scaledToFit()
                 } placeholder: {
                     ProgressView()

@@ -769,7 +769,7 @@ private struct QuickReactionButton: View {
         Button(action: action) {
             Group {
                 if let customEmoji, let url = URL(string: customEmoji.imageUrl) {
-                    AsyncImage(url: url) { image in
+                    AsyncImage(url: url.blabImageVariant(width: 64)) { image in
                         image.resizable().scaledToFit()
                     } placeholder: {
                         Text(emoji)

@@ -1,8 +1,11 @@
 import SwiftUI
 import WebKit
+import BlabCore
 
 struct ServerBannerImageView: View {
     let source: Source
+    var variantWidths: [Int] = BlabImageVariantWidths.serverBanners
+    @Environment(\.displayScale) private var displayScale
 
     enum Source: Equatable {
         case url(URL)
@@ -36,13 +39,19 @@ struct ServerBannerImageView: View {
     private var nativeImage: some View {
         switch source {
         case .url(let url):
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Color.clear
+            GeometryReader { proxy in
+                let variantURL = url.blabImageVariant(
+                    fittingPixelWidth: Double(proxy.size.width * displayScale),
+                    candidates: variantWidths
+                )
+                AsyncImage(url: variantURL) { phase in
+                    if let image = phase.image {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Color.clear
+                    }
                 }
             }
         case .data(let data, _):
