@@ -199,7 +199,7 @@ test.describe('Categories UI', () => {
     const cat = await createCategory(request, `RenameUI-${Date.now()}`);
     await seedAuth(page, token, user);
 
-    const heading = page.getByRole('heading', { name: cat.name });
+    const heading = page.getByRole('heading', { name: cat.name, exact: true });
     await expect(heading).toBeVisible({ timeout: 10_000 });
 
     // Click gear icon
@@ -219,7 +219,7 @@ test.describe('Categories UI', () => {
 
     // Sidebar should show updated name
     await expect(
-      page.getByRole('heading', { name: newName })
+      page.getByRole('heading', { name: newName, exact: true })
     ).toBeVisible();
   });
 
