@@ -1,12 +1,13 @@
-import { useState, useRef, useEffect } from "react";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import type { Message, Reaction, User, Role, Room, Emoji } from "../../types";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
-import EmojiPicker, { Theme } from "emoji-picker-react";
-import MessageContent from "./MessageContent";
 import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
-import { parseCustomEmojiToken, toCustomEmojiToken } from "../../utils/customEmoji";
+import { parseCustomEmojiToken } from "../../utils/customEmoji";
 import { fixedImageVariantAttrs } from "../../utils/imageVariants";
+
+const EmojiReactionPicker = lazy(() => import("./EmojiReactionPicker"));
+const MessageContent = lazy(() => import("./MessageContent"));
 
 interface Props {
   msg: Message;
@@ -82,16 +83,18 @@ export default function MessageItem({
               {new Date(msg.createdAt).toLocaleTimeString()}
             </span>
           </div>
-          <MessageContent
-            content={msg.content}
-            users={users}
-            roles={roles}
-            emojis={emojis}
-            rooms={rooms}
-            currentUserId={currentUserId}
-            onSendMessage={onSendMessage}
-            onChannelClick={onChannelClick}
-          />
+          <Suspense fallback={<span style={styles.messageContentFallback}>{msg.content}</span>}>
+            <MessageContent
+              content={msg.content}
+              users={users}
+              roles={roles}
+              emojis={emojis}
+              rooms={rooms}
+              currentUserId={currentUserId}
+              onSendMessage={onSendMessage}
+              onChannelClick={onChannelClick}
+            />
+          </Suspense>
           {msg.reactions && msg.reactions.length > 0 && (
             <div style={styles.reactionsRow}>
               {msg.reactions.map((r) => (
@@ -133,44 +136,15 @@ export default function MessageItem({
       </div>
       {pickerOpen && (
         <div ref={pickerRef} className="message-emoji-picker" style={styles.pickerWrap}>
-          <div style={styles.pickerPanel}>
-            {emojis.length > 0 && (
-              <div style={styles.customSection}>
-                <div style={styles.customSectionTitle}>Server Emojis</div>
-                <div style={styles.customGrid}>
-                  {emojis.map((emoji) => (
-                    <button
-                      key={emoji.id}
-                      onClick={() => {
-                        onToggleReaction(msg.id, toCustomEmojiToken(emoji.name));
-                        setPickerOpen(false);
-                      }}
-                      style={styles.customEmojiBtn}
-                      title={`:${emoji.name}:`}
-                      aria-label={`Add reaction :${emoji.name}:`}
-                    >
-                      <img
-                        {...fixedImageVariantAttrs(emoji.imageUrl, 24, [64])}
-                        alt={`:${emoji.name}:`}
-                        style={styles.customEmojiImage}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <EmojiPicker
-              theme={Theme.DARK}
-              onEmojiClick={(emojiData) => {
-                onToggleReaction(msg.id, emojiData.emoji);
+          <Suspense fallback={<div style={styles.pickerLoading}>Loading reactions...</div>}>
+            <EmojiReactionPicker
+              emojis={emojis}
+              onSelect={(emoji) => {
+                onToggleReaction(msg.id, emoji);
                 setPickerOpen(false);
               }}
-              width={320}
-              height={400}
             />
-          </div>
+          </Suspense>
         </div>
       )}
     </div>
@@ -230,47 +204,18 @@ const styles: Record<string, React.CSSProperties> = {
   messageHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, cursor: "pointer" },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
+  messageContentFallback: { display: "block", color: "var(--text-normal)", whiteSpace: "pre-wrap" },
   hoverActions: { position: "absolute" as const, top: -16, right: 8, gap: 0, background: "var(--bg-secondary)", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden" },
   actionBtn: { padding: "6px 8px", display: "flex", alignItems: "center" },
   pickerWrap: { position: "absolute" as const, right: 0, bottom: "100%", zIndex: 100, marginBottom: 4 },
-  pickerPanel: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "var(--space-2)",
-  },
-  customSection: {
+  pickerLoading: {
     width: 320,
-    padding: "var(--space-2)",
+    padding: "var(--space-4)",
     border: "1px solid var(--border)",
     borderRadius: "var(--radius-sm)",
     background: "var(--surface-overlay)",
-  },
-  customSectionTitle: {
     fontSize: "var(--font-size-xs)",
     color: "var(--text-muted)",
-    fontWeight: 700,
-    textTransform: "uppercase" as const,
-    marginBottom: "var(--space-1)",
-    letterSpacing: "0.05em",
-  },
-  customGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(8, 1fr)",
-    gap: "var(--space-1)",
-  },
-  customEmojiBtn: {
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-1)",
-    width: 32,
-    height: 32,
-    padding: "var(--space-1)",
-    cursor: "pointer",
-  },
-  customEmojiImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "contain" as const,
   },
   reactionsRow: { display: "flex", flexWrap: "wrap" as const, gap: 4, marginTop: 4 },
   reactionChip: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-tertiary)", cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--text-primary)", lineHeight: 1.4 },

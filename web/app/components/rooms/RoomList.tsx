@@ -1,21 +1,18 @@
-import { useState } from "react";
-import { useParticipants, useRoomContext } from "@livekit/components-react";
-import type { Participant, Category } from "../../types";
+import { lazy, Suspense } from "react";
+import type { Category } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useVoiceStore } from "../../stores/voiceStore";
 import { useServerStore } from "../../stores/serverStore";
-import { useSpeakingTracker } from "../../hooks/useSpeakingTracker";
-import { useTrackStatusReporter } from "../../hooks/useTrackStatusReporter";
-import { useVolumeControl } from "../../hooks/useVolumeControl";
+import { useVoiceSessionActive } from "../voice/VoiceSessionContext";
 import { useRoomDragDrop } from "../../hooks/useRoomDragDrop";
 import { useCategoryDragDrop } from "../../hooks/useCategoryDragDrop";
 import RoomSection from "./RoomSection";
-import VoiceStatusBar from "../voice/VoiceStatusBar";
-import ParticipantPopover from "../voice/ParticipantPopover";
 import DMItem from "./DMItem";
 import type { Room } from "../../types";
 
-interface Props {
+const VoiceAwareRoomList = lazy(() => import("./VoiceAwareRoomList"));
+
+export interface RoomListProps {
   currentRoomId: string | null;
   onSelectRoom: (room: Room) => void;
   onOpenSettings?: (room: Room) => void;
@@ -24,7 +21,29 @@ interface Props {
   api: ScopedApi;
 }
 
-export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, onLeaveVoice, onOpenCategorySettings, api }: Props) {
+export default function RoomList(props: RoomListProps) {
+  const voiceToken = useVoiceStore((s) => s.token);
+  const voiceWsUrl = useVoiceStore((s) => s.wsUrl);
+  const isVoiceSessionActive = useVoiceSessionActive();
+
+  if (voiceToken && voiceWsUrl && isVoiceSessionActive) {
+    return (
+      <Suspense fallback={<StaticRoomList {...props} />}>
+        <VoiceAwareRoomList {...props} />
+      </Suspense>
+    );
+  }
+
+  return <StaticRoomList {...props} />;
+}
+
+function StaticRoomList({
+  currentRoomId,
+  onSelectRoom,
+  onOpenSettings,
+  onOpenCategorySettings,
+  api,
+}: RoomListProps) {
   const rooms = useServerStore((s) => s.rooms);
   const setRooms = useServerStore((s) => s.setRooms);
   const setCategories = useServerStore((s) => s.setCategories);
@@ -37,14 +56,7 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   const hasUnread = useServerStore((s) => s.hasUnread);
   const getMentionCount = useServerStore((s) => s.getMentionCount);
 
-  const voiceRoom = useVoiceStore((s) => s.voiceRoom);
-  const lkParticipants = useParticipants();
-  const lkRoom = useRoomContext();
-
-  const usersByName = new Map(users.map((u) => [u.username, u]));
-  const { speakingSet } = useSpeakingTracker(lkRoom);
-  useTrackStatusReporter(lkRoom, voiceRoom, api);
-  const { volumeMap, handleVolumeChange } = useVolumeControl(lkParticipants, lkRoom, voiceRoom, api);
+  const usersByName = new Map(users.map((storeUser) => [storeUser.username, storeUser]));
   const { dropTarget, dragSection, dragIndex, handleDragStart, handleDragEnd, handleDragOver, handleDrop, handleDragLeave } = useRoomDragDrop(rooms, setRooms, api);
   const {
     dropTargetIndex: categoryDropTarget,
@@ -55,25 +67,13 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
     handleDragLeave: handleCategoryDragLeave,
   } = useCategoryDragDrop(categories, setCategories, api, (category) => !category.isSystem);
 
-  const [popover, setPopover] = useState<{ participant: Participant; room: Room; x: number; y: number } | null>(null);
-
-  const handleParticipantClick = (e: React.MouseEvent, participant: Participant, room: Room) => {
-    setPopover({ participant, room, x: e.clientX, y: e.clientY });
-  };
-
-  const localIdentity = lkRoom.localParticipant?.identity || undefined;
-
   const nonDmCategories = [...categories]
-    .filter((c) => !c.isSystem)
+    .filter((category) => !category.isSystem)
     .sort((a, b) => a.position - b.position);
 
   const sectionProps = {
     currentRoomId,
-    voiceRoom,
     voiceParticipants,
-    lkParticipants,
-    localIdentity,
-    speakingSet,
     usersByName,
     dropTarget,
     dragSection,
@@ -85,7 +85,6 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
     onDragOver: handleDragOver,
     onDrop: handleDrop,
     onDragLeave: handleDragLeave,
-    onParticipantClick: handleParticipantClick,
     hasUnread,
     getMentionCount,
   };
@@ -93,19 +92,19 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
   return (
     <div style={styles.container} onDragLeave={permissions.manageChannels ? handleCategoryDragLeave : undefined}>
       <div style={styles.list}>
-        {nonDmCategories.map((cat: Category, index: number) => (
+        {nonDmCategories.map((category: Category, index: number) => (
           <div
-            key={cat.id}
+            key={category.id}
             style={styles.categorySectionWrap}
             onDragOver={permissions.manageChannels ? (e) => handleCategoryDragOver(e, index) : undefined}
             onDrop={permissions.manageChannels ? (e) => handleCategoryDrop(e, index) : undefined}
           >
             {permissions.manageChannels && categoryDropTarget === index && <div style={styles.categoryIndicator} />}
             <RoomSection
-              title={cat.name}
-              section={cat.id}
-              rooms={rooms.filter((r) => r.categoryId === cat.id).sort((a, b) => a.position - b.position)}
-              onCategorySettings={permissions.manageChannels ? () => onOpenCategorySettings(cat) : undefined}
+              title={category.name}
+              section={category.id}
+              rooms={rooms.filter((room) => room.categoryId === category.id).sort((a, b) => a.position - b.position)}
+              onCategorySettings={permissions.manageChannels ? () => onOpenCategorySettings(category) : undefined}
               onCategoryDragStart={permissions.manageChannels ? handleCategoryDragStart : undefined}
               onCategoryDragEnd={permissions.manageChannels ? handleCategoryDragEnd : undefined}
               categoryDraggable={permissions.manageChannels}
@@ -119,33 +118,20 @@ export default function RoomList({ currentRoomId, onSelectRoom, onOpenSettings, 
         {conversations.length > 0 && (
           <>
             <h3 style={dmStyles.header}>Direct Messages</h3>
-            {conversations.map((conv) => (
+            {conversations.map((conversation) => (
               <DMItem
-                key={conv.room.id}
-                conversation={conv}
+                key={conversation.room.id}
+                conversation={conversation}
                 currentUserId={user!.id}
-                isActive={conv.room.id === currentRoomId}
-                hasUnread={hasUnread(conv.room.id)}
-                mentionCount={getMentionCount(conv.room.id)}
-                onClick={() => onSelectRoom(conv.room)}
+                isActive={conversation.room.id === currentRoomId}
+                hasUnread={hasUnread(conversation.room.id)}
+                mentionCount={getMentionCount(conversation.room.id)}
+                onClick={() => onSelectRoom(conversation.room)}
               />
             ))}
           </>
         )}
       </div>
-      <VoiceStatusBar onLeave={onLeaveVoice} />
-      {popover && (
-        <ParticipantPopover
-          participant={popover.participant}
-          room={popover.room}
-          x={popover.x}
-          y={popover.y}
-          users={users}
-          volume={volumeMap.get(popover.participant.identity) ?? 100}
-          onVolumeChange={handleVolumeChange}
-          onClose={() => setPopover(null)}
-        />
-      )}
     </div>
   );
 }

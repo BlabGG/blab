@@ -1,8 +1,5 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Outlet, useNavigate } from "react-router";
-import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
-import { AudioPresets } from "livekit-client";
-import "@livekit/components-styles";
 import type { ScopedApi } from "../../services/api/client";
 import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { ServerEventsManager } from "../../services/websocket/ServerEventsManager";
@@ -14,7 +11,8 @@ import { logError } from "../../utils/logger";
 import AppShell from "../layout/AppShell";
 import AddServerModal from "../auth/AddServerModal";
 import ErrorBoundary from "../shared/ErrorBoundary";
-import VoiceOutputMuteSync from "../voice/VoiceOutputMuteSync";
+
+const VoiceSessionProvider = lazy(() => import("../voice/VoiceSessionProvider"));
 
 interface Props {
   serverUrl: string;
@@ -84,27 +82,8 @@ export default function AuthenticatedServerApp({
     navigate("/");
   };
 
-  const audioPreset =
-    voiceRoom?.audioQuality === "low"
-      ? AudioPresets.speech
-      : voiceRoom?.audioQuality === "high"
-        ? AudioPresets.musicHighQuality
-        : AudioPresets.music;
-
-  return (
-    <LiveKitRoom
-      serverUrl={voiceWsUrl ?? undefined}
-      token={voiceToken ?? undefined}
-      connect={!!voiceToken && !!voiceWsUrl}
-      audio={true}
-      video={false}
-      options={{ webAudioMix: true, publishDefaults: { audioPreset } }}
-      style={{ display: "contents" }}
-      onDisconnected={handleDisconnected}
-      onError={(err) => console.error("[LiveKit] error:", err)}
-    >
-      <RoomAudioRenderer />
-      <VoiceOutputMuteSync />
+  const appContent = (
+    <>
       <ErrorBoundary>
         <AppShell onLogout={handleLogout} onAddServer={() => setShowAddServer(true)} api={api}>
           <Outlet context={{ api, serverUrl, eventsService }} />
@@ -113,6 +92,23 @@ export default function AuthenticatedServerApp({
       {showAddServer && (
         <AddServerModal onClose={() => setShowAddServer(false)} />
       )}
-    </LiveKitRoom>
+    </>
+  );
+
+  if (!voiceToken || !voiceWsUrl) {
+    return appContent;
+  }
+
+  return (
+    <Suspense fallback={appContent}>
+      <VoiceSessionProvider
+        token={voiceToken}
+        serverUrl={voiceWsUrl}
+        audioQuality={voiceRoom?.audioQuality}
+        onDisconnected={handleDisconnected}
+      >
+        {appContent}
+      </VoiceSessionProvider>
+    </Suspense>
   );
 }
