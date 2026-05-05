@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, session, nativeImage } from "electron";
+import { app, BrowserWindow, Menu, shell, session, nativeImage } from "electron";
 import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import { setupTray } from "./tray";
@@ -50,15 +50,24 @@ function createInsetIcon(icon: nativeImage, scale = 0.86): nativeImage {
 }
 
 function createWindow(): void {
+  const usesNativeTitleBar = process.platform === "darwin";
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 800,
     minHeight: 600,
     icon: appIcon,
-    titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 13, y: 12 },
-    backgroundColor: "#1a1a2e",
+    ...(usesNativeTitleBar
+      ? {
+          titleBarStyle: "hiddenInset" as const,
+          trafficLightPosition: { x: 13, y: 12 },
+        }
+      : {
+          frame: false,
+          autoHideMenuBar: true,
+        }),
+    backgroundColor: "#0f121a",
     show: false,
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
@@ -69,7 +78,12 @@ function createWindow(): void {
 
   mainWindow.on("ready-to-show", () => {
     mainWindow?.show();
+    sendWindowState();
   });
+
+  for (const eventName of ["maximize", "unmaximize", "restore", "enter-full-screen", "leave-full-screen", "focus", "blur"] as const) {
+    mainWindow.on(eventName, sendWindowState);
+  }
 
   // Open external links in default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -88,6 +102,10 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (process.platform !== "darwin") {
+    Menu.setApplicationMenu(null);
+  }
+
   if (process.platform === "darwin" && app.dock && !appIcon.isEmpty()) {
     app.dock.setIcon(createInsetIcon(appIcon));
   }
@@ -123,4 +141,13 @@ app.on("window-all-closed", () => {
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow;
+}
+
+function sendWindowState(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  mainWindow.webContents.send("window-state-change", {
+    isMaximized: mainWindow.isMaximized() || mainWindow.isFullScreen(),
+    isFocused: mainWindow.isFocused(),
+  });
 }

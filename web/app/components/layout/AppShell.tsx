@@ -6,7 +6,7 @@ import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
 import { useUIStore } from "../../stores/uiStore";
 import { useVoiceStore } from "../../stores/voiceStore";
-import { isElectron } from "../../platform";
+import { electronPlatform, isElectron } from "../../platform";
 import { haptic } from "../../utils/haptic";
 import { logError } from "../../utils/logger";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../../styles/shared";
@@ -103,6 +103,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
   const isStandalone = useIsStandalone();
   const safeBottom = isStandalone ? "0px" : "env(safe-area-inset-bottom)";
   const safeTop = isElectron ? "0px" : "env(safe-area-inset-top)";
+  const usesNativeTitleInset = isElectron && electronPlatform === "darwin";
 
   const leftSwipe = useSwipeDrawer(layoutRef, {
     side: "left",
@@ -259,7 +260,7 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
         {isMobile && !hasRoom && (
           <div style={{
             ...styles.mobileHeader,
-            ...(isElectron ? { paddingTop: "24px", paddingLeft: "50px" } : {}),
+            ...(usesNativeTitleInset ? { paddingTop: "24px", paddingLeft: "50px" } : {}),
           }}>
             <button className="ui-icon-btn" onClick={toggleSidebar} style={styles.hamburgerBtn} aria-label="Open sidebar">
               <Bars3Icon style={{ width: 24, height: 24 }} />

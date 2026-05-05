@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+type WindowState = {
+  isMaximized: boolean;
+  isFocused: boolean;
+};
+
 contextBridge.exposeInMainWorld("electronAPI", {
+  platform: process.platform,
+
   showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => {
     ipcRenderer.send("show-notification", title, body, opts);
   },
@@ -39,5 +46,19 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   selectScreenShareSource: (sourceId: string | null) => {
     ipcRenderer.send("screen-share-selected", sourceId);
+  },
+
+  windowControls: {
+    minimize: () => ipcRenderer.invoke("window:minimize"),
+    toggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),
+    close: () => ipcRenderer.invoke("window:close"),
+    getState: () => ipcRenderer.invoke("window:get-state") as Promise<WindowState>,
+    onStateChange: (callback: (state: WindowState) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, state: WindowState) => callback(state);
+      ipcRenderer.on("window-state-change", listener);
+      return () => {
+        ipcRenderer.removeListener("window-state-change", listener);
+      };
+    },
   },
 });
