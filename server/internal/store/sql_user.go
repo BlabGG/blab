@@ -26,6 +26,19 @@ func (s *userStore) avatarURL(path sql.NullString) string {
 	return ""
 }
 
+func (s *userStore) hydrateUser(u *model.User, lastSeen sql.NullTime, avatarPath, nameplate sql.NullString) {
+	if lastSeen.Valid {
+		u.LastSeenAt = &lastSeen.Time
+	}
+	if avatarPath.Valid {
+		u.AvatarPath = avatarPath.String
+	}
+	if nameplate.Valid {
+		u.Nameplate = nameplate.String
+	}
+	u.AvatarURL = s.avatarURL(avatarPath)
+}
+
 func (s *userStore) Create(username, passwordHash string) (*model.User, error) {
 	id, err := s.d.nextID(s.d, "user_seq", "user")
 	if err != nil {
@@ -70,9 +83,7 @@ func (s *userStore) GetByUsername(username string) (*model.User, string, error) 
 	if err != nil {
 		return nil, "", fmt.Errorf("query user: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, hash, nil
 }
 
@@ -92,9 +103,7 @@ func (s *userStore) GetByID(id string) (*model.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query user: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, nil
 }
 
@@ -125,9 +134,7 @@ func (s *userStore) GetByIDs(ids []string) ([]*model.User, error) {
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	if users == nil {
@@ -165,9 +172,7 @@ func (s *userStore) GetSession(token string) (*model.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query session: %w", err)
 	}
-	if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-	if np.Valid { u.Nameplate = np.String }
-	u.AvatarURL = s.avatarURL(ap)
+	s.hydrateUser(u, lastSeen, ap, np)
 	return u, nil
 }
 
@@ -210,9 +215,7 @@ func (s *userStore) ListAll() ([]*model.User, error) {
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	return users, rows.Err()
@@ -241,9 +244,7 @@ func (s *userStore) ListPaginated(limit, offset int) ([]*model.User, int, error)
 		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt, &lastSeen, &ap, &np); err != nil {
 			return nil, 0, fmt.Errorf("scan user: %w", err)
 		}
-		if lastSeen.Valid { u.LastSeenAt = &lastSeen.Time }
-		if np.Valid { u.Nameplate = np.String }
-		u.AvatarURL = s.avatarURL(ap)
+		s.hydrateUser(u, lastSeen, ap, np)
 		users = append(users, u)
 	}
 	return users, total, rows.Err()
