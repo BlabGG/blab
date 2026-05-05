@@ -25,9 +25,10 @@ public final class EmojiImageCache {
             ) { group in
                 for emoji in emojis {
                     guard let url = URL(string: emoji.imageUrl), !emoji.imageUrl.isEmpty else { continue }
+                    let variantURL = url.blabImageVariant(width: 64)
                     group.addTask {
                         do {
-                            let (data, _) = try await URLSession.shared.data(from: url)
+                            let (data, _) = try await URLSession.shared.data(from: variantURL)
                             guard let image = PlatformImage(data: data) else { return (emoji.name, nil) }
                             let scaled = Self.scaleImage(image, toHeight: 20)
                             return (emoji.name, scaled)

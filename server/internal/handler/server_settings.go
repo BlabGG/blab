@@ -2,10 +2,12 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -75,6 +77,8 @@ func (h *ServerSettingsHandler) UploadBanner(w http.ResponseWriter, r *http.Requ
 		setPath:      h.store.SetServerBannerPath,
 		currentPath:  func(settings *model.ServerSettings) string { return settings.ServerBannerPath },
 		logPrefix:    "server banner upload",
+		specs:        serverBannerVariantSpecs,
+		defaultName:  "640",
 	})
 }
 
@@ -93,6 +97,8 @@ func (h *ServerSettingsHandler) UploadIcon(w http.ResponseWriter, r *http.Reques
 		setPath:      h.store.SetServerIconPath,
 		currentPath:  func(settings *model.ServerSettings) string { return settings.ServerIconPath },
 		logPrefix:    "server icon upload",
+		specs:        serverIconVariantSpecs,
+		defaultName:  "128",
 	})
 }
 
@@ -110,6 +116,8 @@ type serverImageUpload struct {
 	setPath      func(string) error
 	currentPath  func(*model.ServerSettings) string
 	logPrefix    string
+	specs        []imageVariantSpec
+	defaultName  string
 }
 
 type serverImageDelete struct {
@@ -160,21 +168,57 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	key := fmt.Sprintf("%s/server_%d%s", opts.keyPrefix, time.Now().UnixNano(), ext)
-	if err := h.storage.Save(r.Context(), key, data, contentType); err != nil {
-		slog.Error(opts.logPrefix+": storage save", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
+	baseKey := path.Join(opts.keyPrefix, fmt.Sprintf("server_%d", time.Now().UnixNano()))
+	key := ""
+	if shouldStoreOriginalUpload(contentType, data) {
+		if contentType != "image/svg+xml" {
+			if err := validateUploadedRasterDimensions(data, contentType, maxUploadedRasterDimension); err != nil {
+				if errors.Is(err, errUploadedImageTooLarge) {
+					writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+					return
+				}
+				writeError(w, http.StatusBadRequest, "failed to decode image")
+				return
+			}
+		}
+		key = path.Join(baseKey, "original"+ext)
+		if err := h.storage.Save(r.Context(), key, data, contentType); err != nil {
+			slog.Error(opts.logPrefix+": storage save", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+	} else {
+		src, _, err := decodeUploadedRasterImage(data, contentType, maxUploadedRasterDimension)
+		if err != nil {
+			if errors.Is(err, errUploadedImageTooLarge) {
+				writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+				return
+			}
+			writeError(w, http.StatusBadRequest, "failed to decode image")
+			return
+		}
+		variantSet, err := buildOptimizedImageVariants(baseKey, src, opts.specs, opts.defaultName)
+		if err != nil {
+			slog.Error(opts.logPrefix+": encode variants", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if err := saveImageVariants(r.Context(), h.storage, variantSet.Variants); err != nil {
+			slog.Error(opts.logPrefix+": storage save", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		key = variantSet.DefaultKey
 	}
 
 	if err := opts.setPath(key); err != nil {
-		_ = h.storage.Delete(r.Context(), key)
+		deleteImageFamily(r.Context(), h.storage, key)
 		slog.Error(opts.logPrefix+": set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
 	if path := opts.currentPath(current); path != "" {
-		_ = h.storage.Delete(r.Context(), path)
+		deleteImageFamily(r.Context(), h.storage, path)
 	}
 
 	updated, err := h.store.Get()
@@ -202,7 +246,7 @@ func (h *ServerSettingsHandler) deleteImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if path := opts.currentPath(current); path != "" {
-		_ = h.storage.Delete(r.Context(), path)
+		deleteImageFamily(r.Context(), h.storage, path)
 	}
 
 	updated, err := h.store.Get()

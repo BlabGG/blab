@@ -1,18 +1,14 @@
 package handler
 
 import (
-	"bytes"
+	"errors"
 	"fmt"
-	"image"
-	"image/gif"
-	"image/jpeg"
-	"image/png"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
-
-	"golang.org/x/image/draw"
-	"golang.org/x/image/webp"
+	"path"
+	"time"
 
 	"github.com/dlett/blab/server/internal/hub"
 	"github.com/dlett/blab/server/internal/middleware"
@@ -28,13 +24,6 @@ type AvatarHandler struct {
 
 func NewAvatarHandler(users store.UserStore, storage storage.Storage, globalHub hub.GlobalBroadcaster) *AvatarHandler {
 	return &AvatarHandler{users: users, storage: storage, globalHub: globalHub}
-}
-
-var allowedTypes = map[string]bool{
-	"image/jpeg": true,
-	"image/png":  true,
-	"image/gif":  true,
-	"image/webp": true,
 }
 
 func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
@@ -56,57 +45,52 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	ct := header.Header.Get("Content-Type")
-	if !allowedTypes[ct] {
-		writeError(w, http.StatusBadRequest, "unsupported image type")
+	data, err := io.ReadAll(file)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "failed to read image")
+		return
+	}
+	if len(data) == 0 {
+		writeError(w, http.StatusBadRequest, "empty file")
+		return
+	}
+	if len(data) > 5<<20 {
+		writeError(w, http.StatusBadRequest, "file too large (max 5MB)")
 		return
 	}
 
-	var src image.Image
-	if ct == "image/webp" {
-		src, err = webp.Decode(file)
-	} else {
-		switch ct {
-		case "image/jpeg":
-			src, err = jpeg.Decode(file)
-		case "image/png":
-			src, err = png.Decode(file)
-		case "image/gif":
-			src, err = gif.Decode(file)
-		}
-	}
+	src, _, err := decodeUploadedRasterImage(data, header.Header.Get("Content-Type"), maxUploadedRasterDimension)
 	if err != nil {
+		if errors.Is(err, errUploadedImageTooLarge) {
+			writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "failed to decode image")
 		return
 	}
 
-	bounds := src.Bounds()
-	if bounds.Dx() > 4096 || bounds.Dy() > 4096 {
-		writeError(w, http.StatusBadRequest, "image too large (max 4096x4096)")
-		return
-	}
-
-	dst := image.NewRGBA(image.Rect(0, 0, 256, 256))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, bounds, draw.Over, nil)
-
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, dst); err != nil {
+	baseKey := path.Join("avatars", user.ID, fmt.Sprintf("%d", time.Now().UnixNano()))
+	variantSet, err := buildOptimizedImageVariants(baseKey, src, avatarVariantSpecs, "128")
+	if err != nil {
+		slog.Error("avatar upload: encode variants", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-
-	key := "avatars/" + user.ID + ".png"
-	if err := h.storage.Save(r.Context(), key, buf.Bytes(), "image/png"); err != nil {
+	if err := saveImageVariants(r.Context(), h.storage, variantSet.Variants); err != nil {
 		slog.Error("avatar upload: storage save", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	if err := h.users.SetAvatarPath(user.ID, key); err != nil {
+	key := variantSet.DefaultKey
+	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, key)
+	if err != nil {
+		deleteImageFamily(r.Context(), h.storage, key)
 		slog.Error("avatar upload: set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {
@@ -128,13 +112,13 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key := "avatars/" + user.ID + ".png"
-	_ = h.storage.Delete(r.Context(), key)
-
-	if err := h.users.SetAvatarPath(user.ID, ""); err != nil {
+	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, "")
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
+	_ = h.storage.Delete(r.Context(), "avatars/"+user.ID+".png")
 
 	updated, err := h.users.GetByID(user.ID)
 	if err != nil {

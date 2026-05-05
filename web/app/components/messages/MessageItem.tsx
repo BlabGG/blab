@@ -6,6 +6,7 @@ import MessageContent from "./MessageContent";
 import Avatar from "../shared/Avatar";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { parseCustomEmojiToken, toCustomEmojiToken } from "../../utils/customEmoji";
+import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
   msg: Message;
@@ -148,7 +149,13 @@ export default function MessageItem({
                       title={`:${emoji.name}:`}
                       aria-label={`Add reaction :${emoji.name}:`}
                     >
-                      <img src={emoji.imageUrl} alt={`:${emoji.name}:`} style={styles.customEmojiImage} />
+                      <img
+                        {...fixedImageVariantAttrs(emoji.imageUrl, 24, [64])}
+                        alt={`:${emoji.name}:`}
+                        style={styles.customEmojiImage}
+                        loading="lazy"
+                        decoding="async"
+                      />
                     </button>
                   ))}
                 </div>
@@ -194,7 +201,13 @@ function ReactionChip({ reaction, active, customEmoji, users, onClick }: {
         onMouseLeave={() => setShowTooltip(false)}
       >
         {customEmoji ? (
-          <img src={customEmoji.imageUrl} alt={`:${customEmoji.name}:`} style={styles.reactionEmojiImage} />
+          <img
+            {...fixedImageVariantAttrs(customEmoji.imageUrl, 16, [64])}
+            alt={`:${customEmoji.name}:`}
+            style={styles.reactionEmojiImage}
+            loading="lazy"
+            decoding="async"
+          />
         ) : (
           <span>{reaction.emoji}</span>
         )}

@@ -258,7 +258,7 @@ struct ServerSettingsView: View {
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else if let url = resolvedServerIconURL {
-            ServerBannerImageView(source: .url(url))
+            ServerBannerImageView(source: .url(url), variantWidths: BlabImageVariantWidths.serverIcons)
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else {
