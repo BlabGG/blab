@@ -88,6 +88,8 @@ public struct AppRootView: View {
     private func sheetContent(for sheet: AppSheet) -> some View {
         NavigationStack {
             switch sheet {
+            case .roomDetails(let roomID):
+                RoomDetailsSheetView(model: model, roomID: roomID)
             case .serverSettings:
                 ServerSettingsView(model: model)
             case .createCategory:

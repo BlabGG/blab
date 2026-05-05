@@ -95,7 +95,12 @@ public final class AppModel {
     }
 
     public var selectedRoom: Room? {
-        guard let roomID, let bootstrap = selectedBootstrap else { return nil }
+        guard let roomID else { return nil }
+        return room(withID: roomID)
+    }
+
+    public func room(withID roomID: String) -> Room? {
+        guard let bootstrap = selectedBootstrap else { return nil }
         return bootstrap.rooms.first(where: { $0.id == roomID }) ?? bootstrap.conversations.first(where: { $0.room.id == roomID })?.room
     }
 
@@ -606,6 +611,10 @@ public final class AppModel {
 
     public var canManageChannels: Bool {
         currentUserHasPermission(\.manageChannels)
+    }
+
+    public func canEditRoom(_ room: Room) -> Bool {
+        room.type != .dm && canManageChannels
     }
 
     public var canManageServerSettings: Bool {
