@@ -190,6 +190,223 @@ body {
   overflow: hidden;
 }
 
+.desktop-shell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-0);
+}
+
+.desktop-shell__content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.electron-drag-region {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  -webkit-app-region: drag;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.desktop-titlebar {
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
+  border-bottom: 1px solid var(--panel-border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
+  -webkit-app-region: drag;
+  user-select: none;
+  position: relative;
+  z-index: 400;
+}
+
+.desktop-shell.is-blurred .desktop-titlebar {
+  color: var(--text-subtle);
+}
+
+.desktop-titlebar__brand {
+  height: 100%;
+  min-width: 0;
+  max-width: min(56vw, 620px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px 0 14px;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  line-height: 20px;
+  overflow: visible;
+}
+
+.desktop-titlebar__mark {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
+  transform: translateY(0.5px);
+}
+
+.desktop-titlebar__app-name {
+  color: var(--text-strong);
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  line-height: 20px;
+}
+
+.desktop-titlebar__divider {
+  width: 1px;
+  height: 14px;
+  flex-shrink: 0;
+  background: var(--divider-subtle);
+}
+
+.desktop-titlebar__room {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  line-height: 20px;
+  padding-bottom: 1px;
+}
+
+.desktop-titlebar__drag-space {
+  align-self: stretch;
+  flex: 1;
+  min-width: 48px;
+}
+
+.desktop-titlebar__controls {
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-titlebar__control {
+  width: 46px;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+  transition:
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.desktop-titlebar__control:hover {
+  color: var(--text-strong);
+  background: var(--state-hover);
+}
+
+.desktop-titlebar__control:active {
+  transform: none;
+  background: var(--state-active);
+}
+
+.desktop-titlebar__control--close:hover {
+  color: #ffffff;
+  background: var(--danger);
+}
+
+.desktop-titlebar__control--close:active {
+  background: var(--danger-hover);
+}
+
+.desktop-titlebar__icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  position: relative;
+}
+
+.desktop-titlebar__icon::before,
+.desktop-titlebar__icon::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.desktop-titlebar__icon--minimize::before {
+  left: 3px;
+  right: 3px;
+  top: 8px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.desktop-titlebar__icon--maximize::before {
+  left: 3px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+}
+
+.desktop-titlebar__icon--restore::before,
+.desktop-titlebar__icon--restore::after {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+}
+
+.desktop-titlebar__icon--restore::before {
+  left: 5px;
+  top: 3px;
+}
+
+.desktop-titlebar__icon--restore::after {
+  left: 2px;
+  top: 6px;
+  background: var(--surface-0);
+}
+
+.desktop-titlebar__icon--close::before,
+.desktop-titlebar__icon--close::after {
+  left: 3px;
+  top: 7px;
+  width: 10px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.desktop-titlebar__icon--close::before {
+  transform: rotate(45deg);
+}
+
+.desktop-titlebar__icon--close::after {
+  transform: rotate(-45deg);
+}
+
 button {
   -webkit-app-region: no-drag;
   cursor: pointer;

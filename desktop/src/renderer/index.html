@@ -4,22 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Blab</title>
-    <style>
-      /* macOS title bar drag region */
-      .electron-drag-region {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 38px;
-        -webkit-app-region: drag;
-        z-index: 9999;
-        pointer-events: none;
-      }
-    </style>
   </head>
   <body>
-    <div class="electron-drag-region"></div>
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>

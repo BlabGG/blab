@@ -1,4 +1,4 @@
-import { app, ipcMain, Notification } from "electron";
+import { app, BrowserWindow, ipcMain, Notification } from "electron";
 import { getMainWindow } from "./index";
 
 export function registerIpcHandlers(): void {
@@ -31,4 +31,30 @@ export function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle("window:minimize", (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize();
+  });
+
+  ipcMain.handle("window:toggle-maximize", (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return;
+
+    if (win.isMaximized()) {
+      win.unmaximize();
+    } else {
+      win.maximize();
+    }
+  });
+
+  ipcMain.handle("window:close", (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close();
+  });
+
+  ipcMain.handle("window:get-state", (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return {
+      isMaximized: !!win && (win.isMaximized() || win.isFullScreen()),
+      isFocused: !!win && win.isFocused(),
+    };
+  });
 }

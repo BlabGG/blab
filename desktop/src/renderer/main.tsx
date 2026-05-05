@@ -5,12 +5,15 @@ import "@livekit/components-styles";
 import "@web/styles/global.css";
 import { routes } from "@web/routes-lib";
 import ScreenSharePicker from "./ScreenSharePicker";
+import DesktopTitleBar from "./DesktopTitleBar";
 
 const router = createMemoryRouter(routes);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
-    <ScreenSharePicker />
+    <DesktopTitleBar>
+      <RouterProvider router={router} />
+      <ScreenSharePicker />
+    </DesktopTitleBar>
   </StrictMode>,
 );

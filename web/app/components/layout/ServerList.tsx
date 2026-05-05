@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useMultiServerStore } from "../../stores/multiServerStore";
 import { encodeServerUrl } from "../../utils/serverUrl";
-import { isElectron } from "../../platform";
+import { electronPlatform, isElectron } from "../../platform";
 import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 
 interface Props {
@@ -33,13 +33,14 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
   };
 
   const useDesktopRail = isElectron && !mobileInSidebar;
+  const usesNativeTitleInset = isElectron && electronPlatform === "darwin" && !mobileInSidebar;
   const desktopRailWidth = useDesktopRail
     ? "calc(78px + var(--macos-sidebar-leading-gap))"
     : styles.container.width;
   const containerStyle = mobileInSidebar ? styles.mobileContainer : {
     ...styles.container,
     width: desktopRailWidth,
-    paddingTop: isElectron ? "24px" : "var(--space-3)",
+    paddingTop: usesNativeTitleInset ? "24px" : "var(--space-3)",
   };
 
   return (
@@ -57,7 +58,7 @@ export default function ServerList({ onAddServer, mobileInSidebar = false, onSer
           ? styles.mobileIconWrapper
           : {
               ...styles.iconWrapper,
-              marginTop: isElectron && index === 0 ? 8 : 0,
+              marginTop: usesNativeTitleInset && index === 0 ? 8 : 0,
             };
         return (
           <div key={server.url} style={wrapperStyle}>
