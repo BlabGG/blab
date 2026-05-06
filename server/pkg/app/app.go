@@ -150,15 +150,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r.Use(observability.SentryHTTP)
 	r.Use(authmw.SlogLogger)
 	r.Use(observability.Recoverer)
-	r.Use(cors.Handler(cors.Options{
-		AllowOriginFunc: func(r *http.Request, origin string) bool {
-			return true
-		},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Content-Type", "Authorization"},
-		AllowCredentials: true,
-		MaxAge:           300,
-	}))
+	r.Use(cors.Handler(corsOptions()))
 
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -287,6 +279,24 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	}
 
 	return r, cleanup, nil
+}
+
+func corsOptions() cors.Options {
+	return cors.Options{
+		AllowOriginFunc: func(r *http.Request, origin string) bool {
+			return true
+		},
+		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders: []string{
+			"Accept",
+			"Authorization",
+			"Baggage",
+			"Content-Type",
+			"Sentry-Trace",
+		},
+		AllowCredentials: true,
+		MaxAge:           300,
+	}
 }
 
 func maxBodySize(maxBytes int64) func(http.Handler) http.Handler {
