@@ -35,9 +35,9 @@ jobs:
     name: Package tests
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Restore SwiftPM cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -53,9 +53,9 @@ jobs:
     name: Build (iOS Simulator)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Restore Xcode cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -71,9 +71,9 @@ jobs:
     name: App unit tests
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Restore Xcode cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -93,9 +93,9 @@ jobs:
     needs: build-ios
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_ui_tests) || (github.event_name == 'workflow_call' && inputs.run_ui_tests) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Restore Xcode cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -115,9 +115,9 @@ jobs:
     needs: build-ios
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_launch_screenshots) || (github.event_name == 'workflow_call' && inputs.run_launch_screenshots) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Restore Xcode cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
