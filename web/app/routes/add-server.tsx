@@ -1,8 +1,21 @@
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
+import type { LinksFunction, MetaFunction } from "react-router";
 import { useMultiServerStore } from "../stores/multiServerStore";
 import AddServerModal from "../components/auth/AddServerModal";
 import { decodeServerUrl } from "../utils/serverUrl";
+
+export const meta: MetaFunction = () => [
+  { title: "Add a Server - Blab" },
+  {
+    name: "description",
+    content: "Connect to an existing Blab server or create a hosted private chat space for your team.",
+  },
+];
+
+export const links: LinksFunction = () => [
+  { rel: "canonical", href: "https://app.blab.gg/add-server" },
+];
 
 function parseKnownServerUrl(search: string): string | undefined {
   const server = new URLSearchParams(search).get("server");

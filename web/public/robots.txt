@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /api/
+Disallow: /rtc/
+Disallow: /servers/
+Allow: /
+Allow: /add-server
+Allow: /manifest.webmanifest
+
