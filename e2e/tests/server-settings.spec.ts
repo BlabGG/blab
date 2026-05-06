@@ -21,7 +21,7 @@ test.describe('Server settings', () => {
     // Retry the open-menu → click-item sequence because parallel workers
     // can trigger sidebar re-renders that close the dropdown.
     await expect(async () => {
-      const menuItem = page.getByRole('button', { name: 'Server Settings' });
+      const menuItem = page.getByRole('menuitem', { name: 'Server Settings' });
       if (!await menuItem.isVisible().catch(() => false)) {
         await page.locator('button.ui-list-item:has(h1)').click();
       }
@@ -52,9 +52,9 @@ test.describe('Server settings', () => {
     // Open the server name dropdown
     await page.locator('button.ui-list-item:has(h1)').click();
 
-    // Server Settings button should NOT be visible
+    // Server Settings menu item should NOT be visible
     await expect(
-      page.getByRole('button', { name: 'Server Settings' })
+      page.getByRole('menuitem', { name: 'Server Settings' })
     ).not.toBeVisible();
   });
 
@@ -68,7 +68,7 @@ test.describe('Server settings', () => {
     ).toBeVisible({ timeout: 10_000 });
 
     await expect(async () => {
-      const menuItem = page.getByRole('button', { name: 'Emojis' });
+      const menuItem = page.getByRole('menuitem', { name: 'Emojis' });
       if (!await menuItem.isVisible().catch(() => false)) {
         await page.locator('button.ui-list-item:has(h1)').click();
       }
@@ -87,7 +87,7 @@ test.describe('Server settings', () => {
 
     await page.locator('button.ui-list-item:has(h1)').click();
     await expect(
-      page.getByRole('button', { name: 'Emojis' })
+      page.getByRole('menuitem', { name: 'Emojis' })
     ).not.toBeVisible();
   });
 

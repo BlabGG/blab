@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { createUser, seedAuth, API_BASE } from '../helpers/auth';
 import {
   listCategories,
@@ -9,6 +9,10 @@ import {
   grantSuperAdmin,
   getAdminToken,
 } from '../helpers/api';
+
+async function categoryHeaderNames(page: Page): Promise<string[]> {
+  return page.locator('[data-category-id]').getByRole('heading').allTextContents();
+}
 
 test.describe('Categories API', () => {
   test('list categories returns 3 defaults', async ({ request }) => {
@@ -155,7 +159,7 @@ test.describe('Categories UI', () => {
 
     // Open server menu
     await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Create Category' }).click();
+    await page.getByRole('menuitem', { name: 'Create Category' }).click();
 
     // Modal should appear
     const modal = page.getByRole('heading', { name: 'Create Category' });
@@ -332,7 +336,7 @@ test.describe('Categories UI', () => {
     await expect(page.getByRole('heading', { name: catA.name })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('heading', { name: catB.name })).toBeVisible({ timeout: 10_000 });
 
-    const firstOrder = await page.locator('[data-category-id] h3').allTextContents();
+    const firstOrder = await categoryHeaderNames(page);
     const firstA = firstOrder.indexOf(catA.name);
     const firstB = firstOrder.indexOf(catB.name);
     expect(firstA).toBeGreaterThanOrEqual(0);
@@ -347,13 +351,13 @@ test.describe('Categories UI', () => {
     await source.dragTo(target, { targetPosition: { x: 12, y: 2 } });
 
     await expect.poll(async () => {
-      const order = await page.locator('[data-category-id] h3').allTextContents();
+      const order = await categoryHeaderNames(page);
       const a = order.indexOf(catA.name);
       const b = order.indexOf(catB.name);
       return a >= 0 && b >= 0 && (moveBFirst ? b < a : a < b);
     }).toBe(true);
 
-    const reordered = await page.locator('[data-category-id] h3').allTextContents();
+    const reordered = await categoryHeaderNames(page);
     const reorderedA = reordered.indexOf(catA.name);
     const reorderedB = reordered.indexOf(catB.name);
     expect(reorderedA).toBeGreaterThanOrEqual(0);
@@ -367,7 +371,7 @@ test.describe('Categories UI', () => {
     await page.reload();
 
     await expect.poll(async () => {
-      const order = await page.locator('[data-category-id] h3').allTextContents();
+      const order = await categoryHeaderNames(page);
       return {
         a: order.indexOf(catA.name),
         b: order.indexOf(catB.name),

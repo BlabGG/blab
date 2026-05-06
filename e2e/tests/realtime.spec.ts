@@ -128,7 +128,7 @@ test.describe('Room events', () => {
     // User A creates a room via the UI
     const roomName = `realtime-${Date.now()}`;
     await pageA.locator('button.ui-list-item:has(h1)').click();
-    await pageA.getByRole('button', { name: 'Create Channel' }).click();
+    await pageA.getByRole('menuitem', { name: 'Create Channel' }).click();
     await pageA.getByPlaceholder('new-channel').fill(roomName);
     await pageA.getByRole('button', { name: 'Create Channel' }).click();
 

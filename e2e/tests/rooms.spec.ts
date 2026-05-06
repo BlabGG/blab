@@ -15,7 +15,7 @@ test.describe('Create room', () => {
     const roomName = `text-${Date.now()}`;
     // Open server menu and click Create Channel
     await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Create Channel' }).click();
+    await page.getByRole('menuitem', { name: 'Create Channel' }).click();
     // The text channel type button should be active by default
     await page.getByPlaceholder('new-channel').fill(roomName);
     await page.getByRole('button', { name: 'Create Channel' }).click();
@@ -39,7 +39,7 @@ test.describe('Create room', () => {
     const roomName = `voice-${Date.now()}`;
     // Open server menu and click Create Channel
     await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('button', { name: 'Create Channel' }).click();
+    await page.getByRole('menuitem', { name: 'Create Channel' }).click();
     // Click voice channel type button
     await page.getByText('Voice').click();
     await page.getByPlaceholder('new-channel').fill(roomName);

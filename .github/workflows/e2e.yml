@@ -98,7 +98,7 @@ jobs:
             exit 1
           fi
 
-          if command -v ldd >/dev/null 2>&1 && ldd "$chrome_path" | rg -q "not found"; then
+          if command -v ldd >/dev/null 2>&1 && ldd "$chrome_path" | grep -q "not found"; then
             echo "::error::Playwright chromium has missing shared libraries"
             ldd "$chrome_path"
             exit 1

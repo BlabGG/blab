@@ -159,7 +159,7 @@ test.describe('Roles UI', () => {
 
     // Open server name dropdown — retry if menu closes due to parallel re-renders
     await expect(async () => {
-      const menuItem = page.getByRole('button', { name: 'Roles' });
+      const menuItem = page.getByRole('menuitem', { name: 'Roles' });
       if (!await menuItem.isVisible().catch(() => false)) {
         await page.locator('button.ui-list-item:has(h1)').click();
       }
@@ -183,7 +183,7 @@ test.describe('Roles UI', () => {
 
     // Navigate to roles settings — retry if menu closes due to parallel re-renders
     await expect(async () => {
-      const menuItem = page.getByRole('button', { name: 'Roles' });
+      const menuItem = page.getByRole('menuitem', { name: 'Roles' });
       if (!await menuItem.isVisible().catch(() => false)) {
         await page.locator('button.ui-list-item:has(h1)').click();
       }
@@ -209,9 +209,9 @@ test.describe('Roles UI', () => {
     // Open the server name dropdown
     await page.locator('button.ui-list-item:has(h1)').click();
 
-    // Roles button should NOT be visible
+    // Roles menu item should NOT be visible
     await expect(
-      page.getByRole('button', { name: 'Roles' })
+      page.getByRole('menuitem', { name: 'Roles' })
     ).not.toBeVisible();
   });
 });
