@@ -19,28 +19,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="apple-touch-icon" href="/pwa-192x192.png" />
         <Meta />
         <Links />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                var s = document.createElement('style');
-                s.id = 'app-height';
-                document.head.appendChild(s);
-                if (window.visualViewport) {
-                  function setAppHeight() {
-                    s.textContent = ':root{--app-height:' + window.visualViewport.height + 'px}';
-                    window.scrollTo(0, 0);
-                  }
-                  setAppHeight();
-                  window.visualViewport.addEventListener('resize', setAppHeight);
-                }
-                document.addEventListener('scroll', function() {
-                  if (window.scrollY !== 0) window.scrollTo(0, 0);
-                });
-              })();
-            `,
-          }}
-        />
       </head>
       <body>
         {children}
