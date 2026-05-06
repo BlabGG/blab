@@ -20,6 +20,7 @@ export class RoomWebSocket {
     handlers: RoomWebSocketHandlers,
   ) {
     this.rws = new ReconnectingWebSocket({
+      name: "room",
       createSocket,
       onMessage: (e) => {
         try {

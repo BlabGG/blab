@@ -6,6 +6,7 @@ import {
   VoiceSessionActiveContext,
   VoiceSessionConnectionStateContext,
 } from "./VoiceSessionContext";
+import { logError } from "../../utils/logger";
 
 interface Props {
   token: string | null;
@@ -61,7 +62,7 @@ export default function VoiceSessionProvider({
       style={{ display: "contents" }}
       onConnected={onConnected}
       onDisconnected={onDisconnected}
-      onError={(err) => console.error("[LiveKit] error:", err)}
+      onError={(err) => logError("LiveKit.session", err)}
     >
       <RoomAudioRenderer />
       <VoiceOutputMuteSync />

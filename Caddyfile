@@ -1,4 +1,6 @@
 {$DOMAIN} {
+	header Document-Policy "js-profiling"
+
 	handle /api/* {
 		reverse_proxy blab-server:8081
 	}

@@ -3,6 +3,7 @@ import type {
   Room, User, Role, Category, Conversation, Participant,
   RoomUnread, ServerSettings, Emoji,
 } from "../types";
+import { setActiveServerContext, setSentryUser } from "../observability/sentry";
 
 function msgNum(id: string): number {
   const n = parseInt(id.replace("msg_", ""), 10);
@@ -186,9 +187,15 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
       permissions,
       permissionsHydrated: data.permissionsHydrated ?? true,
     });
+    setSentryUser(data.user);
+    setActiveServerContext(data.serverUrl, data.serverSettings.serverName);
   },
 
-  teardown: () => set(initialState),
+  teardown: () => {
+    set(initialState);
+    setSentryUser(null);
+    setActiveServerContext(null);
+  },
 
   // User
   setUser: (user) => {
@@ -196,6 +203,7 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
       user,
       permissions: computePermissions(user, state.roles),
     }));
+    setSentryUser(user);
   },
 
   // Rooms
@@ -349,7 +357,10 @@ export const useServerStore = create<ServerStore>()((set, get) => ({
     }),
 
   // Server settings
-  setServerSettings: (settings) => set({ serverSettings: settings }),
+  setServerSettings: (settings) => {
+    set({ serverSettings: settings });
+    setActiveServerContext(get().serverUrl, settings.serverName);
+  },
 
   // Unread tracking
   markRead: (roomId, msgId) => {

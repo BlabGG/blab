@@ -1,4 +1,13 @@
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+} from "react-router";
+import * as Sentry from "@sentry/react-router";
+import type { CSSProperties } from "react";
 import "./styles/global.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -36,3 +45,57 @@ export function HydrateFallback() {
 export default function Root() {
   return <Outlet />;
 }
+
+export function ErrorBoundary({ error }: { error: unknown }) {
+  let title = "Something went wrong";
+  let detail = "Blab hit an unexpected error.";
+  let stack: string | undefined;
+
+  if (isRouteErrorResponse(error)) {
+    title = error.status === 404 ? "Not found" : "Request failed";
+    detail = error.statusText || detail;
+  } else if (error instanceof Error) {
+    Sentry.captureException(error);
+    if (import.meta.env.DEV) {
+      detail = error.message;
+      stack = error.stack;
+    }
+  }
+
+  return (
+    <main style={errorStyles.shell}>
+      <section style={errorStyles.panel}>
+        <h1 style={errorStyles.title}>{title}</h1>
+        <p style={errorStyles.detail}>{detail}</p>
+        {stack ? <pre style={errorStyles.stack}>{stack}</pre> : null}
+      </section>
+    </main>
+  );
+}
+
+const errorStyles = {
+  shell: {
+    minHeight: "100vh",
+    display: "grid",
+    placeItems: "center",
+    padding: "var(--space-6)",
+    background: "var(--bg)",
+    color: "var(--text)",
+  },
+  panel: {
+    width: "min(560px, 100%)",
+  },
+  title: {
+    fontSize: "var(--font-size-2xl)",
+    margin: "0 0 var(--space-2)",
+  },
+  detail: {
+    color: "var(--text-muted)",
+    margin: 0,
+  },
+  stack: {
+    marginTop: "var(--space-4)",
+    overflow: "auto",
+    fontSize: "var(--font-size-xs)",
+  },
+} satisfies Record<string, CSSProperties>;

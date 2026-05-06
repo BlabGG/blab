@@ -7,6 +7,9 @@ import { registerIpcHandlers } from "./ipc";
 import { setupUpdater } from "./updater";
 import { setupDeepLinks } from "./deeplinks";
 import { setupScreenShare } from "./screen-share";
+import { initMainSentry } from "./sentry";
+
+initMainSentry();
 
 let mainWindow: BrowserWindow | null = null;
 

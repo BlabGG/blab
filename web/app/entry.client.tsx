@@ -1,9 +1,15 @@
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
+import {
+  initBrowserSentry,
+  sentryReactRouterInstrumentation,
+} from "./observability/sentry";
 import { useMultiServerStore } from "./stores/multiServerStore";
 import { useUIStore } from "./stores/uiStore";
 import { ensureManifestLink, runAfterInitialLoad } from "./utils/pwa";
+
+initBrowserSentry("web");
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
@@ -60,7 +66,7 @@ startTransition(() => {
   hydrateRoot(
     document,
     <StrictMode>
-      <HydratedRouter />
+      <HydratedRouter unstable_instrumentations={[sentryReactRouterInstrumentation]} />
     </StrictMode>,
   );
 });

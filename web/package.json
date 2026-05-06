@@ -19,6 +19,7 @@
     "@livekit/components-react": "^2.9.20",
     "@livekit/components-styles": "^1.2.0",
     "@react-router/dev": "^7.14.2",
+    "@sentry/react-router": "10.50.0",
     "emoji-picker-react": "^4.18.0",
     "livekit-client": "^2.18.8",
     "react": "^19.2.5",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.3",
     "@react-router/node": "^7.14.2",
+    "@sentry/vite-plugin": "^5.2.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",

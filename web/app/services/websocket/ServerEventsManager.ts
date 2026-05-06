@@ -1,6 +1,7 @@
 import { ServerApiClient } from "../api/client";
 import { logError } from "../../utils/logger";
 import type { SavedServer } from "../../types";
+import { addSentryBreadcrumb } from "../../observability/sentry";
 
 type UnreadCallback = (serverUrl: string, hasUnread: boolean) => void;
 
@@ -65,6 +66,12 @@ export class ServerEventsManager {
           return;
         }
         conn.backoff = 1000;
+        addSentryBreadcrumb({
+          category: "websocket",
+          level: "info",
+          message: "background server connected",
+          data: { serverUrl: server.url },
+        });
       };
 
       ws.onmessage = (e) => {
@@ -84,10 +91,22 @@ export class ServerEventsManager {
         if (conn.unmounted) return;
         const delay = conn.backoff;
         conn.backoff = Math.min(delay * 2, 30000);
+        addSentryBreadcrumb({
+          category: "websocket",
+          level: "warning",
+          message: "background server closed; reconnect scheduled",
+          data: { serverUrl: server.url, delay },
+        });
         conn.reconnectTimer = setTimeout(doConnect, delay);
       };
 
       ws.onerror = () => {
+        addSentryBreadcrumb({
+          category: "websocket",
+          level: "error",
+          message: "background server socket error",
+          data: { serverUrl: server.url },
+        });
         ws.close();
       };
     };

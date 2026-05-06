@@ -2,6 +2,7 @@ import type {
   Room, TokenResponse, Participant, User, Message, Reaction, RoomUnread,
   Conversation, ServerSettings, LoginResponse, Role, RolePermissions, Category, Emoji,
 } from "../../types";
+import { addSentryBreadcrumb, startSentrySpan } from "../../observability/sentry";
 
 // ─── ServerApiClient (for multi-server / desktop use) ───
 
@@ -40,32 +41,63 @@ export class ServerApiClient {
   }
 
   async request<T>(path: string, options?: RequestInit): Promise<T> {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${this.token}`,
-    };
-    if (options?.body instanceof FormData) {
-      delete headers["Content-Type"];
-    }
+    const method = options?.method ?? "GET";
+    const requestUrl = `${this.serverUrl}/api${path}`;
 
-    let res: Response;
-    try {
-      res = await fetch(`${this.serverUrl}/api${path}`, {
-        ...options,
-        headers: {
-          ...headers,
-          ...(options?.headers as Record<string, string>),
+    return startSentrySpan(
+      {
+        name: `${method} ${path}`,
+        op: "http.client",
+        attributes: {
+          "http.request.method": method,
+          "server.address": this.serverUrl,
+          "url.path": path,
         },
-      });
-    } catch (err) {
-      throw new ServerNetworkError(this.serverUrl, err);
-    }
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`API error ${res.status}: ${body}`);
-    }
-    if (res.status === 204) return undefined as T;
-    return res.json();
+      },
+      async (span) => {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.token}`,
+        };
+        if (options?.body instanceof FormData) {
+          delete headers["Content-Type"];
+        }
+
+        let res: Response;
+        try {
+          res = await fetch(requestUrl, {
+            ...options,
+            headers: {
+              ...headers,
+              ...(options?.headers as Record<string, string>),
+            },
+          });
+        } catch (err) {
+          addSentryBreadcrumb({
+            category: "api",
+            level: "error",
+            message: "Network request failed",
+            data: { method, url: requestUrl },
+          });
+          throw new ServerNetworkError(this.serverUrl, err);
+        }
+
+        span.setAttribute("http.response.status_code", res.status);
+        addSentryBreadcrumb({
+          category: "api",
+          level: res.ok ? "info" : "error",
+          message: `${method} ${path}`,
+          data: { method, status: res.status, url: requestUrl },
+        });
+
+        if (!res.ok) {
+          const body = await res.text();
+          throw new Error(`API error ${res.status}: ${body}`);
+        }
+        if (res.status === 204) return undefined as T;
+        return res.json();
+      },
+    );
   }
 
   connectEventsWS(): WebSocket {

@@ -30,6 +30,7 @@ export class GlobalEventsService {
 
   connect() {
     this.rws = new ReconnectingWebSocket({
+      name: "global-events",
       createSocket: () => this.client.connectEventsWS(),
       onMessage: (e) => {
         try {
