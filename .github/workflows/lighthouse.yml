@@ -1,0 +1,53 @@
+name: Lighthouse Baseline
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "e2e/lighthouse/**"
+      - "package.json"
+      - "package-lock.json"
+      - "web/package.json"
+      - "e2e/package.json"
+      - "Caddyfile"
+      - "Dockerfile"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/lighthouse.yml"
+
+jobs:
+  lighthouse:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Install Playwright browser + Linux deps
+        run: npm exec -w e2e -- playwright install --with-deps chromium
+      - name: Run Lighthouse baselines
+        run: npm run -w e2e lighthouse:baseline
+        env:
+          LOG_LEVEL: warn
+          LIGHTHOUSE_BUDGET_MODE: warn
+      - name: Publish Lighthouse summary
+        if: always()
+        run: |
+          if [ -f e2e/lighthouse-results/latest/summary.md ]; then
+            cat e2e/lighthouse-results/latest/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-baselines
+          path: e2e/lighthouse-results/latest/
+

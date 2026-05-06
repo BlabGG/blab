@@ -57,6 +57,28 @@ const config: UserConfig & { test: InlineConfig } = {
       },
     },
   },
+  preview: {
+    proxy: {
+      '/api': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+        ws: true,
+        secure: apiProxySecure,
+        rewriteWsOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
+      },
+      '/rtc': {
+        target: rtcProxyTarget,
+        changeOrigin: true,
+        ws: true,
+        secure: rtcProxySecure,
+        rewriteWsOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
+      },
+    },
+  },
 };
 
 // https://vite.dev/config/
