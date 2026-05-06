@@ -608,6 +608,7 @@ final class AppModelTests: XCTestCase {
         let server = PreviewFixtures.savedServer
         let store = InMemorySessionStore(servers: [server])
         let failingService = Unauthorized401ServerService()
+        let errorReporter = RecordingAppErrorReporter()
 
         let model = AppModel(dependencies: AppDependencies(
             environment: .preview,
@@ -615,7 +616,8 @@ final class AppModelTests: XCTestCase {
             serverService: failingService,
             authService: InMemoryAuthService(),
             globalEventsService: InMemoryGlobalEventsService(),
-            roomEventsService: InMemoryRoomEventsService()
+            roomEventsService: InMemoryRoomEventsService(),
+            errorReporter: errorReporter
         ))
 
         await model.start()
@@ -628,6 +630,15 @@ final class AppModelTests: XCTestCase {
 
         let updated = try! await store.loadSavedServers()
         XCTAssertEqual(updated.first?.token, "")
+
+        XCTAssertEqual(errorReporter.events, [
+            AppErrorEvent(
+                area: "bootstrap",
+                action: "select_server",
+                message: "http_401 bodyBytes=12",
+                apiDiagnosticSummary: "http_401 bodyBytes=12"
+            ),
+        ])
     }
 
     func testCanReopenReAuthSheetAfterExpiredSessionSheetDismissed() async {
@@ -1238,4 +1249,21 @@ private actor RecordingServerService: ServerService {
     func registerAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
 
     func unregisterAPNSDeviceToken(_ token: String, environment: String, server: SavedServer) async throws {}
+}
+
+private final class RecordingAppErrorReporter: AppErrorReporting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedEvents: [AppErrorEvent] = []
+
+    var events: [AppErrorEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedEvents
+    }
+
+    func record(_ event: AppErrorEvent) {
+        lock.lock()
+        recordedEvents.append(event)
+        lock.unlock()
+    }
 }

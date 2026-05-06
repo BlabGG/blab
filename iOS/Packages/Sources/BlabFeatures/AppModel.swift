@@ -61,6 +61,10 @@ public final class AppModel {
         self.dependencies = dependencies
     }
 
+    private func reportError(area: String, action: String, error: Error) {
+        dependencies.errorReporter.record(AppErrorEvent(area: area, action: action, error: error))
+    }
+
     /// Pre-populates model state for Xcode previews (package-internal).
     func configureForPreview(
         servers: [SavedServer] = [PreviewFixtures.savedServer],
@@ -244,6 +248,7 @@ public final class AppModel {
             let target = servers.first(where: { $0.url == activeURL }) ?? servers.first!
             await selectServer(target.id)
         } catch {
+            reportError(area: "session", action: "load_saved_servers", error: error)
             bootstrapState = .failed(error.localizedDescription)
         }
     }
@@ -290,6 +295,7 @@ public final class AppModel {
                 }
             }
         } catch let error as APIError where error.isUnauthorized {
+            reportError(area: "bootstrap", action: "select_server", error: error)
             try? await dependencies.sessionStore.updateServer(
                 url: server.url,
                 updates: SavedServerUpdate(token: "")
@@ -300,6 +306,7 @@ public final class AppModel {
             bootstrapState = .failed("Session expired. Please log in again.")
             presentedSheet = .reAuth(serverURL: server.url, serverName: server.name)
         } catch {
+            reportError(area: "bootstrap", action: "select_server", error: error)
             bootstrapState = .failed(error.localizedDescription)
         }
     }
@@ -385,6 +392,7 @@ public final class AppModel {
             hasOlderMessages = messages.count >= pageSize
             timelineState = .loaded(sorted)
         } catch {
+            reportError(area: "timeline", action: "load_initial", error: error)
             timelineState = .failed(error.localizedDescription)
         }
     }
@@ -404,6 +412,7 @@ public final class AppModel {
             hasOlderMessages = older.count >= pageSize
             timelineState = .loaded(sorted + existing)
         } catch {
+            reportError(area: "timeline", action: "load_older", error: error)
             // Keep existing messages on failure
         }
         isLoadingOlderMessages = false
@@ -457,6 +466,7 @@ public final class AppModel {
             clearUnreadSeparator()
             draftMessage = ""
         } catch {
+            reportError(area: "messages", action: "send", error: error)
             sendError = error.localizedDescription
         }
     }
@@ -485,6 +495,7 @@ public final class AppModel {
             await selectRoom(conversation.room.id)
             return true
         } catch {
+            reportError(area: "messages", action: "find_or_create_conversation", error: error)
             return false
         }
     }
@@ -507,6 +518,7 @@ public final class AppModel {
             presentedSheet = nil
             return true
         } catch {
+            reportError(area: "messages", action: "add_conversation_members", error: error)
             return false
         }
     }
@@ -607,6 +619,7 @@ public final class AppModel {
                 timelineState = .loaded(messages)
             }
         } catch {
+            reportError(area: "messages", action: "toggle_reaction", error: error)
             // Silently fail — WebSocket will correct
         }
     }

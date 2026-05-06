@@ -55,6 +55,7 @@ public struct AppDependencies: Sendable {
     public let globalEventsService: GlobalEventsService
     public let roomEventsService: RoomEventsService
     public let appBadgeService: AppBadgeService
+    public let errorReporter: AppErrorReporting
 
     public init(
         environment: AppEnvironment,
@@ -63,7 +64,8 @@ public struct AppDependencies: Sendable {
         authService: AuthService,
         globalEventsService: GlobalEventsService,
         roomEventsService: RoomEventsService,
-        appBadgeService: AppBadgeService = LiveAppBadgeService()
+        appBadgeService: AppBadgeService = LiveAppBadgeService(),
+        errorReporter: AppErrorReporting = OSLogAppErrorReporter()
     ) {
         self.environment = environment
         self.sessionStore = sessionStore
@@ -72,6 +74,7 @@ public struct AppDependencies: Sendable {
         self.globalEventsService = globalEventsService
         self.roomEventsService = roomEventsService
         self.appBadgeService = appBadgeService
+        self.errorReporter = errorReporter
     }
 
     public static func localScaffold(environment: AppEnvironment) -> AppDependencies {

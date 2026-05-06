@@ -156,6 +156,7 @@ struct MessageListView: View {
                         .padding(.top, 20)
                         .padding(.bottom, 20)
                     }
+                    .accessibilityIdentifier("message-list")
                     .scrollDismissesKeyboard(.interactively)
                     .onAppear {
                         lastScrolledMessageID = messages.last?.id

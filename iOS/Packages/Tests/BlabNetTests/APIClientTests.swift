@@ -49,6 +49,43 @@ private func makeSession() -> URLSession {
     return URLSession(configuration: config)
 }
 
+private enum RecordedAPIEvent {
+    case started(APIRequestMetrics)
+    case finished(APIRequestMetrics)
+    case failed(APIRequestMetrics, String)
+}
+
+private final class InstrumentationRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedEvents: [RecordedAPIEvent] = []
+
+    var instrumentation: APIClientInstrumentation {
+        APIClientInstrumentation(
+            requestStarted: { [weak self] metrics in
+                self?.append(.started(metrics))
+            },
+            requestFinished: { [weak self] metrics in
+                self?.append(.finished(metrics))
+            },
+            requestFailed: { [weak self] metrics, error in
+                self?.append(.failed(metrics, error.diagnosticSummary))
+            }
+        )
+    }
+
+    var events: [RecordedAPIEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedEvents
+    }
+
+    private func append(_ event: RecordedAPIEvent) {
+        lock.lock()
+        recordedEvents.append(event)
+        lock.unlock()
+    }
+}
+
 // MARK: - Tests
 
 @Suite("APIClient", .serialized)
@@ -208,5 +245,113 @@ struct APIClientTests {
         )
 
         try await client.requestVoid(.post, path: "/void")
+    }
+
+    @Test("Instrumentation records success metrics and redacts query values")
+    func instrumentationRecordsSuccessMetrics() async throws {
+        StubURLProtocol.register(path: "/api/search", body: #"{"ok":true}"#)
+        let recorder = InstrumentationRecorder()
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            session: makeSession(),
+            instrumentation: recorder.instrumentation
+        )
+
+        struct SearchResult: Decodable { let ok: Bool }
+        let result: SearchResult = try await client.request(
+            .get,
+            path: "/search",
+            queryItems: [URLQueryItem(name: "token", value: "secret-token")]
+        )
+
+        #expect(result.ok)
+        let events = recorder.events
+        #expect(events.count == 2)
+        guard case let .started(started) = events[0],
+              case let .finished(finished) = events[1]
+        else {
+            Issue.record("Expected started then finished instrumentation events")
+            return
+        }
+
+        #expect(started.id == finished.id)
+        #expect(started.method == .get)
+        #expect(started.path == "/search")
+        #expect(started.redactedURL.contains("token="))
+        #expect(!started.redactedURL.contains("secret-token"))
+        #expect(finished.statusCode == 200)
+        #expect(finished.responseBytes == #"{"ok":true}"#.utf8.count)
+        #expect((finished.durationMilliseconds ?? -1) >= 0)
+    }
+
+    @Test("Instrumentation records HTTP failures without body contents")
+    func instrumentationRecordsHTTPFailures() async throws {
+        StubURLProtocol.register(path: "/api/fail-observable", statusCode: 503, body: "upstream token leaked")
+        let recorder = InstrumentationRecorder()
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            session: makeSession(),
+            instrumentation: recorder.instrumentation
+        )
+
+        do {
+            struct Empty: Decodable {}
+            let _: Empty = try await client.request(.get, path: "/fail-observable")
+            Issue.record("Expected APIError.httpError")
+        } catch let error as APIError {
+            guard case .httpError(statusCode: 503, body: _) = error else {
+                Issue.record("Expected httpError, got \(error)")
+                return
+            }
+        }
+
+        let events = recorder.events
+        #expect(events.count == 2)
+        guard case let .failed(metrics, summary) = events[1] else {
+            Issue.record("Expected failed instrumentation event")
+            return
+        }
+        #expect(metrics.statusCode == 503)
+        #expect(summary == "http_503 bodyBytes=21")
+        #expect(!summary.contains("token"))
+    }
+
+    @Test("Instrumentation records decoding failures")
+    func instrumentationRecordsDecodingFailures() async throws {
+        StubURLProtocol.register(path: "/api/bad-observable", body: #"{"unexpected":true}"#)
+        let recorder = InstrumentationRecorder()
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            session: makeSession(),
+            instrumentation: recorder.instrumentation
+        )
+
+        do {
+            struct Expected: Decodable { let required: Int }
+            let _: Expected = try await client.request(.get, path: "/bad-observable")
+            Issue.record("Expected APIError.decodingFailed")
+        } catch let error as APIError {
+            guard case .decodingFailed = error else {
+                Issue.record("Expected decodingFailed, got \(error)")
+                return
+            }
+        }
+
+        let events = recorder.events
+        #expect(events.count == 2)
+        guard case let .failed(metrics, summary) = events[1] else {
+            Issue.record("Expected failed instrumentation event")
+            return
+        }
+        #expect(metrics.statusCode == 200)
+        #expect(summary == "decoding_failed")
+    }
+
+    @Test("API diagnostics redact HTTP body contents")
+    func diagnosticSummaryRedactsHTTPBody() {
+        let error = APIError.httpError(statusCode: 500, body: "secret-token")
+
+        #expect(error.diagnosticSummary == "http_500 bodyBytes=12")
+        #expect(!error.diagnosticSummary.contains("secret-token"))
     }
 }

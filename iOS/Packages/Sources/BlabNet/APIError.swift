@@ -11,6 +11,21 @@ public enum APIError: Error, Sendable {
         if case .httpError(statusCode: 401, body: _) = self { return true }
         return false
     }
+
+    public var diagnosticSummary: String {
+        switch self {
+        case .invalidURL:
+            return "invalid_url"
+        case let .httpError(statusCode, body):
+            return body.isEmpty ? "http_\(statusCode)" : "http_\(statusCode) bodyBytes=\(body.utf8.count)"
+        case .decodingFailed:
+            return "decoding_failed"
+        case let .networkError(underlying):
+            return "network_error \(String(describing: type(of: underlying)))"
+        case .cancelled:
+            return "cancelled"
+        }
+    }
 }
 
 extension APIError: LocalizedError {

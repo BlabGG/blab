@@ -12,6 +12,7 @@ public struct APIClient: Sendable {
     public let baseURL: URL
     public let token: String?
     private let session: URLSession
+    private let instrumentation: APIClientInstrumentation
 
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -44,14 +45,20 @@ public struct APIClient: Sendable {
         return encoder
     }()
 
-    public init(baseURL: URL, token: String? = nil, session: URLSession = .shared) {
+    public init(
+        baseURL: URL,
+        token: String? = nil,
+        session: URLSession = .shared,
+        instrumentation: APIClientInstrumentation = .osLog
+    ) {
         self.baseURL = baseURL
         self.token = token
         self.session = session
+        self.instrumentation = instrumentation
     }
 
     public func authenticated(token: String) -> APIClient {
-        APIClient(baseURL: baseURL, token: token, session: session)
+        APIClient(baseURL: baseURL, token: token, session: session, instrumentation: instrumentation)
     }
 
     public func request<T: Decodable>(
@@ -61,12 +68,19 @@ public struct APIClient: Sendable {
         queryItems: [URLQueryItem]? = nil
     ) async throws -> T {
         let request = try buildRequest(method, path: path, body: body, queryItems: queryItems)
-        let (data, response) = try await performRequest(request)
-        try validateResponse(response, data: data)
+        let (data, response, pendingInstrumentation) = try await validatedResponse(
+            request,
+            method: method,
+            path: path
+        )
         do {
-            return try Self.decoder.decode(T.self, from: data)
+            let decoded = try Self.decoder.decode(T.self, from: data)
+            pendingInstrumentation.recordFinished(response: response, data: data)
+            return decoded
         } catch {
-            throw APIError.decodingFailed(context: String(describing: error))
+            let apiError = APIError.decodingFailed(context: String(describing: error))
+            pendingInstrumentation.recordFailed(response: response, data: data, error: apiError)
+            throw apiError
         }
     }
 
@@ -76,8 +90,12 @@ public struct APIClient: Sendable {
         body: (some Encodable)? = nil as String?
     ) async throws {
         let request = try buildRequest(method, path: path, body: body)
-        let (data, response) = try await performRequest(request)
-        try validateResponse(response, data: data)
+        let (data, response, pendingInstrumentation) = try await validatedResponse(
+            request,
+            method: method,
+            path: path
+        )
+        pendingInstrumentation.recordFinished(response: response, data: data)
     }
 
     public func upload<T: Decodable>(
@@ -91,12 +109,19 @@ public struct APIClient: Sendable {
         request.setValue(finalized.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = finalized.data
 
-        let (data, response) = try await performRequest(request)
-        try validateResponse(response, data: data)
+        let (data, response, pendingInstrumentation) = try await validatedResponse(
+            request,
+            method: method,
+            path: path
+        )
         do {
-            return try Self.decoder.decode(T.self, from: data)
+            let decoded = try Self.decoder.decode(T.self, from: data)
+            pendingInstrumentation.recordFinished(response: response, data: data)
+            return decoded
         } catch {
-            throw APIError.decodingFailed(context: String(describing: error))
+            let apiError = APIError.decodingFailed(context: String(describing: error))
+            pendingInstrumentation.recordFailed(response: response, data: data, error: apiError)
+            throw apiError
         }
     }
 
@@ -147,11 +172,96 @@ public struct APIClient: Sendable {
         }
     }
 
+    private func validatedResponse(
+        _ request: URLRequest,
+        method: HTTPMethod,
+        path: String
+    ) async throws -> (Data, URLResponse, PendingRequestInstrumentation) {
+        let pendingInstrumentation = beginInstrumentation(for: request, method: method, path: path)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await performRequest(request)
+        } catch let error as APIError {
+            pendingInstrumentation.recordFailed(response: nil, data: nil, error: error)
+            throw error
+        }
+
+        do {
+            try validateResponse(response, data: data)
+        } catch let error as APIError {
+            pendingInstrumentation.recordFailed(response: response, data: data, error: error)
+            throw error
+        }
+
+        return (data, response, pendingInstrumentation)
+    }
+
     private func validateResponse(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
         guard (200...299).contains(http.statusCode) else {
             let body = String(data: data, encoding: .utf8) ?? ""
             throw APIError.httpError(statusCode: http.statusCode, body: body)
         }
+    }
+
+    private func beginInstrumentation(
+        for request: URLRequest,
+        method: HTTPMethod,
+        path: String
+    ) -> PendingRequestInstrumentation {
+        let pending = PendingRequestInstrumentation(
+            baseMetrics: APIRequestMetrics(
+                id: UUID(),
+                method: method,
+                path: path,
+                redactedURL: Self.redactedURLString(for: request.url)
+            ),
+            startedUptime: ProcessInfo.processInfo.systemUptime,
+            instrumentation: instrumentation
+        )
+        instrumentation.requestStarted(pending.baseMetrics)
+        return pending
+    }
+
+    private static func redactedURLString(for url: URL?) -> String {
+        guard let url,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else {
+            return ""
+        }
+
+        components.user = nil
+        components.password = nil
+        if let queryItems = components.queryItems {
+            components.queryItems = queryItems.map { URLQueryItem(name: $0.name, value: "<redacted>") }
+        }
+        return components.string ?? url.absoluteString
+    }
+}
+
+private struct PendingRequestInstrumentation: Sendable {
+    let baseMetrics: APIRequestMetrics
+    let startedUptime: TimeInterval
+    let instrumentation: APIClientInstrumentation
+
+    func recordFinished(response: URLResponse, data: Data) {
+        instrumentation.requestFinished(metrics(response: response, data: data))
+    }
+
+    func recordFailed(response: URLResponse?, data: Data?, error: APIError) {
+        instrumentation.requestFailed(metrics(response: response, data: data), error)
+    }
+
+    private func metrics(response: URLResponse?, data: Data?) -> APIRequestMetrics {
+        APIRequestMetrics(
+            id: baseMetrics.id,
+            method: baseMetrics.method,
+            path: baseMetrics.path,
+            redactedURL: baseMetrics.redactedURL,
+            statusCode: (response as? HTTPURLResponse)?.statusCode,
+            responseBytes: data?.count,
+            durationMilliseconds: max(0, ProcessInfo.processInfo.systemUptime - startedUptime) * 1000
+        )
     }
 }

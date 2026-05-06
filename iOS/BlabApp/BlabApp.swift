@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreText
+import OSLog
 import UserNotifications
 import UIKit
 import BlabCore
@@ -22,8 +23,10 @@ struct BlabApp: App {
         #endif
         let environment = AppEnvironment.load()
         let dependencies: AppDependencies
-        if ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] == "1" {
+        if BlabLaunchConfiguration.usesUnreadUITestFixture {
             dependencies = .unreadUITestScaffold(environment: environment)
+        } else if BlabLaunchConfiguration.usesUITestFixture {
+            dependencies = .localScaffold(environment: environment)
         } else {
             dependencies = AppDependencies(
                 environment: environment,
@@ -55,6 +58,8 @@ struct BlabApp: App {
 }
 
 final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
+    private let logger = Logger(subsystem: "gg.blab.app", category: "app-lifecycle")
+
     private struct NotificationTapPayload: Sendable {
         let url: String?
         let roomID: String?
@@ -101,17 +106,20 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
     func application(
         _ application: UIApplication,
         didFailToRegisterForRemoteNotificationsWithError error: Error
-    ) {}
+    ) {
+        logger.error("Remote notification registration failed: \(error.localizedDescription, privacy: .public)")
+    }
 
     @MainActor
     func requestRemoteNotifications() async {
-        guard ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] != "1" else { return }
+        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
         let center = UNUserNotificationCenter.current()
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
             guard granted else { return }
             UIApplication.shared.registerForRemoteNotifications()
         } catch {
+            logger.error("Remote notification authorization failed: \(error.localizedDescription, privacy: .public)")
             return
         }
     }
@@ -178,5 +186,22 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
         #else
         "production"
         #endif
+    }
+}
+
+private enum BlabLaunchConfiguration {
+    static var usesUnreadUITestFixture: Bool {
+        ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] == "1"
+    }
+
+    static var usesUITestFixture: Bool {
+        usesUnreadUITestFixture ||
+            ProcessInfo.processInfo.environment["BLAB_UI_TEST_FIXTURE"] == "1" ||
+            isRunningUnderXCTest
+    }
+
+    private static var isRunningUnderXCTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
+            ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
     }
 }

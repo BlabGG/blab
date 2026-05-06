@@ -22,6 +22,7 @@ struct RoomListView: View {
                 roomList
             }
         }
+        .accessibilityIdentifier("room-list")
     }
 
     private func bootstrapFailureView(message: String) -> some View {
@@ -198,6 +199,7 @@ struct RoomListView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityLabel("New direct message")
             } else if model.canManageChannels {
                 Menu {
                     Button {
@@ -228,6 +230,7 @@ struct RoomListView: View {
                     Image(systemName: "ellipsis.circle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel("\(section.title) actions")
                 }
             }
         }

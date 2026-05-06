@@ -31,6 +31,7 @@ struct UserPanelView: View {
                 } label: {
                     Image(systemName: "gearshape.fill")
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel("User settings")
                 }
                 .buttonStyle(.plain)
             }
@@ -40,6 +41,7 @@ struct UserPanelView: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
+        .accessibilityIdentifier("user-panel")
     }
 }
 

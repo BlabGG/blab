@@ -87,6 +87,7 @@ public struct AppRootView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
+                    .accessibilityLabel("Server management")
             }
         }
     }

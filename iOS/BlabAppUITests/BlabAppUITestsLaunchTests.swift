@@ -12,6 +12,7 @@ final class BlabAppUITestsLaunchTests: XCTestCase {
 
     func testLaunch() throws {
         let app = XCUIApplication()
+        app.launchEnvironment["BLAB_UI_TEST_FIXTURE"] = "1"
         app.launch()
 
         let attachment = XCTAttachment(screenshot: app.screenshot())
