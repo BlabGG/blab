@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { Message, Room, User, Conversation } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { UsersIcon, UserPlusIcon, HashtagIcon } from "@heroicons/react/24/outline";
@@ -39,6 +39,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const permissions = useServerStore((s) => s.permissions);
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
   const markRead = useServerStore((s) => s.markRead);
+  const usersById = useMemo(() => new Map(users.map((user) => [user.id, user])), [users]);
   const {
     messages, setMessages, initialLoading, hasMore, sending, shouldScroll, lastReadRef,
     loadOlder, send, handleToggleReaction,
@@ -100,9 +101,9 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
     shouldScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50;
   };
 
-  const handleUsernameClick = (e: React.MouseEvent, user: User) => {
+  const handleUsernameClick = useCallback((e: React.MouseEvent, user: User) => {
     setPopover({ user, x: e.clientX, y: e.clientY });
-  };
+  }, []);
 
   return (
     <div style={styles.container}>
@@ -165,7 +166,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
             <MessageItem
               key={msg.id}
               msg={msg}
-              sender={users.find((u) => u.id === msg.userId)}
+              sender={usersById.get(msg.userId)}
               currentUserId={currentUserId}
               showUnreadSeparator={!!showSeparator}
               users={users}

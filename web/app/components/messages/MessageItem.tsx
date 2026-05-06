@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useRef, useEffect } from "react";
+import { lazy, memo, Suspense, useMemo, useState, useRef, useEffect } from "react";
 import type { Message, Reaction, User, Role, Room, Emoji } from "../../types";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
 import Avatar from "../shared/Avatar";
@@ -32,7 +32,7 @@ interface Props {
   onChannelClick?: (roomId: string) => void;
 }
 
-export default function MessageItem({
+const MessageItem = memo(function MessageItem({
   msg, sender, currentUserId, showUnreadSeparator, users,
   roles, emojis = [], rooms, canManageMessages,
   onToggleReaction, onUsernameClick, onDeleteMessage, onSendMessage, onChannelClick,
@@ -53,7 +53,7 @@ export default function MessageItem({
     return () => document.removeEventListener("mousedown", handler);
   }, [pickerOpen]);
 
-  const emojiByName = new Map(emojis.map((e) => [e.name, e]));
+  const emojiByName = useMemo(() => new Map(emojis.map((e) => [e.name, e])), [emojis]);
 
   return (
     <div
@@ -163,7 +163,9 @@ export default function MessageItem({
       )}
     </div>
   );
-}
+});
+
+export default MessageItem;
 
 function MessageContentFallback({ content }: { content: string }) {
   const lines = content.split("\n");

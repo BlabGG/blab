@@ -221,6 +221,17 @@ describe("MessageContent", () => {
       expect(img).toHaveAttribute("src", "https://example.com/smile.png");
     });
 
+    it("keeps custom emoji images mounted across unchanged parent rerenders", () => {
+      const emojis = [makeEmoji({ name: "smile" })];
+      const { container, rerender } = render(<MessageContent content="Hi :smile:" emojis={emojis} />);
+      const img = container.querySelector('img[alt=":smile:"]');
+      expect(img).toBeInTheDocument();
+
+      rerender(<MessageContent content="Hi :smile:" emojis={emojis} />);
+
+      expect(container.querySelector('img[alt=":smile:"]')).toBe(img);
+    });
+
     it("does not render unknown tokens as images", () => {
       const { container } = render(<MessageContent content="Hi :unknown_emoji:" emojis={[makeEmoji()]} />);
       const img = container.querySelector('img[alt=":unknown_emoji:"]');

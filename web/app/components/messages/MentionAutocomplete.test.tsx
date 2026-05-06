@@ -90,6 +90,31 @@ describe("MentionAutocomplete custom emoji rendering", () => {
     expect(rendered).toHaveAttribute("src", "https://example.com/party_parrot.png");
   });
 
+  it("keeps rendered custom emoji mounted while typing after it", async () => {
+    const user = userEvent.setup();
+    const emojis: Emoji[] = [
+      {
+        id: "e1",
+        name: "party_parrot",
+        imageUrl: "https://example.com/party_parrot.png",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+    ];
+
+    render(<Harness emojis={emojis} />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.type(editor, ":party_parrot:");
+
+    const rendered = editor.querySelector('img[data-emoji-token=":party_parrot:"]');
+    expect(rendered).toBeInTheDocument();
+
+    await user.type(editor, " hello");
+
+    expect(screen.getByTestId("value")).toHaveTextContent(":party_parrot: hello");
+    expect(editor.querySelector('img[data-emoji-token=":party_parrot:"]')).toBe(rendered);
+  });
+
   it("backspace deletes a rendered custom emoji token", async () => {
     const user = userEvent.setup();
     const emojis: Emoji[] = [

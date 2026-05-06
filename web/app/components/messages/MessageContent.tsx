@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
@@ -57,7 +57,7 @@ interface Props {
   onChannelClick?: (roomId: string) => void;
 }
 
-export default function MessageContent({
+function MessageContent({
   content,
   users = [],
   roles = [],
@@ -68,56 +68,73 @@ export default function MessageContent({
   onChannelClick,
 }: Props) {
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
-  const validUsernames = new Set(users.map((u) => u.username));
-  const mentionableRoleNames = new Set(roles.filter((r) => r.mentionable).map((r) => r.name));
-  const allValidNames = new Set([...validUsernames, ...mentionableRoleNames]);
-  const validChannelNames = new Set(rooms.filter((r) => r.type !== "dm").map((r) => r.name));
-  const emojiByName = new Map(emojis.map((e) => [e.name, e.imageUrl]));
-
-  const urls = extractUrls(content);
-  const youtubeData = urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) }));
-  const youtubeUrls = youtubeData.filter((d) => d.yt !== null);
-  const imageUrls = urls.filter(
-    (u) => !getYouTubeVideoId(u) && IMAGE_EXT.test(u)
+  const userByUsername = useMemo(() => new Map(users.map((user) => [user.username, user])), [users]);
+  const roleByName = useMemo(() => new Map(roles.map((role) => [role.name, role])), [roles]);
+  const roomByName = useMemo(() => new Map(rooms.map((room) => [room.name, room])), [rooms]);
+  const validUsernames = useMemo(() => new Set(users.map((u) => u.username)), [users]);
+  const mentionableRoleNames = useMemo(
+    () => new Set(roles.filter((r) => r.mentionable).map((r) => r.name)),
+    [roles],
   );
-  const linkUrls = urls.filter(
-    (u) => !getYouTubeVideoId(u) && !IMAGE_EXT.test(u)
+  const allValidNames = useMemo(
+    () => new Set([...validUsernames, ...mentionableRoleNames]),
+    [validUsernames, mentionableRoleNames],
+  );
+  const validChannelNames = useMemo(
+    () => new Set(rooms.filter((r) => r.type !== "dm").map((r) => r.name)),
+    [rooms],
+  );
+  const emojiByName = useMemo(() => new Map(emojis.map((e) => [e.name, e.imageUrl])), [emojis]);
+
+  const urls = useMemo(() => extractUrls(content), [content]);
+  const youtubeData = useMemo(() => urls.map((u) => ({ url: u, yt: getYouTubeVideoId(u) })), [urls]);
+  const youtubeUrls = useMemo(() => youtubeData.filter((d) => d.yt !== null), [youtubeData]);
+  const imageUrls = useMemo(
+    () => urls.filter((u) => !getYouTubeVideoId(u) && IMAGE_EXT.test(u)),
+    [urls],
+  );
+  const linkUrls = useMemo(
+    () => urls.filter((u) => !getYouTubeVideoId(u) && !IMAGE_EXT.test(u)),
+    [urls],
   );
   const embedCount = Math.min(
     imageUrls.length + youtubeUrls.length + linkUrls.length,
-    MAX_EMBEDS
+    MAX_EMBEDS,
   );
   let embeddedSoFar = 0;
 
-  const handleMentionClick = (e: React.MouseEvent, username: string) => {
-    const user = users.find((u) => u.username === username);
+  const handleMentionClick = useCallback((e: React.MouseEvent, username: string) => {
+    const user = userByUsername.get(username);
     if (user) {
       setPopover({ user, x: e.clientX, y: e.clientY });
     }
-  };
+  }, [userByUsername]);
 
-  const getMentionColor = (name: string): string | undefined => {
-    const role = roles.find((r) => r.name === name);
+  const getMentionColor = useCallback((name: string): string | undefined => {
+    const role = roleByName.get(name);
     if (role && role.color) return role.color;
-    const user = users.find((u) => u.username === name);
+    const user = userByUsername.get(name);
     if (user) {
       const display = getUserDisplayRole(user);
       return display.color;
     }
     return undefined;
-  };
+  }, [roleByName, userByUsername]);
 
-  const remarkPlugins = [
-    remarkGfm,
-    remarkLineBreaks,
-    remarkMentions(allValidNames, validChannelNames),
-    remarkCustomEmojis(emojiByName),
-  ];
+  const remarkPlugins = useMemo(
+    () => [
+      remarkGfm,
+      remarkLineBreaks,
+      remarkMentions(allValidNames, validChannelNames),
+      remarkCustomEmojis(emojiByName),
+    ],
+    [allValidNames, validChannelNames, emojiByName],
+  );
 
-  const components: Components = {
+  const components = useMemo<Components>(() => ({
     channelMention: (props: Record<string, unknown>) => {
       const channelName = (props["data-channel-name"] as string) ?? "";
-      const room = rooms.find((r) => r.name === channelName);
+      const room = roomByName.get(channelName);
       const ChannelIcon = room?.type === "voice" ? SpeakerWaveIcon : HashtagIcon;
       return (
         <button
@@ -218,7 +235,7 @@ export default function MessageContent({
         </li>
       );
     },
-  } as Components;
+  }), [getMentionColor, handleMentionClick, onChannelClick, roomByName]);
 
   return (
     <div className="message-content" style={styles.wrapper}>
@@ -286,6 +303,8 @@ export default function MessageContent({
     </div>
   );
 }
+
+export default memo(MessageContent);
 
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {

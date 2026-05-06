@@ -37,6 +37,7 @@ interface Props {
 }
 
 const CUSTOM_EMOJI_TOKEN_RE = /:([a-z0-9_]{2,32}):/g;
+const CUSTOM_EMOJI_TOKEN_EXACT_RE = /^:([a-z0-9_]{2,32}):$/;
 
 function getImageToken(node: Node): string | null {
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -197,6 +198,37 @@ function hasCustomEmojiToken(text: string, customEmojiByName: Map<string, string
     const name = match[1].toLowerCase();
     if (customEmojiByName.has(name)) return true;
   }
+  return false;
+}
+
+function hasUnrenderedCustomEmojiToken(root: HTMLElement, customEmojiByName: Map<string, string>): boolean {
+  function walk(node: Node): boolean {
+    if (getImageToken(node)) return false;
+    if (node.nodeType === Node.TEXT_NODE) {
+      return hasCustomEmojiToken(node.textContent ?? "", customEmojiByName);
+    }
+    for (const child of Array.from(node.childNodes)) {
+      if (walk(child)) return true;
+    }
+    return false;
+  }
+
+  return walk(root);
+}
+
+function hasStaleRenderedCustomEmoji(root: HTMLElement, customEmojiByName: Map<string, string>): boolean {
+  for (const img of Array.from(root.querySelectorAll<HTMLImageElement>("img[data-emoji-token]"))) {
+    const token = img.dataset.emojiToken ?? "";
+    const name = token.match(CUSTOM_EMOJI_TOKEN_EXACT_RE)?.[1]?.toLowerCase();
+    const imageUrl = name ? customEmojiByName.get(name) : undefined;
+    if (!imageUrl) return true;
+
+    const imageAttrs = fixedImageVariantAttrs(imageUrl, 20, [64]);
+    if (img.getAttribute("src") !== imageAttrs.src) return true;
+    if ((img.getAttribute("srcset") || null) !== (imageAttrs.srcSet ?? null)) return true;
+    if ((img.getAttribute("sizes") || null) !== (imageAttrs.sizes ?? null)) return true;
+  }
+
   return false;
 }
 
@@ -387,7 +419,11 @@ export default function MentionAutocomplete({
     const el = editorRef.current;
     if (!el) return;
     const domText = getDOMText(el).replace(/\n$/, "");
-    if (domText !== value) {
+    if (
+      domText !== value ||
+      hasUnrenderedCustomEmojiToken(el, customEmojiByName) ||
+      hasStaleRenderedCustomEmoji(el, customEmojiByName)
+    ) {
       const hadFocus = document.activeElement === el;
       setDOMContent(el, value, customEmojiByName);
       if (hadFocus) {
@@ -431,8 +467,10 @@ export default function MentionAutocomplete({
       shouldRewriteDOM = true;
     }
 
-    const hasRenderedCustomEmoji = el.querySelector("img[data-emoji-token]") !== null;
-    if (hasCustomEmojiToken(text, customEmojiByName) || hasRenderedCustomEmoji) {
+    if (
+      hasUnrenderedCustomEmojiToken(el, customEmojiByName) ||
+      hasStaleRenderedCustomEmoji(el, customEmojiByName)
+    ) {
       shouldRewriteDOM = true;
     }
 
