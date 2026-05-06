@@ -2,10 +2,13 @@
   "name": "blab-e2e",
   "private": true,
   "scripts": {
+    "lighthouse:baseline": "node lighthouse/run-baselines.mjs",
     "test": "LOG_LEVEL=warn playwright test",
     "test:ui": "playwright test --ui"
   },
   "devDependencies": {
-    "@playwright/test": "^1.59.1"
+    "@playwright/test": "^1.59.1",
+    "chrome-launcher": "^1.2.1",
+    "lighthouse": "^13.2.0"
   }
 }
