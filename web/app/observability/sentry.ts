@@ -154,12 +154,6 @@ export function getBrowserSentryOptions(surface: BlabSentrySurface): SentryBrows
         blockAllMedia: envBool("VITE_SENTRY_REPLAY_BLOCK_MEDIA", true),
       }),
       Sentry.browserProfilingIntegration(),
-      Sentry.feedbackIntegration({
-        autoInject: envBool("VITE_SENTRY_FEEDBACK_ENABLED", true),
-        colorScheme: "system",
-        enableScreenshot: envBool("VITE_SENTRY_FEEDBACK_SCREENSHOT", true),
-        showBranding: false,
-      }),
       Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
     ],
     enableLogs: envBool("VITE_SENTRY_LOGS_ENABLED", true),

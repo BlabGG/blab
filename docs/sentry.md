@@ -39,8 +39,6 @@ Optional toggles:
 
 ```sh
 VITE_SENTRY_LOGS_ENABLED=true
-VITE_SENTRY_FEEDBACK_ENABLED=true
-VITE_SENTRY_FEEDBACK_SCREENSHOT=true
 VITE_SENTRY_REPLAY_MASK_TEXT=true
 VITE_SENTRY_REPLAY_BLOCK_MEDIA=true
 ```
@@ -109,7 +107,7 @@ npm run -w desktop package
 
 ## What is instrumented
 
-The browser SDK captures route errors, React Router navigation/fetch spans, API request spans, WebSocket breadcrumbs, LiveKit errors, console warnings/errors as logs, session replay, feedback, browser profiling, release data, user context, and active server context.
+The browser SDK captures route errors, React Router navigation/fetch spans, API request spans, WebSocket breadcrumbs, LiveKit errors, console warnings/errors as logs, session replay, browser profiling, release data, user context, and active server context.
 
 The Electron SDK captures main-process errors, renderer errors through the React Router SDK, renderer-to-main IPC envelopes, startup tracing, renderer profiling, native crash/minidump support from the Electron SDK defaults, release source maps, and console logs.
 
