@@ -20,6 +20,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const users = useServerStore((s) => s.users);
+  const emojis = useServerStore((s) => s.emojis);
 
   const fetchRoles = useCallback(async () => {
     try {
@@ -69,6 +70,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
         <div style={styles.body}>
           <RoleList
             roles={roles}
+            emojis={emojis}
             selectedId={selectedId}
             onSelect={(role) => setSelectedId(role.id)}
             onCreate={handleCreate}
@@ -79,6 +81,7 @@ export default function RolesSettingsPanel({ onClose, api }: Props) {
               role={selected}
               api={api}
               users={users}
+              emojis={emojis}
               onUpdated={(updated) =>
                 setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
               }

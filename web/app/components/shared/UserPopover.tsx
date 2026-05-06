@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { User } from "../../types";
 import Avatar from "./Avatar";
+import RoleIcon from "./RoleIcon";
+import { useServerStore } from "../../stores/serverStore";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 
 const ACTIVE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
@@ -16,6 +18,7 @@ interface Props {
 
 export default function UserPopover({ user, x, y, onClose, currentUserId, onSendMessage }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const emojis = useServerStore((s) => s.emojis);
 
   useEffect(() => {
     const handle = (e: MouseEvent) => {
@@ -45,7 +48,15 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
         <Avatar user={user} size={36} />
         <div style={styles.info}>
           <span style={{ ...styles.name, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}>
-            {userDisplay.icon ? `${userDisplay.icon} ` : ""}{user.username}
+            {userDisplay.icon && (
+              <RoleIcon
+                icon={userDisplay.icon}
+                emojis={emojis}
+                size={14}
+                style={styles.leadingRoleIcon}
+              />
+            )}
+            {user.username}
           </span>
           <div style={styles.statusRow}>
             <span
@@ -64,7 +75,15 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
         <div style={styles.roleBadges}>
           {user.roles!.map((r) => (
             <span key={r.id} style={{ ...styles.roleBadge, ...(r.color ? { borderColor: r.color, color: r.color } : {}) }}>
-              {r.icon ? `${r.icon} ` : ""}{r.name}
+              {r.icon && (
+                <RoleIcon
+                  icon={r.icon}
+                  emojis={emojis}
+                  size={12}
+                  style={styles.leadingRoleIcon}
+                />
+              )}
+              {r.name}
             </span>
           ))}
         </div>
@@ -138,6 +157,8 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 4,
   },
   roleBadge: {
+    display: "inline-flex",
+    alignItems: "center",
     fontSize: 11,
     fontWeight: 600,
     padding: "2px 6px",
@@ -146,6 +167,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--text-muted)",
     background: "var(--surface-2)",
   },
+  leadingRoleIcon: { marginRight: 4 },
   messageBtn: {
     width: "100%",
     padding: "7px 0",

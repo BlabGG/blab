@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import type { User, Role, Room, Emoji } from "../../types";
 import Avatar from "../shared/Avatar";
+import RoleIcon from "../shared/RoleIcon";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { PaperAirplaneIcon } from "@heroicons/react/24/solid";
 import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
@@ -557,7 +558,15 @@ export default function MentionAutocomplete({
                 <span style={{ ...styles.roleDot, background: s.color || "var(--text-muted)" }} />
               )}
               <span style={{ ...styles.dropdownUsername, ...(s.color ? { color: s.color } : {}) }}>
-                {s.icon ? `${s.icon} ` : ""}{s.type === "role" ? `@${s.label}` : s.label}
+                {s.icon && (
+                  <RoleIcon
+                    icon={s.icon}
+                    emojis={emojis}
+                    size={14}
+                    style={styles.leadingRoleIcon}
+                  />
+                )}
+                {s.type === "role" ? `@${s.label}` : s.label}
               </span>
             </div>
           ))}
@@ -615,7 +624,8 @@ const styles: Record<string, React.CSSProperties> = {
   sendBtn: { background: "var(--accent)", color: "white", padding: "8px", fontWeight: 600, fontSize: 14, flexShrink: 0, borderRadius: "var(--radius-sm)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" },
   dropdown: { position: "absolute", bottom: "100%", left: 0, right: 0, background: "var(--surface-overlay)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-md)", marginBottom: 4, padding: "4px 0", maxHeight: 240, overflowY: "auto", zIndex: 50, boxShadow: "var(--shadow-2)" },
   dropdownItem: { display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", cursor: "pointer", color: "var(--text-normal)" },
-  dropdownUsername: { fontSize: 14, fontWeight: 550 },
+  dropdownUsername: { display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 550 },
+  leadingRoleIcon: { marginRight: 4 },
   roleDot: { width: 24, height: 24, borderRadius: "50%", flexShrink: 0 },
   channelIcon: { width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0 },
   emojiIcon: { width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-lg)", flexShrink: 0 },

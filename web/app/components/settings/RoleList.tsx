@@ -1,14 +1,16 @@
-import type { Role } from "../../types";
+import type { Emoji, Role } from "../../types";
 import { primaryButton } from "../../styles/shared";
+import RoleIcon from "../shared/RoleIcon";
 
 interface Props {
   roles: Role[];
+  emojis: Emoji[];
   selectedId: string | null;
   onSelect: (role: Role) => void;
   onCreate: () => void;
 }
 
-export default function RoleList({ roles, selectedId, onSelect, onCreate }: Props) {
+export default function RoleList({ roles, emojis, selectedId, onSelect, onCreate }: Props) {
   return (
     <div style={styles.panel}>
       <button onClick={onCreate} style={styles.createBtn}>
@@ -29,9 +31,8 @@ export default function RoleList({ roles, selectedId, onSelect, onCreate }: Prop
             {role.color && (
               <span style={{ ...styles.colorDot, background: role.color }} />
             )}
-            <span style={styles.roleName}>
-              {role.icon ? `${role.icon} ` : ""}{role.name}
-            </span>
+            {role.icon && <RoleIcon icon={role.icon} emojis={emojis} size={16} />}
+            <span style={styles.roleName}>{role.name}</span>
             {role.isSystem && <span style={styles.systemBadge}>System</span>}
           </button>
         ))}

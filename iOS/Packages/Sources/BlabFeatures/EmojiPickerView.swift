@@ -5,6 +5,7 @@ import BlabUI
 struct EmojiPickerView: View {
     let customEmojis: [Emoji]
     let onSelect: (String) -> Void
+    let title: String
     @Environment(\.dismiss) private var dismiss
     @StateObject private var recents = RecentEmojis.shared
     @State private var searchText = ""
@@ -13,6 +14,12 @@ struct EmojiPickerView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 6)
     private let store = EmojiDataStore.shared
+
+    init(customEmojis: [Emoji], title: String = "Add Reaction", onSelect: @escaping (String) -> Void) {
+        self.customEmojis = customEmojis
+        self.title = title
+        self.onSelect = onSelect
+    }
 
     private var isSearching: Bool { !searchText.isEmpty }
 
@@ -51,7 +58,7 @@ struct EmojiPickerView: View {
                 }
             }
             .searchable(text: $searchText, prompt: "Search emoji")
-            .navigationTitle("Add Reaction")
+            .navigationTitle(title)
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

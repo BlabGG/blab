@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import type { Message, Reaction, User, Role, Room, Emoji } from "../../types";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
 import Avatar from "../shared/Avatar";
+import RoleIcon from "../shared/RoleIcon";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { parseCustomEmojiToken } from "../../utils/customEmoji";
 import { fixedImageVariantAttrs } from "../../utils/imageVariants";
@@ -82,7 +83,15 @@ export default function MessageItem({
                 if (sender) onUsernameClick(e, sender);
               }}
             >
-              {msg.username}{senderDisplay.icon ? ` ${senderDisplay.icon}` : ""}
+              {msg.username}
+              {senderDisplay.icon && (
+                <RoleIcon
+                  icon={senderDisplay.icon}
+                  emojis={emojis}
+                  size={14}
+                  style={styles.inlineRoleIcon}
+                />
+              )}
             </span>
             <span style={styles.timestamp}>
               {new Date(msg.createdAt).toLocaleTimeString()}
@@ -223,6 +232,7 @@ const styles: Record<string, React.CSSProperties> = {
   messageBody: { minWidth: 0, flex: 1 },
   messageHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, cursor: "pointer" },
+  inlineRoleIcon: { marginLeft: 4 },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
   messageContentFallbackWrapper: { marginTop: "2px", wordBreak: "break-word" },
   messageContentFallbackText: { wordBreak: "break-word", whiteSpace: "pre-wrap" },
