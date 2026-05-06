@@ -50,7 +50,7 @@ public struct AppRootView: View {
 
     @ViewBuilder
     private var serverManagementMenu: some View {
-        if model.canManageChannels || model.canManageServerSettings || model.canManageRoles {
+        if model.canManageChannels || model.canManageServerSettings || model.canManageRoles || model.canManageEmojis {
             Menu {
                 if model.canManageServerSettings {
                     Button {
@@ -64,6 +64,13 @@ public struct AppRootView: View {
                         model.presentedSheet = .rolesSettings
                     } label: {
                         Label("Roles", systemImage: "person.badge.shield.checkmark")
+                    }
+                }
+                if model.canManageEmojis {
+                    Button {
+                        model.presentedSheet = .emojiSettings
+                    } label: {
+                        Label("Emojis", systemImage: "face.smiling")
                     }
                 }
                 if model.canManageChannels {
@@ -101,6 +108,8 @@ public struct AppRootView: View {
                 ServerSettingsView(model: model)
             case .rolesSettings:
                 RolesManagementView(model: model)
+            case .emojiSettings:
+                EmojiManagementView(model: model)
             case .createCategory:
                 CategoryEditorView(model: model, mode: .create)
             case .createChannel(let categoryID):

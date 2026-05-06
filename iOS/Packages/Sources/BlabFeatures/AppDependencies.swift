@@ -119,6 +119,7 @@ public enum AppRoute: Hashable, Sendable {
         case roomDetails(roomID: String)
         case serverSettings
         case rolesSettings
+        case emojiSettings
         case createCategory
     case createChannel(categoryID: String?)
     case categorySettings(categoryID: String)

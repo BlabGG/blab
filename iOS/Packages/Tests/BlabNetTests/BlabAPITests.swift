@@ -405,4 +405,51 @@ struct BlabAPITests {
 
         #expect(settings.serverBannerURL?.path == "/api/files/server-banners/banner.gif")
     }
+
+    @Test("emoji admin endpoints send expected requests")
+    func emojiAdminEndpoints() async throws {
+        StubURLProtocol.registerHandler(path: "/api/emojis") { request in
+            let path = request.url!.path
+            let method = request.httpMethod ?? ""
+            let response: HTTPURLResponse
+            let data: Data
+
+            switch (method, path) {
+            case ("POST", "/api/emojis"):
+                #expect(request.value(forHTTPHeaderField: "Content-Type")?.contains("multipart/form-data") == true)
+                let body = String(decoding: requestBodyData(request), as: UTF8.self)
+                #expect(body.contains(#"name="name""#))
+                #expect(body.contains("party_parrot"))
+                #expect(body.contains(#"name="emoji"; filename="party.png""#))
+                #expect(body.contains("Content-Type: image/png"))
+                response = HTTPURLResponse(url: request.url!, statusCode: 201, httpVersion: nil, headerFields: nil)!
+                data = #"{"id":"emoji_party","name":"party_parrot","imageUrl":"/api/files/emojis/party/64.png","createdAt":"\#(stubDate)"}"#.data(using: .utf8)!
+            case ("DELETE", "/api/emojis/emoji_party"):
+                response = HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+                data = Data()
+            default:
+                response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!
+                data = "unexpected emoji request: \(method) \(path)".data(using: .utf8)!
+            }
+            return (data, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let created = try await api.uploadEmoji(
+            name: "party_parrot",
+            data: Data([0x89, 0x50, 0x4E, 0x47]),
+            filename: "party.png",
+            mimeType: "image/png"
+        )
+        try await api.deleteEmoji(emojiID: created.id)
+
+        #expect(created.id == "emoji_party")
+        #expect(created.imageUrl == "/api/files/emojis/party/64.png")
+    }
 }

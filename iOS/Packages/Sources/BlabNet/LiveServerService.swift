@@ -109,6 +109,16 @@ public struct LiveServerService: ServerService {
         try await api.removeRoleMember(roleID: roleID, userID: userID)
     }
 
+    public func uploadEmoji(name: String, data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> Emoji {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        return try await api.uploadEmoji(name: name, data: data, filename: filename, mimeType: mimeType)
+    }
+
+    public func deleteEmoji(emojiID: String, server: SavedServer) async throws {
+        let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
+        try await api.deleteEmoji(emojiID: emojiID)
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         let api = BlabAPI(client: APIClient(baseURL: server.url, token: server.token))
         return try await api.listMessages(roomID: roomID, before: before)

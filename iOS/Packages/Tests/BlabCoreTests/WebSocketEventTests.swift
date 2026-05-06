@@ -114,6 +114,17 @@ final class WebSocketEventTests: XCTestCase {
         XCTAssertTrue(role.permissions.manageMessages)
     }
 
+    func testDecodeEmojiCreated() throws {
+        let json = """
+        {"type":"emoji_created","payload":{"id":"emoji_party","name":"party_parrot","imageUrl":"/api/files/emojis/party/64.png","createdAt":"2025-01-01T00:00:00Z"}}
+        """
+        let event = try decode(ServerEvent.self, from: json)
+        guard case .emojiCreated(let emoji) = event else { return XCTFail("Expected emojiCreated") }
+        XCTAssertEqual(emoji.id, "emoji_party")
+        XCTAssertEqual(emoji.name, "party_parrot")
+        XCTAssertEqual(emoji.imageUrl, "/api/files/emojis/party/64.png")
+    }
+
     func testDecodeUnknownServerEvent() throws {
         let json = """
         {"type":"some_future_event","payload":{}}

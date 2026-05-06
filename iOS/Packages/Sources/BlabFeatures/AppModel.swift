@@ -635,6 +635,10 @@ public final class AppModel {
         currentUserHasPermission(\.manageRoles)
     }
 
+    public var canManageEmojis: Bool {
+        currentUserHasPermission(\.manageEmojis)
+    }
+
     public func updateServerSettings(serverName: String, systemChannelID: String) async throws -> ServerSettings {
         let trimmed = serverName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -1014,6 +1018,41 @@ public final class AppModel {
         bootstrapState = .loaded(bootstrap)
     }
 
+    public func uploadEmoji(name: String, data: Data, filename: String, mimeType: String) async throws -> Emoji {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty,
+              let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        let emoji = try await dependencies.serverService.uploadEmoji(
+            name: trimmed,
+            data: data,
+            filename: filename,
+            mimeType: mimeType,
+            server: server
+        )
+        upsertEmoji(emoji, in: &bootstrap)
+        bootstrapState = .loaded(bootstrap)
+        emojiImageCache.load(emojis: bootstrap.emojis)
+        return emoji
+    }
+
+    public func deleteEmoji(emojiID: String) async throws {
+        guard let server = selectedServer ?? savedServers.first,
+              case .loaded(var bootstrap) = bootstrapState
+        else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+
+        try await dependencies.serverService.deleteEmoji(emojiID: emojiID, server: server)
+        bootstrap.emojis.removeAll { $0.id == emojiID }
+        bootstrapState = .loaded(bootstrap)
+        emojiImageCache.load(emojis: bootstrap.emojis)
+    }
+
     public func canMoveCategory(_ category: BlabCore.Category, direction: ManagementMoveDirection) -> Bool {
         guard !category.isSystem, let bootstrap = selectedBootstrap else { return false }
         let categories = orderedManagedCategories(bootstrap: bootstrap)
@@ -1281,6 +1320,16 @@ public final class AppModel {
         updateUserCopies(roleID: roleID, in: &bootstrap) { user in
             user.withoutRole(roleID)
         }
+    }
+
+    private func upsertEmoji(_ emoji: Emoji, in bootstrap: inout ServerBootstrap) {
+        if let index = bootstrap.emojis.firstIndex(where: { $0.id == emoji.id }) {
+            bootstrap.emojis[index] = emoji
+        } else {
+            bootstrap.emojis.removeAll { $0.name == emoji.name }
+            bootstrap.emojis.append(emoji)
+        }
+        bootstrap.emojis.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     private func applyRoleMembership(role: Role, userID: String, isMember: Bool, in bootstrap: inout ServerBootstrap) {
@@ -1721,11 +1770,9 @@ public final class AppModel {
         case .messageDeleted:
             break
         case .emojiCreated(let payload):
-            let emoji = Emoji(id: payload.id, name: payload.name, imageUrl: payload.url ?? "")
-            if !bootstrap.emojis.contains(where: { $0.id == payload.id }) {
-                bootstrap.emojis.append(emoji)
-                emojiImageCache.load(emojis: bootstrap.emojis)
-            }
+            let emoji = Emoji(id: payload.id, name: payload.name, imageUrl: payload.imageUrl ?? "")
+            upsertEmoji(emoji, in: &bootstrap)
+            emojiImageCache.load(emojis: bootstrap.emojis)
         case .emojiDeleted(let payload):
             bootstrap.emojis.removeAll { $0.id == payload.emojiID }
             emojiImageCache.load(emojis: bootstrap.emojis)

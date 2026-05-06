@@ -262,12 +262,34 @@ public struct ReactionUpdatePayload: Codable, Sendable, Equatable {
 public struct EmojiPayload: Codable, Sendable, Equatable {
     public let id: String
     public let name: String
-    public let url: String?
+    public let imageUrl: String?
 
-    public init(id: String, name: String, url: String? = nil) {
+    public init(id: String, name: String, imageUrl: String? = nil) {
         self.id = id
         self.name = name
-        self.url = url
+        self.imageUrl = imageUrl
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case imageUrl
+        case url
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        imageUrl = try container.decodeIfPresent(String.self, forKey: .imageUrl)
+            ?? container.decodeIfPresent(String.self, forKey: .url)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(imageUrl, forKey: .imageUrl)
     }
 }
 
