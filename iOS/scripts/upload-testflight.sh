@@ -169,7 +169,6 @@ xcodebuild \
   -archivePath "$ARCHIVE_PATH" \
   -exportPath "$EXPORT_PATH" \
   -exportOptionsPlist "$ACTIVE_EXPORT_OPTIONS" \
-  -IDEDistributionLogDirectory "$EXPORT_PATH/distribution-logs" \
   "${PROVISIONING_ARGS[@]}"
 
 echo "Upload submitted. Check App Store Connect for TestFlight processing status."
