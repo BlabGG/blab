@@ -4,12 +4,14 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 PROJECT_PATH="$ROOT_DIR/iOS/Blab.xcodeproj"
 VERSION_CONFIG="$ROOT_DIR/iOS/Config/App.Version.xcconfig"
+APP_RELEASE_CONFIG="$ROOT_DIR/iOS/Config/App.Release.xcconfig"
 EXPORT_OPTIONS="${IOS_EXPORT_OPTIONS_PLIST:-$ROOT_DIR/iOS/Config/ExportOptions.TestFlight.plist}"
 SCHEME="BlabApp"
 CONFIGURATION="Release"
 
-read_setting() {
-  local key="$1"
+read_xcconfig_setting() {
+  local file="$1"
+  local key="$2"
   awk -F= -v key="$key" '
     $1 ~ "^[[:space:]]*" key "[[:space:]]*$" {
       value = $2
@@ -17,10 +19,19 @@ read_setting() {
       print value
       exit
     }
-  ' "$VERSION_CONFIG"
+  ' "$file"
+}
+
+read_setting() {
+  read_xcconfig_setting "$VERSION_CONFIG" "$1"
+}
+
+read_release_setting() {
+  read_xcconfig_setting "$APP_RELEASE_CONFIG" "$1"
 }
 
 PROVISIONING_ARGS=()
+SIGNING_BUILD_ARGS=()
 
 build_provisioning_args() {
   local has_any_auth=0
@@ -50,8 +61,69 @@ build_provisioning_args() {
   fi
 }
 
+build_signing_args() {
+  if [[ -z "${IOS_APPSTORE_PROFILE_SPECIFIER:-}" && -z "${IOS_APPSTORE_PROFILE_UUID:-}" ]]; then
+    return
+  fi
+
+  SIGNING_BUILD_ARGS+=("CODE_SIGN_STYLE=Manual")
+  SIGNING_BUILD_ARGS+=("DEVELOPMENT_TEAM=${IOS_DEVELOPMENT_TEAM:-5SS3G9L53T}")
+  SIGNING_BUILD_ARGS+=("CODE_SIGN_IDENTITY=${IOS_CODE_SIGN_IDENTITY:-Apple Distribution}")
+
+  if [[ -n "${IOS_APPSTORE_PROFILE_SPECIFIER:-}" ]]; then
+    SIGNING_BUILD_ARGS+=("PROVISIONING_PROFILE_SPECIFIER=$IOS_APPSTORE_PROFILE_SPECIFIER")
+  else
+    SIGNING_BUILD_ARGS+=("PROVISIONING_PROFILE=$IOS_APPSTORE_PROFILE_UUID")
+  fi
+
+  if [[ -n "${IOS_CODE_SIGN_KEYCHAIN:-}" ]]; then
+    SIGNING_BUILD_ARGS+=("OTHER_CODE_SIGN_FLAGS=--keychain $IOS_CODE_SIGN_KEYCHAIN")
+  fi
+}
+
+set_plist_string() {
+  local plist="$1"
+  local key="$2"
+  local value="$3"
+
+  /usr/libexec/PlistBuddy -c "Set :$key $value" "$plist" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :$key string $value" "$plist"
+}
+
+prepare_export_options() {
+  if [[ -z "${IOS_APPSTORE_PROFILE_SPECIFIER:-}" ]]; then
+    printf "%s\n" "$EXPORT_OPTIONS"
+    return
+  fi
+
+  local bundle_identifier
+  local generated_export_options
+
+  bundle_identifier="$(read_release_setting PRODUCT_BUNDLE_IDENTIFIER)"
+  if [[ -z "$bundle_identifier" ]]; then
+    echo "PRODUCT_BUNDLE_IDENTIFIER was not found in $APP_RELEASE_CONFIG" >&2
+    exit 1
+  fi
+
+  generated_export_options="$EXPORT_PATH/ExportOptions.TestFlight.generated.plist"
+  cp "$EXPORT_OPTIONS" "$generated_export_options"
+
+  set_plist_string "$generated_export_options" signingStyle manual
+  set_plist_string "$generated_export_options" signingCertificate "${IOS_CODE_SIGN_IDENTITY:-Apple Distribution}"
+  /usr/libexec/PlistBuddy -c "Delete :provisioningProfiles" "$generated_export_options" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$generated_export_options"
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$bundle_identifier string $IOS_APPSTORE_PROFILE_SPECIFIER" "$generated_export_options"
+
+  printf "%s\n" "$generated_export_options"
+}
+
 if [[ ! -f "$VERSION_CONFIG" ]]; then
   echo "Version config was not found at $VERSION_CONFIG" >&2
+  exit 1
+fi
+
+if [[ ! -f "$APP_RELEASE_CONFIG" ]]; then
+  echo "App release config was not found at $APP_RELEASE_CONFIG" >&2
   exit 1
 fi
 
@@ -65,8 +137,10 @@ BUILD_NUMBER="$(read_setting CURRENT_PROJECT_VERSION)"
 ARCHIVE_PATH="${IOS_ARCHIVE_PATH:-$ROOT_DIR/iOS/.build/archives/BlabApp-$MARKETING_VERSION-$BUILD_NUMBER.xcarchive}"
 EXPORT_PATH="${IOS_EXPORT_PATH:-$ROOT_DIR/iOS/.build/exports/testflight-$MARKETING_VERSION-$BUILD_NUMBER}"
 build_provisioning_args
+build_signing_args
 
 mkdir -p "$(dirname "$ARCHIVE_PATH")" "$EXPORT_PATH"
+ACTIVE_EXPORT_OPTIONS="$(prepare_export_options)"
 
 echo "Archiving BlabApp $MARKETING_VERSION ($BUILD_NUMBER)"
 xcodebuild \
@@ -78,6 +152,7 @@ xcodebuild \
   -destination "generic/platform=iOS" \
   -archivePath "$ARCHIVE_PATH" \
   "${PROVISIONING_ARGS[@]}" \
+  "${SIGNING_BUILD_ARGS[@]}" \
   archive
 
 echo "Archive written to $ARCHIVE_PATH"
@@ -93,7 +168,8 @@ xcodebuild \
   -hideShellScriptEnvironment \
   -archivePath "$ARCHIVE_PATH" \
   -exportPath "$EXPORT_PATH" \
-  -exportOptionsPlist "$EXPORT_OPTIONS" \
+  -exportOptionsPlist "$ACTIVE_EXPORT_OPTIONS" \
+  -IDEDistributionLogDirectory "$EXPORT_PATH/distribution-logs" \
   "${PROVISIONING_ARGS[@]}"
 
 echo "Upload submitted. Check App Store Connect for TestFlight processing status."
