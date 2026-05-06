@@ -115,6 +115,48 @@ jobs:
           echo "IOS_ASC_KEY_PATH=$asc_key_path" >> "$GITHUB_ENV"
           echo "IOS_ASC_KEY_ID=$IOS_ASC_KEY_ID" >> "$GITHUB_ENV"
 
+      - name: Validate App Store Connect API access
+        shell: bash
+        env:
+          IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+
+          token="$(
+            xcrun altool \
+              --generate-jwt \
+              --api-key "$IOS_ASC_KEY_ID" \
+              --api-issuer "$IOS_ASC_ISSUER_ID" \
+              --p8-file-path "$IOS_ASC_KEY_PATH" 2>/dev/null | tail -n 1
+          )"
+
+          response_path="$RUNNER_TEMP/app-store-connect-app.json"
+          status="$(
+            curl -sS \
+              -o "$response_path" \
+              -w "%{http_code}" \
+              -H "Authorization: Bearer $token" \
+              "https://api.appstoreconnect.apple.com/v1/apps?filter%5BbundleId%5D=gg.blab.app&limit=1"
+          )"
+
+          if [ "$status" != "200" ]; then
+            echo "::error::App Store Connect API key validation failed with HTTP $status."
+            ruby -rjson -e '
+              body = File.read(ARGV[0])
+              json = JSON.parse(body)
+              Array(json["errors"]).each do |error|
+                puts "::error::#{error["title"]}: #{error["detail"]}"
+              end
+            ' "$response_path" || true
+            exit 1
+          fi
+
+          app_count="$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV[0])).fetch("data", []).length' "$response_path")"
+          if [ "$app_count" = "0" ]; then
+            echo "::error::App Store Connect API key is valid, but it cannot see gg.blab.app."
+            exit 1
+          fi
+
       - name: Install Sentry CLI
         shell: bash
         run: |

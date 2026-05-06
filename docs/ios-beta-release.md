@@ -76,6 +76,12 @@ Configure a GitHub environment named `ios-beta` with these secrets:
 | `IOS_ASC_ISSUER_ID` | App Store Connect issuer ID UUID for the key. |
 | `SENTRY_AUTH_TOKEN` | Sentry token allowed to upload dSYMs for `blab-gg/apple-ios`. |
 
+Use a Team API key from App Store Connect's `Users and Access` >
+`Integrations` > `App Store Connect API` page. The key ID, issuer ID, and
+downloaded `.p8` file must all come from the same key record. The workflow
+validates this before running preflight so an invalid or revoked key fails
+before any long Xcode work starts.
+
 Encode the App Store Connect key for GitHub with:
 
 ```sh
