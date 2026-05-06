@@ -17,7 +17,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" type="image/png" href="/favicon.png" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/pwa-192x192.png" />
-        <link rel="manifest" href="/manifest.webmanifest" />
         <Meta />
         <Links />
         <script

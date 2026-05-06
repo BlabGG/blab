@@ -11,7 +11,8 @@ import AddServerModal from "../components/auth/AddServerModal";
 import { decodeServerUrl } from "../utils/serverUrl";
 import { logError } from "../utils/logger";
 
-const AuthenticatedServerApp = lazy(() => import("../components/server/AuthenticatedServerApp"));
+const loadAuthenticatedServerApp = () => import("../components/server/AuthenticatedServerApp");
+const AuthenticatedServerApp = lazy(loadAuthenticatedServerApp);
 
 type ServerRouteLoaderData =
   | { kind: "auth"; serverUrl: string }
@@ -171,6 +172,8 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
   if (!server || !server.token) {
     return { kind: "unauth", serverUrl, returnPath: getReturnPath(request) } satisfies ServerRouteLoaderData;
   }
+
+  void loadAuthenticatedServerApp();
 
   // Switch active server in multi-server store
   if (multiStore.activeServerUrl !== serverUrl) {
