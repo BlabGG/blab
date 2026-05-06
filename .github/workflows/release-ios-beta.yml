@@ -123,11 +123,33 @@ jobs:
           set -euo pipefail
 
           token="$(
-            xcrun altool \
-              --generate-jwt \
-              --api-key "$IOS_ASC_KEY_ID" \
-              --api-issuer "$IOS_ASC_ISSUER_ID" \
-              --p8-file-path "$IOS_ASC_KEY_PATH" 2>/dev/null | tail -n 1
+            node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+
+            function base64url(input) {
+              return Buffer.from(input).toString("base64url");
+            }
+
+            const keyID = process.env.IOS_ASC_KEY_ID;
+            const issuerID = process.env.IOS_ASC_ISSUER_ID;
+            const privateKey = fs.readFileSync(process.env.IOS_ASC_KEY_PATH, "utf8");
+            const now = Math.floor(Date.now() / 1000);
+            const header = { alg: "ES256", kid: keyID, typ: "JWT" };
+            const payload = {
+              iss: issuerID,
+              iat: now - 60,
+              exp: now + 1200,
+              aud: "appstoreconnect-v1",
+            };
+            const signingInput = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
+            const signature = crypto.sign("sha256", Buffer.from(signingInput), {
+              key: privateKey,
+              dsaEncoding: "ieee-p1363",
+            });
+
+            process.stdout.write(`${signingInput}.${signature.toString("base64url")}`);
+            '
           )"
 
           response_path="$RUNNER_TEMP/app-store-connect-app.json"
