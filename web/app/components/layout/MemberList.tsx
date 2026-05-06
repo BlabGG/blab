@@ -106,7 +106,7 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
         )}
         <div style={styles.memberContent}>
           <div style={styles.avatarWrap}>
-            <Avatar user={u} size={32} />
+            <Avatar user={u} size={32} decorative />
             {isActive(u) && <span style={styles.dot} />}
           </div>
           <span

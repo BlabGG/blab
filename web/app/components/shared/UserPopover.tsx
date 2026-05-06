@@ -45,7 +45,7 @@ export default function UserPopover({ user, x, y, onClose, currentUserId, onSend
   return (
     <div ref={ref} style={{ ...styles.card, left, top }}>
       <div style={styles.header}>
-        <Avatar user={user} size={36} />
+        <Avatar user={user} size={36} decorative />
         <div style={styles.info}>
           <span style={{ ...styles.name, ...(userDisplay.color ? { color: userDisplay.color } : {}) }}>
             {userDisplay.icon && (

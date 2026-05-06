@@ -33,7 +33,7 @@ export default function VoicePresenceList({
                 boxShadow: speakingSet?.has(participant.identity) ? "var(--state-speaking-ring)" : "none",
               }}
             >
-              <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={20} />
+              <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={20} decorative />
             </span>
             <span style={{ ...styles.participantName, ...(displayRole.color ? { color: displayRole.color } : {}) }}>
               {participant.identity}

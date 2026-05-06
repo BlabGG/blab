@@ -83,6 +83,7 @@ export default function EmojisSettingsPanel({ api, onClose }: Props) {
             onChange={(e) => setName(e.target.value)}
             placeholder="smile"
             maxLength={32}
+            aria-label="Emoji name"
             style={styles.input}
           />
           <p style={styles.hint}>Use lowercase letters, numbers, and underscores only (2-32 chars).</p>
@@ -92,6 +93,7 @@ export default function EmojisSettingsPanel({ api, onClose }: Props) {
             type="file"
             accept="image/png,image/jpeg,image/gif,image/webp"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            aria-label="Emoji image"
             style={styles.fileInput}
           />
           <p style={styles.hint}>Supported formats: PNG, JPG, GIF, WEBP. Max 5MB.</p>

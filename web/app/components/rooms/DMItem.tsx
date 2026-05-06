@@ -31,7 +31,7 @@ export default function DMItem({ conversation, currentUserId, isActive, hasUnrea
           <UsersIcon style={{ width: 16, height: 16 }} />
         </span>
       ) : (
-        <Avatar user={others[0] ?? conversation.members[0]} size={24} />
+        <Avatar user={others[0] ?? conversation.members[0]} size={24} decorative />
       )}
       <span style={styles.name}>
         {isGroup

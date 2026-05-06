@@ -119,7 +119,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
           </>
         ) : effectiveDmRecipient ? (
           <>
-            <Avatar user={effectiveDmRecipient} size={24} />
+            <Avatar user={effectiveDmRecipient} size={24} decorative />
             <h2 style={styles.title}>{effectiveDmRecipient.username}</h2>
           </>
         ) : (
@@ -230,6 +230,15 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
                   ? `Message @${effectiveDmRecipient.username}`
                   : "Message"
               : `Message #${room.name}`
+          }
+          ariaLabel={
+            room.type === "dm"
+              ? conversation && conversation.members.length > 2
+                ? "Message group"
+                : effectiveDmRecipient
+                  ? `Message ${effectiveDmRecipient.username}`
+                  : "Message"
+              : `Message ${room.name}`
           }
           disabled={sending}
           sending={sending}

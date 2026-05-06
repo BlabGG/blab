@@ -73,6 +73,7 @@ export default function ParticipantPopover({
         <Avatar
           user={user ?? { id: "", username: participant.identity, createdAt: "" }}
           size={36}
+          decorative
         />
         <span style={styles.name}>{participant.identity}</span>
       </div>
@@ -87,6 +88,7 @@ export default function ParticipantPopover({
             max={200}
             value={volume}
             onChange={handleVolume}
+            aria-label={`Volume for ${participant.identity}`}
           />
           <span style={styles.volumeLabel}>{volume}%</span>
         </div>

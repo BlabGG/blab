@@ -5,10 +5,13 @@ import { fixedImageVariantAttrs } from "../../utils/imageVariants";
 interface Props {
   user: User;
   size?: number;
+  alt?: string;
+  decorative?: boolean;
 }
 
-export default function Avatar({ user, size = 32 }: Props) {
+export default function Avatar({ user, size = 32, alt, decorative = false }: Props) {
   const serverUrl = useServerStore((s) => s.serverUrl);
+  const accessibleName = alt ?? user.username;
 
   if (user.avatarUrl) {
     const src = serverUrl && user.avatarUrl.startsWith("/")
@@ -18,7 +21,7 @@ export default function Avatar({ user, size = 32 }: Props) {
     return (
       <img
         {...imageAttrs}
-        alt={user.username}
+        alt={decorative ? "" : accessibleName}
         decoding="async"
         style={{
           width: size,
@@ -33,6 +36,9 @@ export default function Avatar({ user, size = 32 }: Props) {
 
   return (
     <div
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : accessibleName}
+      role={decorative ? undefined : "img"}
       style={{
         width: size,
         height: size,

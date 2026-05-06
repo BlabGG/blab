@@ -31,6 +31,7 @@ interface Props {
   rooms?: Room[];
   emojis?: Emoji[];
   placeholder?: string;
+  ariaLabel?: string;
   disabled?: boolean;
   sending?: boolean;
 }
@@ -263,6 +264,7 @@ export default function MentionAutocomplete({
   rooms = [],
   emojis = [],
   placeholder,
+  ariaLabel,
   disabled,
   sending,
 }: Props) {
@@ -553,7 +555,7 @@ export default function MentionAutocomplete({
                   <span style={styles.emojiIcon}>{s.emoji}</span>
                 )
               ) : s.user ? (
-                <Avatar user={s.user} size={24} />
+                <Avatar user={s.user} size={24} decorative />
               ) : (
                 <span style={{ ...styles.roleDot, background: s.color || "var(--text-muted)" }} />
               )}
@@ -585,6 +587,7 @@ export default function MentionAutocomplete({
           ref={editorRef}
           contentEditable={!disabled}
           role="textbox"
+          aria-label={ariaLabel ?? placeholder ?? "Message"}
           aria-multiline="true"
           data-placeholder={placeholder}
           onInput={syncFromDOM}

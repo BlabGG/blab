@@ -66,7 +66,7 @@ export default function RoomSection({
         onMouseEnter={() => setHeaderHovered(true)}
         onMouseLeave={() => setHeaderHovered(false)}
       >
-        <h3 style={styles.header}>{title}</h3>
+        <h2 style={styles.header}>{title}</h2>
         {onCategorySettings && headerHovered && (
           <button
             onClick={onCategorySettings}

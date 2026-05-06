@@ -74,7 +74,7 @@ export default function MessageItem({
           ...(msg.mentions?.includes(currentUserId) ? styles.mentionHighlight : {}),
         }}
       >
-        {sender && <Avatar user={sender} size={32} />}
+        {sender && <Avatar user={sender} size={32} decorative />}
         <div style={styles.messageBody}>
           <div style={styles.messageHeader}>
             <span

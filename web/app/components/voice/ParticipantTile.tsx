@@ -42,7 +42,7 @@ export default function ParticipantTile({ participant, user }: Props) {
       borderColor: isSpeaking ? "var(--success)" : "var(--border)",
     }}>
       <div style={styles.row}>
-        <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={36} />
+        <Avatar user={user ?? { id: "", username: participant.identity, createdAt: "" }} size={36} decorative />
         <span style={styles.name}>{participant.identity}</span>
         <div style={styles.icons}>
           {isMuted && <MicrophoneIcon style={{ width: 18, height: 18, color: "var(--danger)" }} />}

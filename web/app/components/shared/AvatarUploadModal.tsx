@@ -65,9 +65,9 @@ export default function AvatarUploadModal({ user, api, onUpdate, onClose }: Prop
       <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
         <h2 style={styles.title}>Change Avatar</h2>
         <div style={styles.previewWrap}>
-          {preview ? <img src={preview} alt="Preview" style={styles.previewImg} /> : <Avatar user={user} size={96} />}
+          {preview ? <img src={preview} alt="New avatar preview" style={styles.previewImg} /> : <Avatar user={user} size={96} alt={`Current avatar for ${user.username}`} />}
         </div>
-        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleFile} style={{ display: "none" }} />
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleFile} style={{ display: "none" }} aria-label="Choose avatar image" />
         {error && <p style={styles.error}>{error}</p>}
         <div style={styles.actions}>
           <button onClick={() => inputRef.current?.click()} style={styles.secondaryBtn} disabled={loading}>Choose Image</button>

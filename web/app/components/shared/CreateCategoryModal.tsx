@@ -40,6 +40,7 @@ export default function CreateCategoryModal({ api, onCreated, onClose }: Props) 
             onChange={(e) => setName(e.target.value)}
             placeholder="Category name"
             maxLength={64}
+            aria-label="Category name"
             style={styles.input}
           />
           {error && <p style={styles.error}>{error}</p>}
