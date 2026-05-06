@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
 	"github.com/dlett/blab/server/internal/cache"
@@ -18,6 +17,7 @@ import (
 	"github.com/dlett/blab/server/internal/storage"
 	"github.com/dlett/blab/server/internal/store"
 	"github.com/dlett/blab/server/pkg/lkservice"
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 const (
@@ -147,8 +147,9 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r := chi.NewRouter()
 
 	r.Use(authmw.RequestID)
+	r.Use(observability.SentryHTTP)
 	r.Use(authmw.SlogLogger)
-	r.Use(chimw.Recoverer)
+	r.Use(observability.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc: func(r *http.Request, origin string) bool {
 			return true

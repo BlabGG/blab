@@ -37,6 +37,18 @@ type Config struct {
 	LogLevel         string // "debug", "info", "warn", "error"
 	RateLimitEnabled bool
 
+	SentryDSN                     string
+	SentryEnvironment             string
+	SentryRelease                 string
+	SentryServerName              string
+	SentryDebug                   bool
+	SentryEnableLogs              bool
+	SentryEnableTracing           bool
+	SentryTracesSampleRate        float64
+	SentryEnableMetrics           bool
+	SentrySendDefaultPII          bool
+	SentryTracePropagationTargets []string
+
 	StorageType string // "local" (default) or "s3"
 	S3Bucket    string
 	S3Region    string
@@ -80,6 +92,18 @@ func Load() *Config {
 		LogLevel:         getEnv("LOG_LEVEL", "info"),
 		RateLimitEnabled: getEnv("RATE_LIMIT", "true") == "true",
 
+		SentryDSN:                     firstEnv("SENTRY_SERVER_DSN", "SENTRY_DSN"),
+		SentryEnvironment:             getEnv("SENTRY_ENVIRONMENT", "development"),
+		SentryRelease:                 getEnv("SENTRY_RELEASE", ""),
+		SentryServerName:              getEnv("SENTRY_SERVER_NAME", ""),
+		SentryDebug:                   getEnvBool("SENTRY_DEBUG", false),
+		SentryEnableLogs:              getEnvBool("SENTRY_LOGS_ENABLED", true),
+		SentryEnableTracing:           getEnvBool("SENTRY_TRACING_ENABLED", true),
+		SentryTracesSampleRate:        getEnvFloat("SENTRY_TRACES_SAMPLE_RATE", 0.2),
+		SentryEnableMetrics:           getEnvBool("SENTRY_METRICS_ENABLED", true),
+		SentrySendDefaultPII:          getEnvBool("SENTRY_SEND_DEFAULT_PII", false),
+		SentryTracePropagationTargets: splitCSV(getEnv("SENTRY_TRACE_TARGETS", "")),
+
 		PubSubType:     getEnv("PUBSUB_TYPE", "memory"),
 		RedisURL:       getEnv("REDIS_URL", ""),
 		RedisKeyPrefix: getEnv("REDIS_KEY_PREFIX", "blab:"),
@@ -106,6 +130,56 @@ func getEnvInt64(key string, fallback int64) int64 {
 		}
 	}
 	return fallback
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		switch strings.ToLower(v) {
+		case "1", "true", "yes", "on":
+			return true
+		case "0", "false", "no", "off":
+			return false
+		}
+	}
+	return fallback
+}
+
+func getEnvFloat(key string, fallback float64) float64 {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if n, err := strconv.ParseFloat(v, 64); err == nil {
+			if n < 0 {
+				return 0
+			}
+			if n > 1 {
+				return 1
+			}
+			return n
+		}
+	}
+	return fallback
+}
+
+func firstEnv(keys ...string) string {
+	for _, key := range keys {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func splitCSV(value string) []string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if v := strings.TrimSpace(part); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func getEnv(key, fallback string) string {

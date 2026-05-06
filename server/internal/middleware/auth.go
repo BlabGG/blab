@@ -8,6 +8,7 @@ import (
 
 	"github.com/dlett/blab/server/internal/model"
 	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 func writeError(w http.ResponseWriter, status int, message string) {
@@ -61,6 +62,7 @@ func RequireAuth(sessions store.SessionStore, users store.UserStore, opts ...Aut
 			}
 
 			ctx := context.WithValue(r.Context(), userKey, user)
+			observability.SetUser(ctx, user.ID)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

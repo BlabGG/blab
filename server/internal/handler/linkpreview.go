@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/dlett/blab/server/internal/cache"
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 type LinkPreviewHandler struct {
@@ -57,7 +58,7 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	data, err := fetchOGData(rawURL)
+	data, err := fetchOGData(r.Context(), rawURL)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "failed to fetch preview")
 		return
@@ -84,12 +85,13 @@ func validateHost(host string) error {
 	return nil
 }
 
-func fetchOGData(rawURL string) (linkPreviewData, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func fetchOGData(parent context.Context, rawURL string) (linkPreviewData, error) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 
 	client := &http.Client{
-		Timeout: 5 * time.Second,
+		Timeout:   5 * time.Second,
+		Transport: observability.HTTPTransport(nil),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 3 {
 				return fmt.Errorf("too many redirects")

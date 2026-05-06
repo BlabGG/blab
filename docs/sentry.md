@@ -1,6 +1,7 @@
 # Sentry setup
 
-Blab reports Sentry data from the web app and the Electron desktop app. The web integration is shared by the standalone deployment and by the `app-web` image built from `~/Development/blab-hosting`.
+Blab reports Sentry data from the web app, Electron desktop app, iOS app, and the Go server.
+The web integration is shared by the standalone deployment and by the `app-web` image built from `~/Development/blab-hosting`.
 
 ## Projects
 
@@ -8,16 +9,23 @@ Use the Sentry org slug for Blab GG in `SENTRY_ORG`. Recommended project slugs:
 
 - `blab-web` for the React Router web app
 - `blab-desktop` for Electron main, preload, and renderer bundles
+- `blab-server` for the standalone Go API/server
 
-Project creation could not be completed from this checkout because `sentry-cli 3.4.1` has no `projects create` subcommand and no Sentry auth token was configured locally. Finish project creation from an authenticated machine or the Sentry UI/API, then verify access with:
+The server project has been created in `blab-gg`:
+
+- `blab-server` (`4511345497669632`)
+
+Verify project access with:
 
 ```sh
 sentry-cli login
 sentry-cli info
-sentry-cli projects list -o <org-slug>
+sentry-cli projects list -o blab-gg
 ```
 
-The token used for project creation needs project write access. The token used by builds only needs release and artifact upload access.
+The npm-provided `sentry-cli 2.58.5` can list projects but does not expose `projects create`.
+If the project ever needs to be recreated from a shell, use the authenticated Sentry API with a token that has project write/admin access.
+The token used by builds only needs release and artifact upload access.
 
 ## Runtime env
 
@@ -56,6 +64,20 @@ SENTRY_ATTACH_SCREENSHOT=false
 SENTRY_LOGS_ENABLED=true
 ```
 
+Server runtime reads:
+
+```sh
+SENTRY_SERVER_DSN=https://...
+SENTRY_ENVIRONMENT=production
+SENTRY_RELEASE=$(git rev-parse HEAD)
+SENTRY_TRACES_SAMPLE_RATE=0.2
+SENTRY_TRACING_ENABLED=true
+SENTRY_LOGS_ENABLED=true
+SENTRY_METRICS_ENABLED=true
+SENTRY_SEND_DEFAULT_PII=false
+SENTRY_TRACE_TARGETS=https://app.example.com,https://api.example.com
+```
+
 ## Source maps and releases
 
 Set these private build variables for source map upload and release/deploy tracking:
@@ -90,6 +112,8 @@ docker build \
 
 The Sentry auth token is only needed while building. Avoid passing it to the runtime container.
 
+For server-side reporting, pass `SENTRY_SERVER_DSN` and runtime Sentry settings to the container environment. The DSN belongs to the `blab-server` project.
+
 ## Desktop release builds
 
 Build desktop with both runtime DSNs and release upload settings:
@@ -110,5 +134,7 @@ npm run -w desktop package
 The browser SDK captures route errors, React Router navigation/fetch spans, API request spans, WebSocket breadcrumbs, LiveKit errors, console warnings/errors as logs, session replay, browser profiling, release data, user context, and active server context.
 
 The Electron SDK captures main-process errors, renderer errors through the React Router SDK, renderer-to-main IPC envelopes, startup tracing, renderer profiling, native crash/minidump support from the Electron SDK defaults, release source maps, and console logs.
+
+The Go server SDK captures HTTP request transactions with chi route names, panic issues, error-level `slog` issues, structured Sentry logs, authenticated user IDs, request IDs, HTTP request count/duration metrics, and outbound HTTP spans for link previews, Web Push, and APNs.
 
 `Caddyfile` sends `Document-Policy: js-profiling` so browser profiling can collect JavaScript samples.

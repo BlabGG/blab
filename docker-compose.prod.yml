@@ -7,6 +7,15 @@ services:
       DATABASE_PATH: /data/blab.db
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_WS_URL: wss://${DOMAIN}/rtc
+      SENTRY_SERVER_DSN: ${SENTRY_SERVER_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.2}
+      SENTRY_TRACING_ENABLED: ${SENTRY_TRACING_ENABLED:-true}
+      SENTRY_LOGS_ENABLED: ${SENTRY_LOGS_ENABLED:-true}
+      SENTRY_METRICS_ENABLED: ${SENTRY_METRICS_ENABLED:-true}
+      SENTRY_SEND_DEFAULT_PII: ${SENTRY_SEND_DEFAULT_PII:-false}
+      SENTRY_TRACE_TARGETS: ${SENTRY_TRACE_TARGETS:-https://${DOMAIN}}
     volumes:
       - blab-data:/data
       - blab-avatars:/app/uploads/avatars

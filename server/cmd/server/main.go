@@ -31,6 +31,7 @@ import (
 	"github.com/dlett/blab/server/pkg/app"
 	"github.com/dlett/blab/server/pkg/lkservice"
 	blabmigrate "github.com/dlett/blab/server/pkg/migrate"
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 //go:embed migrations
@@ -52,9 +53,24 @@ func parseLogLevel(s string) slog.Level {
 func main() {
 	cfg := config.Load()
 
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-		Level: parseLogLevel(cfg.LogLevel),
-	})))
+	if err := observability.Init(context.Background(), observability.Config{
+		ServiceName:             "blab-server",
+		DSN:                     cfg.SentryDSN,
+		Environment:             cfg.SentryEnvironment,
+		Release:                 cfg.SentryRelease,
+		ServerName:              cfg.SentryServerName,
+		LogLevel:                parseLogLevel(cfg.LogLevel),
+		Debug:                   cfg.SentryDebug,
+		EnableLogs:              cfg.SentryEnableLogs,
+		EnableTracing:           cfg.SentryEnableTracing,
+		TracesSampleRate:        cfg.SentryTracesSampleRate,
+		EnableMetrics:           cfg.SentryEnableMetrics,
+		SendDefaultPII:          cfg.SentrySendDefaultPII,
+		TracePropagationTargets: cfg.SentryTracePropagationTargets,
+	}); err != nil {
+		slog.Error("sentry initialization failed", "error", err)
+	}
+	defer observability.Flush(2 * time.Second)
 
 	var db *sql.DB
 	var err error

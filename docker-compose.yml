@@ -19,6 +19,10 @@ services:
       LIVEKIT_WS_URL: ws://localhost:7880
       PUBSUB_TYPE: redis
       REDIS_URL: redis://redis:6379
+      SENTRY_SERVER_DSN: ${SENTRY_SERVER_DSN:-}
+      SENTRY_ENVIRONMENT: local
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-1}
+      SENTRY_TRACE_TARGETS: http://localhost:8081,https://app.blab.test
     volumes:
       - ./server:/app
       - go-mod-cache:/go/pkg/mod

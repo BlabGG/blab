@@ -21,6 +21,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 type Payload struct {
@@ -83,7 +84,7 @@ func NewSender(
 		vapidPubKey:   pubKey,
 		vapidPrivKey:  privKey,
 		apnsConfig:    normalizeAPNSConfig(apnsConfig),
-		httpClient:    &http.Client{Timeout: 10 * time.Second},
+		httpClient:    observability.HTTPClient(10 * time.Second),
 	}
 	if s.apnsConfig.Enabled() {
 		key, err := parseAPNSPrivateKey(s.apnsConfig.PrivateKey)
