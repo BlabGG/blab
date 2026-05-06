@@ -3,13 +3,16 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 import { useMultiServerStore } from "./stores/multiServerStore";
 import { useUIStore } from "./stores/uiStore";
+import { ensureManifestLink, runAfterInitialLoad } from "./utils/pwa";
 
-if ("serviceWorker" in navigator) {
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+
   const hadServiceWorkerController = !!navigator.serviceWorker.controller;
   let reloadingForServiceWorkerUpdate = false;
 
   navigator.serviceWorker
-    .register("/sw.js")
+    .register("/sw.js", { updateViaCache: "none" })
     .then((registration) => {
       const promptForRefresh = () => {
         const hasServers = useMultiServerStore.getState().servers.length > 0;
@@ -60,4 +63,9 @@ startTransition(() => {
       <HydratedRouter />
     </StrictMode>,
   );
+});
+
+runAfterInitialLoad(() => {
+  ensureManifestLink();
+  registerServiceWorker();
 });

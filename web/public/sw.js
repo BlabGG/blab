@@ -2,36 +2,19 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
-});
-
-const NAV_CACHE = "app-navigation";
 const PENDING_NAV_CACHE = "sw-pending-nav";
 const PENDING_NAV_KEY = "/_pending-nav";
+const LEGACY_CACHE_NAMES = ["app-navigation"];
 
-async function networkFirstNavigation(request) {
-  const cache = await caches.open(NAV_CACHE);
-  try {
-    const response = await fetch(request);
-    cache.put(request, response.clone());
-    return response;
-  } catch {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const fallback = await cache.match("/");
-    return fallback || Response.error();
-  }
-}
-
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.mode !== "navigate") return;
-
-  const url = new URL(request.url);
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/rtc/")) return;
-
-  event.respondWith(networkFirstNavigation(request));
+// Navigations intentionally fall through to Caddy/browser caching so old app
+// shells cannot outlive the HTTP cache policy.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      await Promise.all(LEGACY_CACHE_NAMES.map((name) => caches.delete(name)));
+      await self.clients.claim();
+    })(),
+  );
 });
 
 async function writePendingNav(url) {

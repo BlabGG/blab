@@ -182,6 +182,8 @@ describe("MessageItem", () => {
       roles: [{ id: "r1", name: "Admin", color: "", icon: "crown", position: 0 }],
     });
     render(<MessageItem {...defaultProps} sender={sender} />);
-    expect(screen.getByText("alice crown")).toBeInTheDocument();
+    const usernameEl = screen.getByText("alice");
+    expect(usernameEl).toBeInTheDocument();
+    expect(usernameEl.querySelector('[title="crown"]')).toBeInTheDocument();
   });
 });
