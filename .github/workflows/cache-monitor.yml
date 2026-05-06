@@ -1,0 +1,36 @@
+name: Cache Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "Caddyfile"
+      - "server/internal/handler/avatar.go"
+      - "server/internal/storage/cache_control.go"
+      - "scripts/cache-monitor.mjs"
+      - "docs/cache-strategy.md"
+      - ".github/workflows/cache-monitor.yml"
+
+jobs:
+  cache-monitor:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check production cache behavior
+        run: npm run cache:monitor
+        env:
+          CACHE_MONITOR_BASE_URL: ${{ vars.CACHE_MONITOR_BASE_URL || 'https://app.blab.gg' }}
+          CACHE_MONITOR_MEDIA_URLS: ${{ vars.CACHE_MONITOR_MEDIA_URLS }}
+          CACHE_MONITOR_OUTPUT_JSON: cache-monitor.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-monitor
+          path: cache-monitor.json
+

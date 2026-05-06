@@ -2,6 +2,7 @@
   "name": "blab",
   "private": true,
   "scripts": {
+    "cache:monitor": "node scripts/cache-monitor.mjs",
     "generate-landing-screenshots": "npm run -w e2e test -- tests/landing-screenshots.spec.ts"
   },
   "workspaces": [
