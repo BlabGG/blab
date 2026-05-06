@@ -1,4 +1,10 @@
+import Foundation
 import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 import BlabCore
 
 struct RolesManagementView: View {
@@ -33,7 +39,11 @@ struct RolesManagementView: View {
                                 NavigationLink {
                                     RoleEditorView(model: model, roleID: role.id)
                                 } label: {
-                                    RoleListRow(role: role, memberCount: model.roleMemberCount(for: role))
+                                    RoleListRow(
+                                        role: role,
+                                        memberCount: model.roleMemberCount(for: role),
+                                        customEmojis: model.selectedBootstrap?.emojis ?? []
+                                    )
                                 }
                                 .accessibilityIdentifier("role-row-\(role.id)")
                             }
@@ -121,6 +131,7 @@ private struct RoleEditorView: View {
     @State private var isDeleting = false
     @State private var errorMessage: String?
     @State private var showsDeleteConfirmation = false
+    @State private var showsIconPicker = false
 
     private var role: Role? {
         model.role(withID: roleID)
@@ -156,6 +167,17 @@ private struct RoleEditorView: View {
 
     private var nonMemberUsers: [User] {
         users.filter { !memberIDs.contains($0.id) }
+    }
+
+    private var customEmojis: [Emoji] {
+        model.selectedBootstrap?.emojis ?? []
+    }
+
+    private var roleColorSelection: Binding<Color> {
+        Binding(
+            get: { Color(roleHex: color) ?? RoleColorPalette.defaultColor },
+            set: { color = $0.roleHexString() ?? color }
+        )
     }
 
     var body: some View {
@@ -196,6 +218,11 @@ private struct RoleEditorView: View {
                 } message: {
                     Text("This removes the role from the server.")
                 }
+                .sheet(isPresented: $showsIconPicker) {
+                    EmojiPickerView(customEmojis: customEmojis, title: "Choose Icon") { selected in
+                        icon = selected
+                    }
+                }
             } else {
                 ContentUnavailableView("Role Missing", systemImage: "person.crop.circle.badge.questionmark")
                     .navigationTitle("Role")
@@ -212,24 +239,32 @@ private struct RoleEditorView: View {
                     }
                 }
 
-            HStack(spacing: 12) {
-                TextField("Color", text: $color)
-                    .roleTextInput()
-                    .onChange(of: color) { _, value in
-                        if value.count > 16 {
-                            color = String(value.prefix(16))
-                        }
-                    }
+            ColorPicker("Color", selection: roleColorSelection, supportsOpacity: false)
 
-                RoleColorDot(color: color, size: 22)
+            RoleColorSwatchRow(selectedHex: $color)
+
+            if !color.isEmpty {
+                Button("Clear Color", role: .destructive) {
+                    color = ""
+                }
             }
 
-            TextField("Icon", text: $icon)
-                .onChange(of: icon) { _, value in
-                    if value.count > 4 {
-                        icon = String(value.prefix(4))
-                    }
+            Button {
+                showsIconPicker = true
+            } label: {
+                HStack {
+                    Text("Icon")
+                    Spacer(minLength: 12)
+                    RoleIconValue(icon: icon, customEmojis: customEmojis)
                 }
+            }
+            .buttonStyle(.plain)
+
+            if !icon.isEmpty {
+                Button("Clear Icon", role: .destructive) {
+                    icon = ""
+                }
+            }
 
             if role.isSystem {
                 Label("System Role", systemImage: "checkmark.seal")
@@ -400,13 +435,18 @@ private struct RoleEditorView: View {
 private struct RoleListRow: View {
     let role: Role
     let memberCount: Int
+    let customEmojis: [Emoji]
 
     var body: some View {
         HStack(spacing: 12) {
             RoleColorDot(color: role.color, size: 16)
 
+            if !role.icon.isEmpty {
+                RoleIconView(icon: role.icon, customEmojis: customEmojis, size: 24)
+            }
+
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(role.name)
                     .font(.body.weight(.semibold))
                     .lineLimit(1)
 
@@ -426,9 +466,102 @@ private struct RoleListRow: View {
         }
         .padding(.vertical, 2)
     }
+}
 
-    private var title: String {
-        role.icon.isEmpty ? role.name : "\(role.icon) \(role.name)"
+private struct RoleColorSwatchRow: View {
+    @Binding var selectedHex: String
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(RoleColorPalette.swatches, id: \.self) { hex in
+                    Button {
+                        selectedHex = hex
+                    } label: {
+                        Circle()
+                            .fill(Color(roleHex: hex) ?? .secondary)
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                Circle()
+                                    .strokeBorder(isSelected(hex) ? Color.primary : Color.clear, lineWidth: 2)
+                            }
+                            .overlay {
+                                Circle()
+                                    .stroke(.separator.opacity(0.25), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Use role color \(hex)")
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func isSelected(_ hex: String) -> Bool {
+        RoleColorPalette.normalized(selectedHex) == RoleColorPalette.normalized(hex)
+    }
+}
+
+private struct RoleIconValue: View {
+    let icon: String
+    let customEmojis: [Emoji]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if icon.isEmpty {
+                Text("None")
+                    .foregroundStyle(.secondary)
+            } else {
+                RoleIconView(icon: icon, customEmojis: customEmojis, size: 28)
+                Text(displayName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var displayName: String {
+        guard icon.hasPrefix(":"), icon.hasSuffix(":"), icon.count > 2 else {
+            return icon
+        }
+        return String(icon.dropFirst().dropLast())
+    }
+}
+
+private struct RoleIconView: View {
+    let icon: String
+    let customEmojis: [Emoji]
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let customEmoji, let url = URL(string: customEmoji.imageUrl) {
+                AsyncImage(url: url.blabImageVariant(width: Int(size * 3))) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    ProgressView()
+                }
+            } else {
+                Text(icon)
+                    .font(.system(size: max(12, size * 0.75)))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private var customEmoji: Emoji? {
+        guard icon.hasPrefix(":"), icon.hasSuffix(":"), icon.count > 2 else { return nil }
+        let name = String(icon.dropFirst().dropLast())
+        return customEmojis.first { $0.name == name }
     }
 }
 
@@ -471,6 +604,30 @@ private struct RoleColorDot: View {
     }
 }
 
+private enum RoleColorPalette {
+    static let swatches = [
+        "#ef4444",
+        "#f97316",
+        "#f59e0b",
+        "#22c55e",
+        "#14b8a6",
+        "#3b82f6",
+        "#8b5cf6",
+        "#ec4899",
+        "#64748b",
+    ]
+
+    static let defaultColor = Color(roleHex: "#64748b") ?? .accentColor
+
+    static func normalized(_ hex: String) -> String {
+        var value = hex.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !value.isEmpty, !value.hasPrefix("#") {
+            value = "#\(value)"
+        }
+        return value
+    }
+}
+
 private extension Color {
     init?(roleHex: String) {
         var hex = roleHex.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -486,17 +643,37 @@ private extension Color {
         let blue = Double(value & 0xff) / 255.0
         self.init(red: red, green: green, blue: blue)
     }
-}
 
-private extension View {
-    @ViewBuilder
-    func roleTextInput() -> some View {
+    func roleHexString() -> String? {
         #if os(iOS)
-        self
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
+        let resolved = UIColor(self)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return nil
+        }
+        #elseif os(macOS)
+        guard let resolved = NSColor(self).usingColorSpace(.sRGB) else {
+            return nil
+        }
+        let red = resolved.redComponent
+        let green = resolved.greenComponent
+        let blue = resolved.blueComponent
         #else
-        self
+        return nil
         #endif
+
+        return String(
+            format: "#%02x%02x%02x",
+            Self.roleColorComponent(red),
+            Self.roleColorComponent(green),
+            Self.roleColorComponent(blue)
+        )
+    }
+
+    private static func roleColorComponent(_ value: CGFloat) -> Int {
+        min(255, max(0, Int((value * 255).rounded())))
     }
 }

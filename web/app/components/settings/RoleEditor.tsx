@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
-import type { Role, RolePermissions, User } from "../../types";
+import type { Emoji, Role, RolePermissions, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { logError } from "../../utils/logger";
 import { fieldLabel, primaryButton, secondaryButton } from "../../styles/shared";
+import RoleIcon from "../shared/RoleIcon";
 
 interface Props {
   role: Role;
   api: ScopedApi;
   users: User[];
+  emojis: Emoji[];
   onUpdated: (role: Role) => void;
   onDeleted: () => void;
 }
@@ -28,7 +30,7 @@ const permissionLabels = [
   ["manageEmojis", "Manage Emojis"],
 ] as const;
 
-export default function RoleEditor({ role, api, users, onUpdated, onDeleted }: Props) {
+export default function RoleEditor({ role, api, users, emojis, onUpdated, onDeleted }: Props) {
   const [name, setName] = useState(role.name);
   const [color, setColor] = useState(role.color);
   const [icon, setIcon] = useState(role.icon);
@@ -67,7 +69,7 @@ export default function RoleEditor({ role, api, users, onUpdated, onDeleted }: P
       const updated = await api.updateRole(role.id, {
         name: name.trim(),
         color,
-        icon,
+        icon: icon.trim(),
         displaySeparately,
         mentionable,
         permissions: perms,
@@ -146,13 +148,23 @@ export default function RoleEditor({ role, api, users, onUpdated, onDeleted }: P
 
       <div style={styles.fieldGroup}>
         <label style={styles.label}>Icon (emoji)</label>
-        <input
-          value={icon}
-          onChange={(e) => setIcon(e.target.value)}
-          placeholder="e.g. ⭐"
-          maxLength={4}
-          style={{ ...styles.input, width: 120 }}
-        />
+        <div style={styles.iconRow}>
+          <input
+            value={icon}
+            onChange={(e) => setIcon(e.target.value)}
+            placeholder="e.g. ⭐ or :blobwave:"
+            maxLength={34}
+            style={{ ...styles.input, flex: 1 }}
+          />
+          {icon.trim() && (
+            <span style={styles.iconPreview}>
+              <RoleIcon icon={icon} emojis={emojis} size={24} />
+            </span>
+          )}
+          {icon && (
+            <button onClick={() => setIcon("")} style={styles.clearBtn}>Clear</button>
+          )}
+        </div>
       </div>
 
       <div style={styles.section}>
@@ -289,6 +301,22 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid var(--border)",
     borderRadius: "var(--radius-sm)",
     cursor: "pointer",
+    flexShrink: 0,
+  },
+  iconRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-2)",
+  },
+  iconPreview: {
+    width: 36,
+    height: 36,
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-sm)",
+    background: "var(--surface-0)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     flexShrink: 0,
   },
   clearBtn: { ...secondaryButton, padding: "6px 10px", fontSize: "var(--font-size-xs)", flexShrink: 0 },

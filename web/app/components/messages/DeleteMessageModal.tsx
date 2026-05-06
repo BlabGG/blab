@@ -3,6 +3,8 @@ import type { Message, User } from "../../types";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { modalOverlay, modalCard, secondaryButton, dangerButton } from "../../styles/shared";
 import Avatar from "../shared/Avatar";
+import RoleIcon from "../shared/RoleIcon";
+import { useServerStore } from "../../stores/serverStore";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 }
 
 export default function DeleteMessageModal({ message, sender, onConfirm, onClose }: Props) {
+  const emojis = useServerStore((s) => s.emojis);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -38,7 +42,15 @@ export default function DeleteMessageModal({ message, sender, onConfirm, onClose
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={styles.previewHeader}>
               <span style={{ ...styles.username, ...(senderDisplay.color ? { color: senderDisplay.color } : {}) }}>
-                {message.username}{senderDisplay.icon ? ` ${senderDisplay.icon}` : ""}
+                {message.username}
+                {senderDisplay.icon && (
+                  <RoleIcon
+                    icon={senderDisplay.icon}
+                    emojis={emojis}
+                    size={14}
+                    style={styles.inlineRoleIcon}
+                  />
+                )}
               </span>
               <span style={styles.timestamp}>
                 {new Date(message.createdAt).toLocaleTimeString()}
@@ -67,6 +79,7 @@ const styles: Record<string, React.CSSProperties> = {
   preview: { display: "flex", gap: 8, alignItems: "flex-start", background: "var(--surface-0)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "var(--space-3)" },
   previewHeader: { display: "flex", alignItems: "baseline", gap: 6 },
   username: { fontWeight: 600, color: "var(--text-strong)" },
+  inlineRoleIcon: { marginLeft: 4 },
   timestamp: { color: "var(--text-secondary)", fontSize: "var(--font-size-xs)" },
   content: { margin: "2px 0 0", color: "var(--text-primary)", fontSize: "var(--font-size-md)", whiteSpace: "pre-wrap" as const, wordBreak: "break-word" as const },
   protip: { color: "var(--text-muted)", fontSize: "var(--font-size-xs)", margin: "var(--space-4) 0" },

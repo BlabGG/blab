@@ -7,6 +7,7 @@ import { useUIStore } from "../../stores/uiStore";
 import Avatar from "../shared/Avatar";
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import UserPopover from "../shared/UserPopover";
+import RoleIcon from "../shared/RoleIcon";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { logError } from "../../utils/logger";
 
@@ -25,6 +26,7 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
   const toggleMembers = () => useUIStore.setState({ membersOpen: !membersOpen });
   const roles = useServerStore((s) => s.roles);
   const users = useServerStore((s) => s.users);
+  const emojis = useServerStore((s) => s.emojis);
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
 
   // Poll for fresh user data (presence updates) and update the store
@@ -55,7 +57,7 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
   );
 
   const groups = useMemo(() => {
-    const result: { label: string; color?: string; users: User[] }[] = [];
+    const result: { label: string; color?: string; icon?: string; users: User[] }[] = [];
     const assigned = new Set<string>();
 
     for (const role of displaySepRoles) {
@@ -65,7 +67,12 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
       });
       if (roleUsers.length > 0) {
         roleUsers.forEach((u) => assigned.add(u.id));
-        result.push({ label: role.name, color: role.color || undefined, users: roleUsers });
+        result.push({
+          label: role.name,
+          color: role.color || undefined,
+          icon: role.icon || undefined,
+          users: roleUsers,
+        });
       }
     }
 
@@ -109,7 +116,15 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
               ...(u.nameplate ? styles.usernameShadow : {}),
             }}
           >
-            {u.username}{display.icon ? ` ${display.icon}` : ""}
+            {u.username}
+            {display.icon && (
+              <RoleIcon
+                icon={display.icon}
+                emojis={emojis}
+                size={14}
+                style={styles.inlineRoleIcon}
+              />
+            )}
           </span>
         </div>
       </button>
@@ -131,6 +146,14 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
           groups.map((g) => (
             <div key={g.label}>
               <div style={{ ...styles.groupHeader, ...(g.color ? { color: g.color } : {}) }}>
+                {g.icon && (
+                  <RoleIcon
+                    icon={g.icon}
+                    emojis={emojis}
+                    size={12}
+                    style={styles.leadingRoleIcon}
+                  />
+                )}
                 {g.label} — {g.users.length}
               </div>
               {g.users.map(renderUser)}
@@ -160,12 +183,14 @@ const styles: Record<string, React.CSSProperties> = {
   header: { display: "flex", alignItems: "center", height: "var(--panel-header-height)", padding: "0 14px", fontSize: "var(--font-size-sm)", fontWeight: 700, lineHeight: "var(--line-height-tight)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" },
   closeBtn: { marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "var(--space-1)", display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)" },
   list: { flex: 1, overflowY: "auto", padding: "var(--space-2)" },
-  groupHeader: { padding: "10px 10px var(--space-1)", fontSize: "var(--font-size-2xs)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },
+  groupHeader: { display: "flex", alignItems: "center", padding: "10px 10px var(--space-1)", fontSize: "var(--font-size-2xs)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "var(--text-muted)" },
   member: { position: "relative", display: "flex", alignItems: "center", width: "100%", padding: 0, borderRadius: "var(--radius-sm)", border: "none", textAlign: "left", background: "transparent", cursor: "pointer", overflow: "hidden" },
   nameplateBg: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundSize: "cover", backgroundPosition: "center", maskImage: "linear-gradient(to right, transparent 20%, black 80%)", WebkitMaskImage: "linear-gradient(to right, transparent 20%, black 80%)" },
   memberContent: { position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", zIndex: 1, width: "100%" },
   avatarWrap: { position: "relative", flexShrink: 0 },
   dot: { position: "absolute", bottom: 0, right: 0, width: 10, height: 10, borderRadius: "50%", background: "var(--status-online)", border: "2px solid var(--surface-1)" },
   username: { fontSize: "var(--font-size-md)", fontWeight: 550, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  inlineRoleIcon: { marginLeft: 4 },
+  leadingRoleIcon: { marginRight: 4 },
   usernameShadow: { textShadow: "var(--nameplate-text-shadow)" },
 };

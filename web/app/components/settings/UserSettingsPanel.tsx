@@ -4,6 +4,7 @@ import type { ScopedApi } from "../../services/api/client";
 import { ArrowLeftIcon, UserIcon } from "@heroicons/react/24/outline";
 import RoomHeader from "../shared/RoomHeader";
 import Avatar from "../shared/Avatar";
+import RoleIcon from "../shared/RoleIcon";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
 import { useServerStore } from "../../stores/serverStore";
 import {
@@ -34,6 +35,7 @@ const NAMEPLATES = [
 
 export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
   const currentUser = useServerStore((s) => s.user);
+  const emojis = useServerStore((s) => s.emojis);
   const [nameplate, setNameplate] = useState(currentUser?.nameplate || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -108,7 +110,14 @@ export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
                         ...(nameplate ? styles.usernameShadow : {}),
                       }}
                     >
-                      {display.icon ? `${display.icon} ` : ""}
+                      {display.icon && (
+                        <RoleIcon
+                          icon={display.icon}
+                          emojis={emojis}
+                          size={14}
+                          style={styles.leadingRoleIcon}
+                        />
+                      )}
                       {currentUser.username}
                     </span>
                   </div>
@@ -193,6 +202,8 @@ const styles: Record<string, React.CSSProperties> = {
     zIndex: 1,
   },
   username: {
+    display: "inline-flex",
+    alignItems: "center",
     fontSize: "var(--font-size-md)",
     fontWeight: 550,
     color: "var(--text-normal)",
@@ -200,6 +211,7 @@ const styles: Record<string, React.CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  leadingRoleIcon: { marginRight: 4 },
   usernameShadow: {
     textShadow: "var(--nameplate-text-shadow)",
   },
