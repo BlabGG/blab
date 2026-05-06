@@ -129,6 +129,17 @@ public struct BlabAPI: Sendable {
         try await client.request(.get, path: "/emojis")
     }
 
+    public func uploadEmoji(name: String, data: Data, filename: String, mimeType: String) async throws -> Emoji {
+        var form = MultipartFormData()
+        form.append(name: "name", value: name)
+        form.append(name: "emoji", filename: filename, mimeType: mimeType, data: data)
+        return try await client.upload(.post, path: "/emojis", multipart: form)
+    }
+
+    public func deleteEmoji(emojiID: String) async throws {
+        try await client.requestVoid(.delete, path: "/emojis/\(emojiID)")
+    }
+
     public func createCategory(name: String) async throws -> BlabCore.Category {
         let body = CategoryBody(name: name)
         return try await client.request(.post, path: "/categories", body: body)

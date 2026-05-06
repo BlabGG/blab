@@ -190,6 +190,47 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(adminModel.role(withID: created.id))
     }
 
+    func testEmojiManagementUploadsAndDeletesEmoji() async throws {
+        let restrictedModel = AppModel(dependencies: .localScaffold(environment: .preview))
+        await restrictedModel.start()
+        XCTAssertFalse(restrictedModel.canManageEmojis)
+
+        let server = PreviewFixtures.savedServer
+        var bootstrap = PreviewFixtures.bootstrap
+        bootstrap.user = User(
+            id: "user_1",
+            username: "dan",
+            createdAt: .distantPast,
+            roles: [UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1)]
+        )
+        let adminModel = AppModel(dependencies: AppDependencies(
+            environment: .preview,
+            sessionStore: InMemorySessionStore(servers: [server]),
+            serverService: InMemoryServerService(
+                bootstraps: [server.id: bootstrap],
+                messagesByRoom: PreviewFixtures.messagesByRoom
+            ),
+            authService: InMemoryAuthService(),
+            globalEventsService: InMemoryGlobalEventsService(),
+            roomEventsService: InMemoryRoomEventsService()
+        ))
+        await adminModel.start()
+        XCTAssertTrue(adminModel.canManageEmojis)
+
+        let created = try await adminModel.uploadEmoji(
+            name: "party_parrot",
+            data: Data([0x89, 0x50, 0x4E, 0x47]),
+            filename: "party.png",
+            mimeType: "image/png"
+        )
+
+        XCTAssertEqual(adminModel.selectedBootstrap?.emojis.first(where: { $0.id == created.id })?.name, "party_parrot")
+
+        try await adminModel.deleteEmoji(emojiID: created.id)
+
+        XCTAssertFalse(adminModel.selectedBootstrap?.emojis.contains(where: { $0.id == created.id }) == true)
+    }
+
     func testDeleteMessageRemovesItFromTimeline() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()

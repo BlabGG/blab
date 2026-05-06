@@ -3,6 +3,7 @@ import BlabCore
 
 struct MessageComposerView: View {
     @Bindable var model: AppModel
+    @State private var showsEmojiPicker = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +22,16 @@ struct MessageComposerView: View {
             }
 
             HStack(alignment: .center, spacing: 12) {
+                Button {
+                    showsEmojiPicker = true
+                } label: {
+                    Image(systemName: "face.smiling")
+                        .font(.title3)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Insert emoji")
+
                 TextField("Message \(composerPlaceholder)", text: $model.draftMessage, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...4)
@@ -39,6 +50,11 @@ struct MessageComposerView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
         }
+        .sheet(isPresented: $showsEmojiPicker) {
+            EmojiPickerView(customEmojis: model.selectedBootstrap?.emojis ?? [], title: "Insert Emoji") { emoji in
+                insertEmoji(emoji)
+            }
+        }
     }
 
     private var composerPlaceholder: String {
@@ -47,6 +63,11 @@ struct MessageComposerView: View {
             return model.displayName(for: room)
         }
         return "#\(room.name)"
+    }
+
+    private func insertEmoji(_ emoji: String) {
+        let needsLeadingSpace = !model.draftMessage.isEmpty && !model.draftMessage.hasSuffix(" ")
+        model.draftMessage += needsLeadingSpace ? " \(emoji)" : emoji
     }
 }
 

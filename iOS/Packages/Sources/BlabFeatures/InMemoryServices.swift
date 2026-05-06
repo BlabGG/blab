@@ -393,6 +393,34 @@ public actor InMemoryServerService: ServerService {
         bootstraps[server.id] = bootstrap
     }
 
+    public func uploadEmoji(name: String, data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> Emoji {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let emoji = Emoji(
+            id: "emoji_preview_\(bootstrap.emojis.count + 1)",
+            name: name,
+            imageUrl: "/api/files/emojis/\(name)_preview/64.png",
+            createdAt: .now
+        )
+        bootstrap.emojis.removeAll { $0.name == name || $0.id == emoji.id }
+        bootstrap.emojis.append(emoji)
+        bootstrap.emojis.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        bootstraps[server.id] = bootstrap
+        _ = data
+        _ = filename
+        _ = mimeType
+        return emoji
+    }
+
+    public func deleteEmoji(emojiID: String, server: SavedServer) async throws {
+        guard var bootstrap = bootstraps[server.id] else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        bootstrap.emojis.removeAll { $0.id == emojiID }
+        bootstraps[server.id] = bootstrap
+    }
+
     public func messages(for roomID: String, before: String? = nil, server: SavedServer) async throws -> [Message] {
         messagesByServerAndRoom[server.id]?[roomID] ?? []
     }

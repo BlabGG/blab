@@ -275,6 +275,7 @@ private struct MentionedChannelDestination: View {
     @State private var draftMessage = ""
     @State private var sendError: String?
     @State private var activeSheet: MessageSheetItem?
+    @State private var showsComposerEmojiPicker = false
 
     private var room: Room? {
         model.selectedBootstrap?.rooms.first { $0.id == roomID && $0.type == .text }
@@ -328,6 +329,11 @@ private struct MentionedChannelDestination: View {
                             Task { await model.findOrCreateConversation(with: [user.id]) }
                         }
                     )
+                }
+            }
+            .sheet(isPresented: $showsComposerEmojiPicker) {
+                EmojiPickerView(customEmojis: model.selectedBootstrap?.emojis ?? [], title: "Insert Emoji") { emoji in
+                    insertEmoji(emoji)
                 }
             }
         } else {
@@ -425,6 +431,16 @@ private struct MentionedChannelDestination: View {
             }
 
             HStack(alignment: .center, spacing: 12) {
+                Button {
+                    showsComposerEmojiPicker = true
+                } label: {
+                    Image(systemName: "face.smiling")
+                        .font(.title3)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Insert emoji")
+
                 TextField("Message #\(room.name)", text: $draftMessage, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...4)
@@ -443,6 +459,11 @@ private struct MentionedChannelDestination: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
         }
+    }
+
+    private func insertEmoji(_ emoji: String) {
+        let needsLeadingSpace = !draftMessage.isEmpty && !draftMessage.hasSuffix(" ")
+        draftMessage += needsLeadingSpace ? " \(emoji)" : emoji
     }
 
     private var latestMessageID: String? {
