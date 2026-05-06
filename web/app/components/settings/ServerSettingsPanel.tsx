@@ -178,6 +178,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               value={serverName}
               onChange={(e) => setServerName(e.target.value)}
               maxLength={64}
+              aria-label="Server name"
               style={styles.input}
             />
             <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
@@ -237,6 +238,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               type="file"
               accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
               onChange={handleIconFile}
+              aria-label="Server icon image"
               style={{ display: "none" }}
             />
             <label style={{ ...styles.label, marginTop: "var(--space-4)" }}>
@@ -246,6 +248,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               value={systemChannelId}
               onChange={(e) => setSystemChannelId(e.target.value)}
               style={styles.input}
+              aria-label="System channel"
             >
               <option value="">None</option>
               {textChannels.map((r) => (
@@ -278,6 +281,7 @@ export default function ServerSettingsPanel({ api, onClose, onUpdated }: Props) 
               type="file"
               accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
               onChange={handleBannerFile}
+              aria-label="Server banner image"
               style={{ display: "none" }}
             />
             <div style={styles.bannerActions}>

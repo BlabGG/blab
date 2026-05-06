@@ -79,6 +79,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={48}
+            aria-label="Channel name"
             style={styles.input}
           />
           {room.type === "voice" && (
@@ -88,6 +89,7 @@ export default function RoomSettings({ api, room, categories, onRoomUpdated, onC
                 value={audioQuality}
                 onChange={(e) => setAudioQuality(e.target.value)}
                 style={styles.input}
+                aria-label="Audio quality"
               >
                 <option value="low">Low (24 kbps)</option>
                 <option value="medium">Medium (48 kbps)</option>

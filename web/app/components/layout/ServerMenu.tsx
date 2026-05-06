@@ -64,6 +64,8 @@ export default function ServerMenu({
       <button
         className="ui-list-item"
         onClick={() => setShow((v) => !v)}
+        aria-expanded={show}
+        aria-haspopup="menu"
         style={{
           ...styles.brandBtn,
           ...(serverBannerUrl ? styles.brandBtnWithBanner : {}),
@@ -78,29 +80,29 @@ export default function ServerMenu({
         }} />
       </button>
       {show && (
-        <div style={styles.menu}>
+        <div style={styles.menu} role="menu">
           {permissions.manageServerSettings && (
-            <button className="ui-list-item" onClick={() => { setShow(false); onServerSettings(); }} style={styles.menuItem}>
+            <button className="ui-list-item" role="menuitem" onClick={() => { setShow(false); onServerSettings(); }} style={styles.menuItem}>
               Server Settings
             </button>
           )}
           {permissions.manageRoles && (
-            <button className="ui-list-item" onClick={() => { setShow(false); onRolesSettings(); }} style={styles.menuItem}>
+            <button className="ui-list-item" role="menuitem" onClick={() => { setShow(false); onRolesSettings(); }} style={styles.menuItem}>
               Roles
             </button>
           )}
           {permissions.manageEmojis && (
-            <button className="ui-list-item" onClick={() => { setShow(false); onEmojisSettings(); }} style={styles.menuItem}>
+            <button className="ui-list-item" role="menuitem" onClick={() => { setShow(false); onEmojisSettings(); }} style={styles.menuItem}>
               Emojis
             </button>
           )}
           {permissions.manageChannels && (
-            <button className="ui-list-item" onClick={() => { setShow(false); onCreateCategory(); }} style={styles.menuItem}>
+            <button className="ui-list-item" role="menuitem" onClick={() => { setShow(false); onCreateCategory(); }} style={styles.menuItem}>
               Create Category
             </button>
           )}
           {permissions.manageChannels && (
-            <button className="ui-list-item" onClick={() => { setShow(false); onCreateChannel(); }} style={styles.menuItem}>
+            <button className="ui-list-item" role="menuitem" onClick={() => { setShow(false); onCreateChannel(); }} style={styles.menuItem}>
               Create Channel
             </button>
           )}

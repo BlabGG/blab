@@ -77,6 +77,7 @@ export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
             value={nameplate}
             onChange={(e) => setNameplate(e.target.value)}
             style={styles.input}
+            aria-label="Nameplate"
           >
             {NAMEPLATES.map((n) => (
               <option key={n.id} value={n.id}>
@@ -102,7 +103,7 @@ export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {
                     />
                   )}
                   <div style={styles.previewContent}>
-                    <Avatar user={currentUser} size={32} />
+                    <Avatar user={currentUser} size={32} decorative />
                     <span
                       style={{
                         ...styles.username,

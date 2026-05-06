@@ -56,12 +56,12 @@ export default function AuthScreen({ serverUrl, onAuth }: Props) {
   return (
     <div style={styles.overlay}>
       <form onSubmit={handleSubmit} style={styles.modal}>
-        <h2 style={styles.title}>Welcome to Blab</h2>
+        <h1 style={styles.title}>Welcome to Blab</h1>
         <p style={styles.subtitle}>
           {mode === "login" ? "Sign in to your account" : "Create a new account"}
         </p>
-        <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" autoFocus maxLength={32} style={styles.input} />
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (6+ characters)" style={styles.input} />
+        <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Username" autoFocus maxLength={32} style={styles.input} />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (6+ characters)" aria-label="Password" style={styles.input} />
         <label style={styles.remember}>
           <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
           <span>Remember me</span>

@@ -74,7 +74,9 @@ export default function AddMembersModal({
             {selected.map((u) => (
               <span key={u.id} style={styles.pill}>
                 {u.username}
-                <button style={styles.pillRemove} onClick={() => handleRemove(u.id)}>&times;</button>
+                <button style={styles.pillRemove} onClick={() => handleRemove(u.id)} aria-label={`Remove ${u.username}`}>
+                  &times;
+                </button>
               </span>
             ))}
             <input
@@ -85,6 +87,7 @@ export default function AddMembersModal({
               onBlur={() => setInputFocused(false)}
               onKeyDown={handleKeyDown}
               placeholder={selected.length === 0 ? "Search users..." : ""}
+              aria-label="Search users"
               style={styles.input}
               autoFocus
             />
@@ -98,7 +101,7 @@ export default function AddMembersModal({
                   onMouseDown={(e) => { e.preventDefault(); handleSelect(user); }}
                   onMouseEnter={() => setHighlightIndex(i)}
                 >
-                  <Avatar user={user} size={24} />
+                  <Avatar user={user} size={24} decorative />
                   <span style={styles.dropdownUsername}>{user.username}</span>
                 </div>
               ))}

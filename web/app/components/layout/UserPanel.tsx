@@ -17,8 +17,8 @@ export default function UserPanel({ user, onAvatarClick, onSettingsClick, onLogo
 
   return (
     <div style={styles.panel}>
-      <button onClick={onAvatarClick} style={styles.avatarBtn} title="Change avatar">
-        <Avatar user={user} size={32} />
+      <button onClick={onAvatarClick} style={styles.avatarBtn} title="Change avatar" aria-label="Change avatar">
+        <Avatar user={user} size={32} decorative />
       </button>
       <button
         onClick={onSettingsClick}

@@ -121,6 +121,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={64}
+          aria-label="Role name"
           style={styles.input}
         />
       </div>
@@ -132,12 +133,14 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
             type="color"
             value={color || "#888888"}
             onChange={(e) => setColor(e.target.value)}
+            aria-label="Role color picker"
             style={styles.colorPicker}
           />
           <input
             value={color}
             onChange={(e) => setColor(e.target.value)}
             placeholder="#e74c3c"
+            aria-label="Role color"
             style={{ ...styles.input, flex: 1 }}
           />
           {color && (
@@ -154,6 +157,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
             onChange={(e) => setIcon(e.target.value)}
             placeholder="e.g. ⭐ or :blobwave:"
             maxLength={34}
+            aria-label="Role icon"
             style={{ ...styles.input, flex: 1 }}
           />
           {icon.trim() && (
@@ -174,6 +178,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
             type="checkbox"
             checked={displaySeparately}
             onChange={(e) => setDisplaySeparately(e.target.checked)}
+            aria-label="Display separately in member list"
           />
         </div>
         <div style={styles.toggleRow}>
@@ -182,6 +187,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
             type="checkbox"
             checked={mentionable}
             onChange={(e) => setMentionable(e.target.checked)}
+            aria-label="Allow anyone to mention this role"
           />
         </div>
       </div>
@@ -194,6 +200,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
             <input
               type="checkbox"
               checked={perms[key]}
+              aria-label={label}
               onChange={(e) =>
                 setPerms((prev) => ({ ...prev, [key]: e.target.checked }))
               }
@@ -220,6 +227,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
                   <button
                     onClick={() => handleRemoveMember(uid)}
                     style={styles.removeMemberBtn}
+                    aria-label={`Remove ${user?.username ?? uid} from role`}
                   >
                     &times;
                   </button>
@@ -236,6 +244,7 @@ export default function RoleEditor({ role, api, users, emojis, onUpdated, onDele
                 }
               }}
               style={{ ...styles.input, width: "100%", marginTop: "var(--space-2)" }}
+              aria-label="Add role member"
             >
               <option value="">Add member...</option>
               {nonMembers.map((u) => (

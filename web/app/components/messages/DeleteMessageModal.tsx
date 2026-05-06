@@ -38,7 +38,7 @@ export default function DeleteMessageModal({ message, sender, onConfirm, onClose
         </div>
         <p style={styles.subtitle}>Are you sure you want to delete this message?</p>
         <div style={styles.preview}>
-          {sender && <Avatar user={sender} size={32} />}
+          {sender && <Avatar user={sender} size={32} decorative />}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={styles.previewHeader}>
               <span style={{ ...styles.username, ...(senderDisplay.color ? { color: senderDisplay.color } : {}) }}>

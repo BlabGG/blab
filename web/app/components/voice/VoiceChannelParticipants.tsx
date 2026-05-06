@@ -81,7 +81,7 @@ export default function VoiceChannelParticipants({
               ...styles.avatarWrap,
               boxShadow: isSpeaking ? "var(--state-speaking-ring)" : "none",
             }}>
-              <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={20} />
+              <Avatar user={pUser ?? { id: "", username: p.identity, createdAt: "" }} size={20} decorative />
             </span>
             <span style={{
               ...styles.participantName,

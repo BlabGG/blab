@@ -117,7 +117,7 @@ function StaticRoomList({
         ))}
         {conversations.length > 0 && (
           <>
-            <h3 style={dmStyles.header}>Direct Messages</h3>
+            <h2 style={dmStyles.header}>Direct Messages</h2>
             {conversations.map((conversation) => (
               <DMItem
                 key={conversation.room.id}

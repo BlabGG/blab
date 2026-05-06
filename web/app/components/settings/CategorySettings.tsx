@@ -84,6 +84,7 @@ export default function CategorySettings({ api, category, onUpdated, onDeleted, 
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={64}
+            aria-label="Category name"
             style={styles.input}
           />
           {error && <p style={styles.error}>{error}</p>}

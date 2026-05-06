@@ -375,7 +375,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
       <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
         {step === "choose" ? (
           <div style={styles.form}>
-            <h2 style={styles.title}>Get Started</h2>
+            <h1 style={styles.title}>Get Started</h1>
             <p style={styles.subtitle}>Join an existing server or create a hosted one.</p>
             <button
               type="button"
@@ -405,7 +405,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
           </div>
         ) : step === "create" ? (
           <form onSubmit={handleCreateServer} style={styles.form}>
-            <h2 style={styles.title}>Create with Blab Hosting</h2>
+            <h1 style={styles.title}>Create with Blab Hosting</h1>
             <p style={styles.subtitle}>Set up your server and super admin account.</p>
             <div>
               <input
@@ -414,6 +414,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                 onChange={(e) => setCreateEmail(e.target.value)}
                 placeholder="Email"
                 autoComplete="email"
+                aria-label="Email"
                 style={styles.input}
               />
             </div>
@@ -429,6 +430,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                   }
                 }}
                 placeholder="Server name"
+                aria-label="Server name"
                 style={styles.input}
               />
             </div>
@@ -444,6 +446,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                   placeholder="my-team"
                   autoComplete="off"
                   maxLength={63}
+                  aria-label="Server subdomain"
                   style={{ ...styles.input, flex: 1 }}
                 />
                 <span style={styles.subdomainSuffix}>.{HOSTING_BASE_DOMAIN}</span>
@@ -457,6 +460,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                 placeholder="Initial super admin username"
                 autoComplete="username"
                 maxLength={32}
+                aria-label="Initial super admin username"
                 style={styles.input}
               />
             </div>
@@ -467,6 +471,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
                 onChange={(e) => setCreateAdminPassword(e.target.value)}
                 placeholder="Initial super admin password"
                 autoComplete="new-password"
+                aria-label="Initial super admin password"
                 style={styles.input}
               />
             </div>
@@ -489,7 +494,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
           </form>
         ) : step === "url" ? (
           <form onSubmit={handleProbe} style={styles.form}>
-            <h2 style={styles.title}>Join a Server</h2>
+            <h1 style={styles.title}>Join a Server</h1>
             <p style={styles.subtitle}>Enter the URL of a Blab server</p>
             <input
               type="text"
@@ -497,6 +502,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
               onChange={(e) => setServerUrl(e.target.value)}
               placeholder="https://chat.example.com"
               autoFocus
+              aria-label="Server URL"
               style={styles.input}
             />
             {error && <p style={styles.error}>{error}</p>}
@@ -515,7 +521,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
           </form>
         ) : (
           <form onSubmit={handleAuth} style={styles.form}>
-            <h2 style={styles.title}>{serverName}</h2>
+            <h1 style={styles.title}>{serverName}</h1>
             <p style={styles.subtitle}>
               {mode === "login" ? "Sign in to your account" : "Create a new account"}
             </p>
@@ -526,6 +532,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
               placeholder="Username"
               autoFocus
               maxLength={32}
+              aria-label="Username"
               style={styles.input}
             />
             <input
@@ -533,6 +540,7 @@ export default function AddServerModal({ onClose, isInitial, initialServerUrl, r
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password (6+ characters)"
+              aria-label="Password"
               style={styles.input}
             />
             <label style={styles.remember}>

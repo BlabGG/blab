@@ -78,6 +78,7 @@ export default function CreateRoomForm({ api, categories, defaultCategoryId, onC
               onChange={(e) => setName(e.target.value)}
               placeholder="new-channel"
               maxLength={48}
+              aria-label="Channel name"
               style={styles.input}
             />
           </div>
