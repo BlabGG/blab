@@ -77,7 +77,7 @@ For a standalone Blab deployment, pass Sentry values into the main `Dockerfile` 
 
 ```sh
 docker build \
-  --build-arg SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" \
+  --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
   --build-arg SENTRY_ORG="$SENTRY_ORG" \
   --build-arg SENTRY_WEB_PROJECT=blab-web \
   --build-arg SENTRY_RELEASE="$(git rev-parse HEAD)" \

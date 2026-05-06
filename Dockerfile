@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.7
+
 # Stage 1: Build Go binary
 FROM golang:1.26-bookworm AS go-build
 WORKDIR /src
@@ -9,7 +11,6 @@ RUN CGO_ENABLED=1 go build -o /blab-server ./cmd/server
 # Stage 2: Build frontend
 FROM node:22-slim AS web-build
 WORKDIR /src
-ARG SENTRY_AUTH_TOKEN
 ARG SENTRY_ORG
 ARG SENTRY_PROJECT
 ARG SENTRY_WEB_PROJECT
@@ -27,7 +28,6 @@ ARG VITE_SENTRY_TRACE_TARGETS
 ARG VITE_SENTRY_REPLAY_MASK_TEXT
 ARG VITE_SENTRY_REPLAY_BLOCK_MEDIA
 ARG VITE_SENTRY_LOGS_ENABLED
-ENV SENTRY_AUTH_TOKEN=${SENTRY_AUTH_TOKEN}
 ENV SENTRY_ORG=${SENTRY_ORG}
 ENV SENTRY_PROJECT=${SENTRY_PROJECT}
 ENV SENTRY_WEB_PROJECT=${SENTRY_WEB_PROJECT}
@@ -50,7 +50,9 @@ COPY web/package.json web/package.json
 COPY desktop/package.json desktop/package.json
 RUN npm ci
 COPY web/ web/
-RUN npm run -w web build
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
+    npm run -w web build
 
 # Stage 3: Runtime
 FROM debian:bookworm-slim
