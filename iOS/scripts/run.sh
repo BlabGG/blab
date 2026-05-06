@@ -16,6 +16,7 @@ fi
 xcodebuild \
   -project "$PROJECT_PATH" \
   -scheme "$SCHEME" \
+  -hideShellScriptEnvironment \
   -destination "platform=iOS Simulator,id=$SIM_ID" \
   -derivedDataPath "$DERIVED_DATA" \
   build

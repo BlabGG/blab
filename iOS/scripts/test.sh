@@ -8,6 +8,7 @@ DESTINATION="${IOS_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17,OS=la
 XCODEBUILD_ARGS=(
   -project "$PROJECT_PATH"
   -scheme "$SCHEME"
+  -hideShellScriptEnvironment
   -destination "$DESTINATION"
 )
 

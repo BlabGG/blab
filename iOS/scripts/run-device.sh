@@ -54,6 +54,7 @@ fi
 xcodebuild \
   -project "$PROJECT_PATH" \
   -scheme "$SCHEME" \
+  -hideShellScriptEnvironment \
   -sdk iphoneos \
   -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" \

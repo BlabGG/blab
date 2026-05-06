@@ -1,4 +1,4 @@
-.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop build-ios run-ios run-ios-device reset-ios-device test-ios package-desktop install e2e e2e-ui
+.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop build-ios run-ios run-ios-device reset-ios-device test-ios release-ios-preflight bump-ios-build upload-ios-testflight package-desktop install e2e e2e-ui
 
 # Development
 dev-server:
@@ -44,6 +44,15 @@ reset-ios-device:
 
 test-ios:
 	./iOS/scripts/test.sh
+
+release-ios-preflight:
+	./iOS/scripts/release-preflight.sh
+
+bump-ios-build:
+	./iOS/scripts/bump-build.sh
+
+upload-ios-testflight:
+	./iOS/scripts/upload-testflight.sh
 
 package-desktop:
 	cd desktop && npm run package

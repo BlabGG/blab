@@ -1,0 +1,175 @@
+name: Publish iOS Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: "Marketing version, for example 0.1.0"
+        required: true
+        default: "0.1.0"
+      build_number:
+        description: "Build number. Leave blank to use the GitHub run number."
+        required: false
+      run_ui_tests:
+        description: "Run the primary UI smoke test"
+        type: boolean
+        default: true
+      run_launch_screenshots:
+        description: "Run the launch screenshot matrix"
+        type: boolean
+        default: false
+      archive_only:
+        description: "Archive without uploading to App Store Connect"
+        type: boolean
+        default: false
+      release_notes:
+        description: "Internal beta notes for the run summary"
+        required: false
+
+run-name: iOS beta ${{ inputs.marketing_version }} (${{ inputs.build_number || github.run_number }})
+
+concurrency:
+  group: release-ios-beta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish TestFlight build
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment:
+      name: ios-beta
+      url: https://appstoreconnect.apple.com/apps
+    env:
+      IOS_DERIVED_DATA_PATH: /Users/runner/Library/Developer/Xcode/DerivedData/BlabBeta
+      IOS_TEST_DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore Swift and Xcode cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/.swiftpm
+            ~/Library/Developer/Xcode/DerivedData/BlabBeta
+            iOS/Packages/.build
+          key: ios-beta-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iOS/Packages/Package.swift', 'iOS/Packages/Package.resolved', 'iOS/Blab.xcodeproj/project.pbxproj', 'iOS/Blab.xcodeproj/xcshareddata/xcschemes/*.xcscheme', 'iOS/Config/*.xcconfig', 'iOS/scripts/*.sh', '.github/workflows/release-ios-beta.yml') }}
+          restore-keys: |
+            ios-beta-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Resolve release version
+        shell: bash
+        env:
+          INPUT_MARKETING_VERSION: ${{ inputs.marketing_version }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+          INPUT_ARCHIVE_ONLY: ${{ inputs.archive_only && '1' || '0' }}
+        run: |
+          set -euo pipefail
+
+          build_number="$INPUT_BUILD_NUMBER"
+          if [ -z "$build_number" ]; then
+            build_number="$GITHUB_RUN_NUMBER"
+          fi
+
+          echo "MARKETING_VERSION=$INPUT_MARKETING_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
+          echo "IOS_ARCHIVE_ONLY=$INPUT_ARCHIVE_ONLY" >> "$GITHUB_ENV"
+
+      - name: Validate publishing secrets
+        shell: bash
+        env:
+          IOS_ASC_KEY_BASE64: ${{ secrets.IOS_ASC_KEY_BASE64 }}
+          IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
+          IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          missing=0
+          for secret_name in IOS_ASC_KEY_BASE64 IOS_ASC_KEY_ID IOS_ASC_ISSUER_ID SENTRY_AUTH_TOKEN; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::error::$secret_name is required in the ios-beta environment."
+              missing=1
+            fi
+          done
+
+          exit "$missing"
+
+      - name: Write App Store Connect API key
+        shell: bash
+        env:
+          IOS_ASC_KEY_BASE64: ${{ secrets.IOS_ASC_KEY_BASE64 }}
+          IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
+        run: |
+          set -euo pipefail
+
+          asc_key_path="$RUNNER_TEMP/AuthKey_${IOS_ASC_KEY_ID}.p8"
+          printf "%s" "$IOS_ASC_KEY_BASE64" | tr -d '\n' | base64 -D > "$asc_key_path"
+          chmod 600 "$asc_key_path"
+          echo "IOS_ASC_KEY_PATH=$asc_key_path" >> "$GITHUB_ENV"
+          echo "IOS_ASC_KEY_ID=$IOS_ASC_KEY_ID" >> "$GITHUB_ENV"
+
+      - name: Install Sentry CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! command -v sentry-cli >/dev/null; then
+            brew install getsentry/tools/sentry-cli || brew install sentry-cli
+          fi
+
+      - name: Apply release version
+        shell: bash
+        run: ./iOS/scripts/bump-build.sh --marketing "$MARKETING_VERSION" --build "$BUILD_NUMBER"
+
+      - name: Run release preflight
+        shell: bash
+        env:
+          IOS_SKIP_UI_SMOKE: ${{ inputs.run_ui_tests && '0' || '1' }}
+          IOS_RUN_LAUNCH_SCREENSHOTS: ${{ inputs.run_launch_screenshots && '1' || '0' }}
+        run: ./iOS/scripts/release-preflight.sh
+
+      - name: Archive and upload to TestFlight
+        shell: bash
+        env:
+          IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: ./iOS/scripts/upload-testflight.sh
+
+      - name: Write run summary
+        if: always()
+        shell: bash
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          {
+            echo "### iOS beta release"
+            echo
+            echo "- Version: \`$MARKETING_VERSION ($BUILD_NUMBER)\`"
+            echo "- Archive only: \`${IOS_ARCHIVE_ONLY:-0}\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- App Store Connect: https://appstoreconnect.apple.com/apps"
+            if [ -n "$RELEASE_NOTES" ]; then
+              echo
+              echo "#### Notes"
+              printf "%s\n" "$RELEASE_NOTES"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-beta-release-diagnostics-${{ env.MARKETING_VERSION }}-${{ env.BUILD_NUMBER }}
+          path: |
+            iOS/Config/App.Version.xcconfig
+            iOS/.build/exports/**/*.log
+            iOS/.build/archives/**/*.xcarchive/Info.plist
+          if-no-files-found: ignore
+          retention-days: 14

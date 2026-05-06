@@ -53,6 +53,8 @@
 		A0000000000000000000001D /* Config/Tests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000001E /* Config/UITests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000001F /* Config/UITests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		B51000000000000000000001 /* Config/App.Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Version.xcconfig; sourceTree = SOURCE_ROOT; };
+		B51000000000000000000002 /* Config/ExportOptions.TestFlight.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/ExportOptions.TestFlight.plist; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,6 +141,8 @@
 				A00000000000000000000019 /* Config/Project.Release.xcconfig */,
 				A0000000000000000000001A /* Config/App.Debug.xcconfig */,
 				A0000000000000000000001B /* Config/App.Release.xcconfig */,
+				B51000000000000000000001 /* Config/App.Version.xcconfig */,
+				B51000000000000000000002 /* Config/ExportOptions.TestFlight.plist */,
 				A0000000000000000000001C /* Config/Tests.Debug.xcconfig */,
 				A0000000000000000000001D /* Config/Tests.Release.xcconfig */,
 				A0000000000000000000001E /* Config/UITests.Debug.xcconfig */,
@@ -339,14 +343,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = BlabApp/BlabApp.entitlements;
-				DEVELOPMENT_TEAM = 5SS3G9L53T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = BlabApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = gg.blab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -362,14 +364,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = BlabApp/BlabApp.entitlements;
-				DEVELOPMENT_TEAM = 5SS3G9L53T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = BlabApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = gg.blab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";

@@ -14,6 +14,7 @@ fi
 xcodebuild \
   -project "$PROJECT_PATH" \
   -scheme "$SCHEME" \
+  -hideShellScriptEnvironment \
   -sdk iphonesimulator \
   -destination "$DESTINATION" \
   "${DERIVED_DATA_ARGS[@]}" \

@@ -19,8 +19,10 @@ Architecture slice:
 - `iOS/Architecture.md` documents module boundaries and the path from the current in-memory scaffold to live API and realtime services.
 
 Environment configuration:
-- Debug builds point at `http://127.0.0.1:8080` by default for simulator development.
+- Debug builds point at `http://127.0.0.1:8081` by default for simulator development.
+- Release builds point at `https://app.blab.gg` for TestFlight/App Store distribution.
 - Custom runtime values are injected through build settings exposed as `BLAB_*` Info.plist keys.
+- `iOS/Config/App.Version.xcconfig` is the shared marketing/build version source.
 - `iOS/Config/App.Debug.xcconfig` is the main local-development config to edit as the app grows.
 
 Open in Xcode:
@@ -48,3 +50,14 @@ different installed runtime locally or in CI:
 ```sh
 IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=<version>' ./iOS/scripts/test.sh
 ```
+
+Beta release shortcuts:
+
+```sh
+./iOS/scripts/release-preflight.sh
+./iOS/scripts/bump-build.sh
+./iOS/scripts/upload-testflight.sh
+```
+
+Use the `Publish iOS Beta` GitHub Actions workflow for repeatable TestFlight uploads from `main`.
+See `docs/ios-beta-release.md` for GitHub setup, App Store metadata inputs, and the TestFlight runbook.
