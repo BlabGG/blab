@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { redirect, useNavigate } from "react-router";
+import type { MetaFunction } from "react-router";
 import type { Route } from "./+types/servers.$serverId";
 import { useMultiServerStore } from "../stores/multiServerStore";
 import { useServerStore } from "../stores/serverStore";
@@ -13,6 +14,15 @@ import { logError } from "../utils/logger";
 
 const loadAuthenticatedServerApp = () => import("../components/server/AuthenticatedServerApp");
 const AuthenticatedServerApp = lazy(loadAuthenticatedServerApp);
+
+export const meta: MetaFunction = () => [
+  { title: "Blab App" },
+  {
+    name: "description",
+    content: "Use Blab to join private team channels, direct messages, and voice rooms.",
+  },
+  { name: "robots", content: "noindex,nofollow" },
+];
 
 type ServerRouteLoaderData =
   | { kind: "auth"; serverUrl: string }

@@ -25,6 +25,13 @@
 		file_server
 	}
 
+	handle /robots.txt {
+		root * /srv/web
+		header Cache-Control "public, max-age=3600"
+		header Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+
 	handle /apple-touch-icon.png {
 		root * /srv/web
 		rewrite * /apple-touch-icon-180x180.png
@@ -65,6 +72,14 @@
 	handle /nameplates/* {
 		root * /srv/web
 		header Cache-Control "public, max-age=31536000"
+		file_server
+	}
+
+	handle /servers/* {
+		root * /srv/web
+		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		header X-Robots-Tag "noindex, nofollow"
 		file_server
 	}
 
