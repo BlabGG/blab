@@ -14,6 +14,7 @@
 		A00000000000000000000024 /* BlabAppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* BlabAppUITestsLaunchTests.swift */; };
 		A00000000000000000000025 /* BlabFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000026 /* BlabFeatures */; };
 		A00000000000000000000028 /* BlabNet in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000029 /* BlabNet */; };
+		C67F9DE694474599A4C593EB /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 31DB159A9BE04833A967EA23 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +62,7 @@
 			files = (
 				A00000000000000000000025 /* BlabFeatures in Frameworks */,
 				A00000000000000000000028 /* BlabNet in Frameworks */,
+				C67F9DE694474599A4C593EB /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,6 +157,7 @@
 				A00000000000000000000040 /* Sources */,
 				A00000000000000000000041 /* Frameworks */,
 				A00000000000000000000042 /* Resources */,
+				4BBEB705A4A744CC9E48771E /* Upload Debug Symbols to Sentry */,
 			);
 			buildRules = (
 			);
@@ -164,6 +167,7 @@
 			packageProductDependencies = (
 				A00000000000000000000026 /* BlabFeatures */,
 				A00000000000000000000029 /* BlabNet */,
+				31DB159A9BE04833A967EA23 /* Sentry */,
 			);
 			productName = BlabApp;
 			productReference = A00000000000000000000012 /* BlabApp.app */;
@@ -242,6 +246,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */,
+				2D8EDA13FB4342A5966BB7C2 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			productRefGroup = A00000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -345,6 +350,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
 			};
 			name = Debug;
 		};
@@ -366,6 +373,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
 			};
 			name = Release;
 		};
@@ -500,7 +509,61 @@
 			package = A00000000000000000000027 /* XCLocalSwiftPackageReference "Packages" */;
 			productName = BlabNet;
 		};
+		31DB159A9BE04833A967EA23 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2D8EDA13FB4342A5966BB7C2 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
+		};
 /* End XCSwiftPackageProductDependency section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4BBEB705A4A744CC9E48771E /* Upload Debug Symbols to Sentry */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${TARGET_NAME}",
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script is responsible for uploading debug symbols and source context for Sentry.
+if [[ \"$(uname -m)\" == arm64 ]]; then
+  export PATH=\"/opt/homebrew/bin:$PATH\"
+fi
+
+if [[ \"$CONFIGURATION\" == Debug || \"$PLATFORM_NAME\" == *simulator* ]]; then
+  exit 0
+fi
+
+if which sentry-cli >/dev/null; then
+  export SENTRY_ORG=blab-gg
+  export SENTRY_PROJECT=apple-ios
+  ERROR=$(sentry-cli debug-files upload --include-sources \"$DWARF_DSYM_FOLDER_PATH\" 2>&1 >/dev/null)
+  if [ ! $? -eq 0 ]; then
+    echo \"warning: sentry-cli - $ERROR\"
+  fi
+else
+  echo \"warning: sentry-cli not installed, download from https://github.com/getsentry/sentry-cli/releases\"
+fi
+";
+			name = "Upload Debug Symbols to Sentry";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		2D8EDA13FB4342A5966BB7C2 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa/";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 8.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }

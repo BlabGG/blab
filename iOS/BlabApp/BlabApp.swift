@@ -1,4 +1,5 @@
 import SwiftUI
+import Sentry
 import CoreText
 import OSLog
 import UserNotifications
@@ -31,10 +32,11 @@ struct BlabApp: App {
             dependencies = AppDependencies(
                 environment: environment,
                 sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
-                serverService: LiveServerService(),
+                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
                 authService: LiveAuthService(),
                 globalEventsService: LiveGlobalEventsService(),
-                roomEventsService: LiveRoomEventsService()
+                roomEventsService: LiveRoomEventsService(),
+                errorReporter: BlabAppErrorReporter()
             )
         }
         _model = State(initialValue: AppModel(dependencies: dependencies))
@@ -85,6 +87,7 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        BlabSentry.start(environment: AppEnvironment.load())
         UNUserNotificationCenter.current().delegate = self
         return true
     }
@@ -203,5 +206,112 @@ private enum BlabLaunchConfiguration {
     private static var isRunningUnderXCTest: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
             ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
+    }
+}
+
+private enum BlabSentry {
+    static var networkInstrumentation: APIClientInstrumentation {
+        let osLog = APIClientInstrumentation.osLog
+        return APIClientInstrumentation(
+            requestStarted: { metrics in
+                osLog.requestStarted(metrics)
+                guard shouldSendLogs else { return }
+                SentrySDK.logger.info(
+                    "HTTP request started",
+                    attributes: attributes(for: metrics)
+                )
+            },
+            requestFinished: { metrics in
+                osLog.requestFinished(metrics)
+                guard shouldSendLogs else { return }
+                SentrySDK.logger.info(
+                    "HTTP request finished",
+                    attributes: attributes(for: metrics)
+                )
+            },
+            requestFailed: { metrics, error in
+                osLog.requestFailed(metrics, error)
+                guard shouldSendLogs else { return }
+                var attributes = attributes(for: metrics)
+                attributes["blab.error"] = error.diagnosticSummary
+                SentrySDK.logger.error(
+                    "HTTP request failed",
+                    attributes: attributes
+                )
+            }
+        )
+    }
+
+    static func start(environment: AppEnvironment) {
+        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
+
+        SentrySDK.start { options in
+            options.dsn = "https://c3ef1653642fe10dd0cdeca892971e25@o4511343284125696.ingest.us.sentry.io/4511343286026240"
+            options.environment = environment.environmentName
+            options.sendDefaultPii = false
+            options.tracesSampleRate = 0.2
+            options.configureProfiling = {
+                $0.sessionSampleRate = 0.1
+                $0.lifecycle = .trace
+            }
+            options.experimental.enableLogs = true
+        }
+        SentrySDK.logger.info(
+            "Blab iOS app launched",
+            attributes: [
+                "blab.app_name": environment.appName,
+                "blab.environment": environment.environmentName,
+                "blab.bundle_identifier": environment.bundleIdentifier,
+            ]
+        )
+    }
+
+    static var shouldSendLogs: Bool {
+        !BlabLaunchConfiguration.usesUITestFixture
+    }
+
+    private static func attributes(for metrics: APIRequestMetrics) -> [String: Any] {
+        var attributes: [String: Any] = [
+            "blab.request_id": metrics.id.uuidString,
+            "http.request.method": metrics.method.rawValue,
+            "url.full": metrics.redactedURL,
+            "url.path": metrics.path,
+        ]
+        if let statusCode = metrics.statusCode {
+            attributes["http.response.status_code"] = statusCode
+        }
+        if let responseBytes = metrics.responseBytes {
+            attributes["http.response.body.size"] = responseBytes
+        }
+        if let durationMilliseconds = metrics.durationMilliseconds {
+            attributes["blab.duration_ms"] = durationMilliseconds
+        }
+        return attributes
+    }
+}
+
+private struct BlabAppErrorReporter: AppErrorReporting {
+    private let osLogReporter = OSLogAppErrorReporter()
+    private let sentryReporter = SentryAppErrorReporter()
+
+    func record(_ event: AppErrorEvent) {
+        osLogReporter.record(event)
+        sentryReporter.record(event)
+    }
+}
+
+private struct SentryAppErrorReporter: AppErrorReporting {
+    func record(_ event: AppErrorEvent) {
+        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
+        SentrySDK.logger.error(
+            "App error",
+            attributes: [
+                "blab.area": event.area,
+                "blab.action": event.action,
+                "blab.message": event.message,
+                "blab.api_diagnostic_summary": event.apiDiagnosticSummary ?? "",
+            ]
+        )
+        SentrySDK.capture(message: "App error \(event.area).\(event.action): \(event.message)")
     }
 }
