@@ -9,15 +9,21 @@ import (
 	"github.com/dlett/blab/server/internal/hub"
 	authmw "github.com/dlett/blab/server/internal/middleware"
 	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/lifecycle"
 )
 
 type VoiceStatusHandler struct {
 	globalHub hub.GlobalBroadcaster
 	rooms     store.RoomStore
+	lifecycle *lifecycle.State
 }
 
-func NewVoiceStatusHandler(g hub.GlobalBroadcaster, rooms store.RoomStore) *VoiceStatusHandler {
-	return &VoiceStatusHandler{globalHub: g, rooms: rooms}
+func NewVoiceStatusHandler(g hub.GlobalBroadcaster, rooms store.RoomStore, states ...*lifecycle.State) *VoiceStatusHandler {
+	var state *lifecycle.State
+	if len(states) > 0 {
+		state = states[0]
+	}
+	return &VoiceStatusHandler{globalHub: g, rooms: rooms, lifecycle: state}
 }
 
 func (h *VoiceStatusHandler) Join(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +37,9 @@ func (h *VoiceStatusHandler) Join(w http.ResponseWriter, r *http.Request) {
 	if user == nil {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
+	}
+	if h.lifecycle != nil {
+		h.lifecycle.TrackVoiceJoin(roomID, user.Username)
 	}
 
 	go h.globalHub.Broadcast(hub.Event{
@@ -51,6 +60,9 @@ func (h *VoiceStatusHandler) Leave(w http.ResponseWriter, r *http.Request) {
 	if user == nil {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
+	}
+	if h.lifecycle != nil {
+		h.lifecycle.TrackVoiceLeave(roomID, user.Username)
 	}
 
 	go h.globalHub.Broadcast(hub.Event{

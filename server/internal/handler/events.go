@@ -7,14 +7,20 @@ import (
 
 	"github.com/dlett/blab/server/internal/hub"
 	authmw "github.com/dlett/blab/server/internal/middleware"
+	"github.com/dlett/blab/server/pkg/lifecycle"
 )
 
 type EventsHandler struct {
 	globalHub hub.GlobalBroadcaster
+	lifecycle *lifecycle.State
 }
 
-func NewEventsHandler(g hub.GlobalBroadcaster) *EventsHandler {
-	return &EventsHandler{globalHub: g}
+func NewEventsHandler(g hub.GlobalBroadcaster, states ...*lifecycle.State) *EventsHandler {
+	var state *lifecycle.State
+	if len(states) > 0 {
+		state = states[0]
+	}
+	return &EventsHandler{globalHub: g, lifecycle: state}
 }
 
 func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
@@ -27,6 +33,10 @@ func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) 
 	wsSetReadDeadline(ws)
 
 	conn := hub.WrapConn(ws)
+	done := func() {}
+	if h.lifecycle != nil {
+		done = h.lifecycle.TrackWebSocket()
+	}
 	userID := ""
 	if user := authmw.UserFromContext(r.Context()); user != nil {
 		userID = user.ID
@@ -47,6 +57,7 @@ func (h *EventsHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) 
 	// Read pump: blocks until client disconnects or read deadline expires.
 	go func() {
 		defer func() {
+			done()
 			h.globalHub.Remove(conn)
 			conn.Close()
 		}()

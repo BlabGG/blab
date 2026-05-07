@@ -18,6 +18,7 @@ import (
 	"github.com/dlett/blab/server/internal/model"
 	"github.com/dlett/blab/server/internal/push"
 	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/lifecycle"
 )
 
 const (
@@ -51,10 +52,15 @@ type MessageHandler struct {
 	globalHub     hub.GlobalBroadcaster
 	pushSender    *push.Sender
 	serverURL     string
+	lifecycle     *lifecycle.State
 }
 
-func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender, serverURL string) *MessageHandler {
-	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps, serverURL: strings.TrimRight(serverURL, "/")}
+func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender, serverURL string, states ...*lifecycle.State) *MessageHandler {
+	var state *lifecycle.State
+	if len(states) > 0 {
+		state = states[0]
+	}
+	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps, serverURL: strings.TrimRight(serverURL, "/"), lifecycle: state}
 }
 
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
@@ -389,6 +395,10 @@ func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Requ
 	wsSetReadDeadline(ws)
 
 	conn := hub.WrapConn(ws)
+	done := func() {}
+	if h.lifecycle != nil {
+		done = h.lifecycle.TrackWebSocket()
+	}
 	h.hub.Subscribe(roomID, conn)
 
 	// Ping ticker: sends pings to detect dead connections.
@@ -405,6 +415,7 @@ func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Requ
 	// Read pump: blocks until client disconnects or read deadline expires.
 	go func() {
 		defer func() {
+			done()
 			h.hub.Unsubscribe(roomID, conn)
 			conn.Close()
 		}()

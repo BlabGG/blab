@@ -16,6 +16,7 @@ import (
 	"github.com/dlett/blab/server/internal/push"
 	"github.com/dlett/blab/server/internal/storage"
 	"github.com/dlett/blab/server/internal/store"
+	"github.com/dlett/blab/server/pkg/lifecycle"
 	"github.com/dlett/blab/server/pkg/lkservice"
 	"github.com/dlett/blab/server/pkg/observability"
 )
@@ -47,6 +48,7 @@ type Config struct {
 	VAPIDPrivateKey  string
 	APNS             APNSConfig
 	PublicURL        string
+	Lifecycle        *lifecycle.State
 }
 
 // Deps contains all external dependencies needed to construct the blab HTTP handler.
@@ -89,6 +91,11 @@ type CleanupFunc func()
 // CleanupFunc stops background goroutines (session cleanup ticker). The
 // caller is responsible for managing the HTTP server lifecycle.
 func New(deps Deps) (http.Handler, CleanupFunc, error) {
+	lifecycleState := deps.Config.Lifecycle
+	if lifecycleState == nil {
+		lifecycleState = lifecycle.New("")
+	}
+
 	sessionStore := store.NewCachedSessionStore(deps.DB.Session, deps.SessionCache)
 
 	lastSeenDebouncer := authmw.NewLastSeenDebouncer(deps.DB.User, lastSeenDebounceInterval)
@@ -105,11 +112,11 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		deps.Config.APNS,
 	)
 	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
-	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender, deps.Config.PublicURL)
+	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender, deps.Config.PublicURL, lifecycleState)
 	conversationHandler := handler.NewConversationHandler(deps.DB.Conversation, deps.DB.Room, deps.DB.User, deps.GlobalHub)
 	mentionHandler := handler.NewMentionHandler(deps.DB.Mention)
-	eventsHandler := handler.NewEventsHandler(deps.GlobalHub)
-	voiceStatusHandler := handler.NewVoiceStatusHandler(deps.GlobalHub, deps.DB.Room)
+	eventsHandler := handler.NewEventsHandler(deps.GlobalHub, lifecycleState)
+	voiceStatusHandler := handler.NewVoiceStatusHandler(deps.GlobalHub, deps.DB.Room, lifecycleState)
 	tokenHandler := handler.NewTokenHandler(deps.LK)
 	authHandler := handler.NewAuthHandler(deps.DB.User, sessionStore, deps.DB.ServerSettings, deps.DB.Message, deps.DB.Role, deps.DB.ReadPosition, deps.DB.Room, deps.GlobalHub, deps.RoomHub)
 	serverSettingsHandler := handler.NewServerSettingsHandler(deps.DB.ServerSettings, deps.DB.Role, deps.Storage, deps.GlobalHub)
@@ -150,12 +157,14 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r.Use(observability.SentryHTTP)
 	r.Use(authmw.SlogLogger)
 	r.Use(observability.Recoverer)
+	r.Use(lifecycleState.TrackHTTP)
 	r.Use(cors.Handler(corsOptions()))
 
-	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"ok"}`))
-	})
+	r.Get(lifecycle.PathHealth, lifecycleState.HealthHandler)
+	r.Get(lifecycle.PathReady, lifecycleState.ReadyHandler)
+	r.Get(lifecycle.PathInstanceState, lifecycleState.StateHandler)
+	r.Post(lifecycle.PathInstanceDrain, lifecycleState.DrainHandler)
+	r.Post(lifecycle.PathInstanceReady, lifecycleState.UndrainHandler)
 
 	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
 		settings, err := deps.DB.ServerSettings.Get(r.Context())
@@ -178,13 +187,14 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		apiLimit = authmw.NewRateLimiter(apiRateLimit, apiRateBurst).Handler
 		msgLimit = authmw.NewRateLimiter(messageRateLimit, messageRateBurst).Handler
 	}
+	drainGuard := lifecycleState.RejectWhenDraining
 
 	r.Route("/api/auth", func(r chi.Router) {
-		r.With(authLimit).Post("/signup", authHandler.Signup)
-		r.With(authLimit).Post("/login", authHandler.Login)
+		r.With(drainGuard, authLimit).Post("/signup", authHandler.Signup)
+		r.With(drainGuard, authLimit).Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
 		r.With(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Get("/me", authHandler.Me)
-		r.With(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Post("/token-exchange", authHandler.TokenExchange)
+		r.With(drainGuard, authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer))).Post("/token-exchange", authHandler.TokenExchange)
 	})
 
 	if ls, ok := deps.Storage.(*storage.Local); ok {
@@ -196,7 +206,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		r.Use(apiLimit)
 		r.Use(maxBodySize(11 << 20)) // 11MB cap allows image uploads while keeping requests bounded.
 
-		r.Get("/api/events", eventsHandler.HandleWebSocket)
+		r.With(drainGuard).Get("/api/events", eventsHandler.HandleWebSocket)
 
 		r.With(maxBodySize(6<<20)).Post("/api/avatar", avatarHandler.Upload)
 		r.Delete("/api/avatar", avatarHandler.Delete)
@@ -216,14 +226,14 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 			r.With(msgLimit).Post("/{roomID}/messages", messageHandler.SendMessage)
 			r.Put("/{roomID}/messages/{messageID}/reactions", messageHandler.ToggleReaction)
 			r.Delete("/{roomID}/messages/{messageID}", messageHandler.DeleteMessage)
-			r.Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)
-			r.Post("/{roomID}/voice-join", voiceStatusHandler.Join)
+			r.With(drainGuard).Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)
+			r.With(drainGuard).Post("/{roomID}/voice-join", voiceStatusHandler.Join)
 			r.Post("/{roomID}/voice-leave", voiceStatusHandler.Leave)
 			r.Post("/{roomID}/voice-track-status", voiceStatusHandler.TrackStatus)
 			r.Put("/{roomID}/read-position", readPositionHandler.MarkRead)
 		})
 
-		r.Post("/api/token", tokenHandler.Create)
+		r.With(drainGuard).Post("/api/token", tokenHandler.Create)
 		r.Get("/api/users", authHandler.ListUsers)
 		r.Put("/api/users/me/nameplate", authHandler.UpdateNameplate)
 
