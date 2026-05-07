@@ -2,6 +2,7 @@ package push
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/json"
@@ -97,8 +98,8 @@ func NewSender(
 	return s
 }
 
-func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
-	subs, err := s.subscriptions.ListForUsers(userIDs)
+func (s *Sender) SendToUsers(ctx context.Context, userIDs []string, payload Payload) {
+	subs, err := s.subscriptions.ListForUsers(ctx, userIDs)
 	if err != nil {
 		slog.Warn("push: list subscriptions", "error", err)
 		return
@@ -127,7 +128,7 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 			}
 			badge, ok := badgeByUser[sub.UserID]
 			if !ok {
-				badge = s.BadgeCountForUser(sub.UserID)
+				badge = s.BadgeCountForUser(ctx, sub.UserID)
 				badgeByUser[sub.UserID] = badge
 			}
 			go s.sendAPNS(sub, payload, badge)
@@ -135,8 +136,8 @@ func (s *Sender) SendToUsers(userIDs []string, payload Payload) {
 	}
 }
 
-func (s *Sender) SendBadgeToUser(userID string) {
-	subs, err := s.subscriptions.ListForUser(userID)
+func (s *Sender) SendBadgeToUser(ctx context.Context, userID string) {
+	subs, err := s.subscriptions.ListForUser(ctx, userID)
 	if err != nil {
 		slog.Warn("push: list subscriptions for badge update", "error", err)
 		return
@@ -145,7 +146,7 @@ func (s *Sender) SendBadgeToUser(userID string) {
 		return
 	}
 
-	badge := s.BadgeCountForUser(userID)
+	badge := s.BadgeCountForUser(ctx, userID)
 	for _, sub := range subs {
 		if sub.Platform == "apns" && sub.DeviceToken != "" {
 			go s.sendAPNS(sub, Payload{Type: "badge"}, badge)
@@ -153,8 +154,8 @@ func (s *Sender) SendBadgeToUser(userID string) {
 	}
 }
 
-func (s *Sender) BadgeCountForUser(userID string) int {
-	mentionCounts, err := s.mentions.CountUnreadByRoom(userID)
+func (s *Sender) BadgeCountForUser(ctx context.Context, userID string) int {
+	mentionCounts, err := s.mentions.CountUnreadByRoom(ctx, userID)
 	if err == nil {
 		total := 0
 		for _, count := range mentionCounts {
@@ -167,7 +168,7 @@ func (s *Sender) BadgeCountForUser(userID string) int {
 		slog.Warn("push: count unread mentions", "user_id", userID, "error", err)
 	}
 
-	hasUnread, err := s.hasUnread(userID)
+	hasUnread, err := s.hasUnread(ctx, userID)
 	if err != nil {
 		slog.Warn("push: count unread rooms", "user_id", userID, "error", err)
 		return 0
@@ -178,8 +179,8 @@ func (s *Sender) BadgeCountForUser(userID string) int {
 	return 0
 }
 
-func (s *Sender) hasUnread(userID string) (bool, error) {
-	rooms, err := s.rooms.List()
+func (s *Sender) hasUnread(ctx context.Context, userID string) (bool, error) {
+	rooms, err := s.rooms.List(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -189,7 +190,7 @@ func (s *Sender) hasUnread(userID string) (bool, error) {
 			roomIDs = append(roomIDs, room.ID)
 		}
 	}
-	dmRooms, err := s.conversations.ListForUser(userID)
+	dmRooms, err := s.conversations.ListForUser(ctx, userID)
 	if err != nil {
 		return false, err
 	}
@@ -200,11 +201,11 @@ func (s *Sender) hasUnread(userID string) (bool, error) {
 		return false, nil
 	}
 
-	positions, err := s.readPositions.List(userID)
+	positions, err := s.readPositions.List(ctx, userID)
 	if err != nil {
 		return false, err
 	}
-	latestIDs, err := s.messages.LatestIDs(roomIDs)
+	latestIDs, err := s.messages.LatestIDs(ctx, roomIDs)
 	if err != nil {
 		return false, err
 	}
@@ -244,7 +245,7 @@ func (s *Sender) sendWebPush(sub store.PushSubscription, data []byte) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound {
-		_ = s.subscriptions.Delete(sub.Endpoint)
+		_ = s.subscriptions.Delete(context.Background(), sub.Endpoint)
 	}
 }
 
@@ -280,7 +281,7 @@ func (s *Sender) sendAPNS(sub store.PushSubscription, payload Payload, badge int
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	reason := apnsErrorReason(body)
 	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusGone {
-		_ = s.subscriptions.DeleteAPNS(sub.DeviceToken, sub.APNSEnvironment)
+		_ = s.subscriptions.DeleteAPNS(context.Background(), sub.DeviceToken, sub.APNSEnvironment)
 	}
 	if reason == "ExpiredProviderToken" || reason == "InvalidProviderToken" {
 		s.invalidateAPNSToken()

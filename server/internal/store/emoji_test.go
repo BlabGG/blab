@@ -6,7 +6,7 @@ func TestEmojiCreateAndList(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewEmojiStore(db, func(key string) string { return "/files/" + key })
 
-	created, err := s.Create("smile", "emojis/smile.png")
+	created, err := s.Create(testCtx, "smile", "emojis/smile.png")
 	if err != nil {
 		t.Fatalf("create emoji: %v", err)
 	}
@@ -17,12 +17,12 @@ func TestEmojiCreateAndList(t *testing.T) {
 		t.Fatalf("want resolved URL, got %s", created.ImageURL)
 	}
 
-	_, err = s.Create("wave", "emojis/wave.png")
+	_, err = s.Create(testCtx, "wave", "emojis/wave.png")
 	if err != nil {
 		t.Fatalf("create second emoji: %v", err)
 	}
 
-	list, err := s.List()
+	list, err := s.List(testCtx)
 	if err != nil {
 		t.Fatalf("list emojis: %v", err)
 	}
@@ -38,10 +38,10 @@ func TestEmojiCreateConflict(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewEmojiStore(db, func(key string) string { return "/files/" + key })
 
-	if _, err := s.Create("smile", "emojis/smile.png"); err != nil {
+	if _, err := s.Create(testCtx, "smile", "emojis/smile.png"); err != nil {
 		t.Fatalf("create emoji: %v", err)
 	}
-	if _, err := s.Create("smile", "emojis/other.png"); err != ErrConflict {
+	if _, err := s.Create(testCtx, "smile", "emojis/other.png"); err != ErrConflict {
 		t.Fatalf("want ErrConflict, got %v", err)
 	}
 }
@@ -50,12 +50,12 @@ func TestEmojiGetAndDelete(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewEmojiStore(db, func(key string) string { return "/files/" + key })
 
-	created, err := s.Create("smile", "emojis/smile.png")
+	created, err := s.Create(testCtx, "smile", "emojis/smile.png")
 	if err != nil {
 		t.Fatalf("create emoji: %v", err)
 	}
 
-	got, err := s.Get(created.ID)
+	got, err := s.Get(testCtx, created.ID)
 	if err != nil {
 		t.Fatalf("get emoji: %v", err)
 	}
@@ -63,10 +63,10 @@ func TestEmojiGetAndDelete(t *testing.T) {
 		t.Fatalf("want smile, got %s", got.Name)
 	}
 
-	if err := s.Delete(created.ID); err != nil {
+	if err := s.Delete(testCtx, created.ID); err != nil {
 		t.Fatalf("delete emoji: %v", err)
 	}
-	if _, err := s.Get(created.ID); err != ErrNotFound {
+	if _, err := s.Get(testCtx, created.ID); err != ErrNotFound {
 		t.Fatalf("want ErrNotFound after delete, got %v", err)
 	}
 }

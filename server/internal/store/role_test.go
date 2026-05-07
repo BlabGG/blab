@@ -17,7 +17,7 @@ func TestRoleCreate(t *testing.T) {
 		ManageMessages:       false,
 		ManageEmojis:         true,
 	}
-	role, err := s.Create("Admin", "#ff0000", "⭐", 0, true, false, perms)
+	role, err := s.Create(testCtx, "Admin", "#ff0000", "⭐", 0, true, false, perms)
 	if err != nil {
 		t.Fatalf("create role: %v", err)
 	}
@@ -57,8 +57,8 @@ func TestRoleGet(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	created, _ := s.Create("Moderator", "#00ff00", "", 1, false, true, model.RolePermissions{ManageMessages: true})
-	got, err := s.Get(created.ID)
+	created, _ := s.Create(testCtx, "Moderator", "#00ff00", "", 1, false, true, model.RolePermissions{ManageMessages: true})
+	got, err := s.Get(testCtx, created.ID)
 	if err != nil {
 		t.Fatalf("get role: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestRoleGetNotFound(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	_, err := s.Get("role_nonexistent")
+	_, err := s.Get(testCtx, "role_nonexistent")
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
@@ -87,10 +87,10 @@ func TestRoleList(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	s.Create("B", "", "", 1, false, false, model.RolePermissions{})
-	s.Create("A", "", "", 0, false, false, model.RolePermissions{})
+	s.Create(testCtx, "B", "", "", 1, false, false, model.RolePermissions{})
+	s.Create(testCtx, "A", "", "", 0, false, false, model.RolePermissions{})
 
-	roles, err := s.List()
+	roles, err := s.List(testCtx)
 	if err != nil {
 		t.Fatalf("list roles: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestRoleListEmpty(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	roles, err := s.List()
+	roles, err := s.List(testCtx)
 	if err != nil {
 		t.Fatalf("list empty: %v", err)
 	}
@@ -123,16 +123,16 @@ func TestRoleUpdate(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	role, _ := s.Create("Old Name", "#000", "", 0, false, false, model.RolePermissions{})
+	role, _ := s.Create(testCtx, "Old Name", "#000", "", 0, false, false, model.RolePermissions{})
 	role.Name = "New Name"
 	role.Color = "#fff"
 	role.Permissions.ManageRoles = true
 
-	if err := s.Update(role); err != nil {
+	if err := s.Update(testCtx, role); err != nil {
 		t.Fatalf("update role: %v", err)
 	}
 
-	got, _ := s.Get(role.ID)
+	got, _ := s.Get(testCtx, role.ID)
 	if got.Name != "New Name" {
 		t.Errorf("want name New Name, got %s", got.Name)
 	}
@@ -148,11 +148,11 @@ func TestRoleDelete(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	role, _ := s.Create("ToDelete", "", "", 0, false, false, model.RolePermissions{})
-	if err := s.Delete(role.ID); err != nil {
+	role, _ := s.Create(testCtx, "ToDelete", "", "", 0, false, false, model.RolePermissions{})
+	if err := s.Delete(testCtx, role.ID); err != nil {
 		t.Fatalf("delete role: %v", err)
 	}
-	_, err := s.Get(role.ID)
+	_, err := s.Get(testCtx, role.ID)
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound after delete, got %v", err)
 	}
@@ -162,7 +162,7 @@ func TestRoleDeleteNotFound(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	err := s.Delete("role_nonexistent")
+	err := s.Delete(testCtx, "role_nonexistent")
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
@@ -181,7 +181,7 @@ func TestRoleDeleteSystemRoleForbidden(t *testing.T) {
 		 VALUES ('role_sys', 'Super Admin', 1, 1, 1, 1, 1, 1)`,
 	)
 
-	err := s.Delete("role_sys")
+	err := s.Delete(testCtx, "role_sys")
 	if err == nil {
 		t.Fatal("expected error deleting system role, got nil")
 	}
@@ -194,14 +194,14 @@ func TestRoleReorder(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	r1, _ := s.Create("A", "", "", 0, false, false, model.RolePermissions{})
-	r2, _ := s.Create("B", "", "", 1, false, false, model.RolePermissions{})
+	r1, _ := s.Create(testCtx, "A", "", "", 0, false, false, model.RolePermissions{})
+	r2, _ := s.Create(testCtx, "B", "", "", 1, false, false, model.RolePermissions{})
 
-	if err := s.Reorder([]string{r2.ID, r1.ID}); err != nil {
+	if err := s.Reorder(testCtx, []string{r2.ID, r1.ID}); err != nil {
 		t.Fatalf("reorder: %v", err)
 	}
 
-	roles, _ := s.List()
+	roles, _ := s.List(testCtx)
 	if roles[0].ID != r2.ID {
 		t.Errorf("want first %s, got %s", r2.ID, roles[0].ID)
 	}
@@ -218,14 +218,14 @@ func TestRoleMemberAddAndList(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u1, _ := us.Create("alice", "hash")
-	u2, _ := us.Create("bob", "hash")
-	role, _ := rs.Create("Testers", "", "", 0, false, false, model.RolePermissions{})
+	u1, _ := us.Create(testCtx, "alice", "hash")
+	u2, _ := us.Create(testCtx, "bob", "hash")
+	role, _ := rs.Create(testCtx, "Testers", "", "", 0, false, false, model.RolePermissions{})
 
-	rs.AddMember(role.ID, u1.ID)
-	rs.AddMember(role.ID, u2.ID)
+	rs.AddMember(testCtx, role.ID, u1.ID)
+	rs.AddMember(testCtx, role.ID, u2.ID)
 
-	members, err := rs.GetMembers(role.ID)
+	members, err := rs.GetMembers(testCtx, role.ID)
 	if err != nil {
 		t.Fatalf("get members: %v", err)
 	}
@@ -239,13 +239,13 @@ func TestRoleMemberAddIdempotent(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u, _ := us.Create("alice", "hash")
-	role, _ := rs.Create("Dup", "", "", 0, false, false, model.RolePermissions{})
+	u, _ := us.Create(testCtx, "alice", "hash")
+	role, _ := rs.Create(testCtx, "Dup", "", "", 0, false, false, model.RolePermissions{})
 
-	rs.AddMember(role.ID, u.ID)
-	rs.AddMember(role.ID, u.ID) // should not error
+	rs.AddMember(testCtx, role.ID, u.ID)
+	rs.AddMember(testCtx, role.ID, u.ID) // should not error
 
-	members, _ := rs.GetMembers(role.ID)
+	members, _ := rs.GetMembers(testCtx, role.ID)
 	if len(members) != 1 {
 		t.Errorf("want 1 member after duplicate add, got %d", len(members))
 	}
@@ -256,15 +256,15 @@ func TestRoleMemberRemove(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u, _ := us.Create("alice", "hash")
-	role, _ := rs.Create("Rm", "", "", 0, false, false, model.RolePermissions{})
-	rs.AddMember(role.ID, u.ID)
+	u, _ := us.Create(testCtx, "alice", "hash")
+	role, _ := rs.Create(testCtx, "Rm", "", "", 0, false, false, model.RolePermissions{})
+	rs.AddMember(testCtx, role.ID, u.ID)
 
-	if err := rs.RemoveMember(role.ID, u.ID); err != nil {
+	if err := rs.RemoveMember(testCtx, role.ID, u.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
 
-	members, _ := rs.GetMembers(role.ID)
+	members, _ := rs.GetMembers(testCtx, role.ID)
 	if len(members) != 0 {
 		t.Errorf("want 0 members after remove, got %d", len(members))
 	}
@@ -274,8 +274,8 @@ func TestRoleMemberRemoveNotFound(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewRoleStore(db)
 
-	rs.Create("Empty", "", "", 0, false, false, model.RolePermissions{})
-	err := rs.RemoveMember("role_1", "user_nonexistent")
+	rs.Create(testCtx, "Empty", "", "", 0, false, false, model.RolePermissions{})
+	err := rs.RemoveMember(testCtx, "role_1", "user_nonexistent")
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
@@ -286,13 +286,13 @@ func TestGetRolesForUser(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u, _ := us.Create("alice", "hash")
-	r1, _ := rs.Create("Admin", "#ff0000", "⭐", 0, true, false, model.RolePermissions{ManageChannels: true})
-	r2, _ := rs.Create("Mod", "#00ff00", "", 1, false, true, model.RolePermissions{ManageMessages: true})
-	rs.AddMember(r1.ID, u.ID)
-	rs.AddMember(r2.ID, u.ID)
+	u, _ := us.Create(testCtx, "alice", "hash")
+	r1, _ := rs.Create(testCtx, "Admin", "#ff0000", "⭐", 0, true, false, model.RolePermissions{ManageChannels: true})
+	r2, _ := rs.Create(testCtx, "Mod", "#00ff00", "", 1, false, true, model.RolePermissions{ManageMessages: true})
+	rs.AddMember(testCtx, r1.ID, u.ID)
+	rs.AddMember(testCtx, r2.ID, u.ID)
 
-	roles, err := rs.GetRolesForUser(u.ID)
+	roles, err := rs.GetRolesForUser(testCtx, u.ID)
 	if err != nil {
 		t.Fatalf("get roles for user: %v", err)
 	}
@@ -312,12 +312,12 @@ func TestGetRolesForUsers(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u1, _ := us.Create("alice", "hash")
-	u2, _ := us.Create("bob", "hash")
-	role, _ := rs.Create("Team", "", "", 0, false, false, model.RolePermissions{})
-	rs.AddMember(role.ID, u1.ID)
+	u1, _ := us.Create(testCtx, "alice", "hash")
+	u2, _ := us.Create(testCtx, "bob", "hash")
+	role, _ := rs.Create(testCtx, "Team", "", "", 0, false, false, model.RolePermissions{})
+	rs.AddMember(testCtx, role.ID, u1.ID)
 
-	result, err := rs.GetRolesForUsers([]string{u1.ID, u2.ID})
+	result, err := rs.GetRolesForUsers(testCtx, []string{u1.ID, u2.ID})
 	if err != nil {
 		t.Fatalf("get roles for users: %v", err)
 	}
@@ -333,7 +333,7 @@ func TestGetRolesForUsersEmpty(t *testing.T) {
 	db := setupTestDB(t)
 	rs := NewRoleStore(db)
 
-	result, err := rs.GetRolesForUsers([]string{})
+	result, err := rs.GetRolesForUsers(testCtx, []string{})
 	if err != nil {
 		t.Fatalf("get roles for empty users: %v", err)
 	}
@@ -347,15 +347,15 @@ func TestUserHasPermission(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u, _ := us.Create("permuser", "hash")
-	role, _ := rs.Create("Mod", "", "", 0, false, false, model.RolePermissions{
+	u, _ := us.Create(testCtx, "permuser", "hash")
+	role, _ := rs.Create(testCtx, "Mod", "", "", 0, false, false, model.RolePermissions{
 		ManageChannels: false,
 		ManageMessages: true,
 		ManageEmojis:   true,
 	})
-	rs.AddMember(role.ID, u.ID)
+	rs.AddMember(testCtx, role.ID, u.ID)
 
-	has, err := rs.UserHasPermission(u.ID, "manage_messages")
+	has, err := rs.UserHasPermission(testCtx, u.ID, "manage_messages")
 	if err != nil {
 		t.Fatalf("check permission: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestUserHasPermission(t *testing.T) {
 		t.Error("want manage_messages true")
 	}
 
-	has, err = rs.UserHasPermission(u.ID, "manage_channels")
+	has, err = rs.UserHasPermission(testCtx, u.ID, "manage_channels")
 	if err != nil {
 		t.Fatalf("check permission: %v", err)
 	}
@@ -371,7 +371,7 @@ func TestUserHasPermission(t *testing.T) {
 		t.Error("want manage_channels false")
 	}
 
-	has, err = rs.UserHasPermission(u.ID, "manage_emojis")
+	has, err = rs.UserHasPermission(testCtx, u.ID, "manage_emojis")
 	if err != nil {
 		t.Fatalf("check permission: %v", err)
 	}
@@ -385,9 +385,9 @@ func TestUserHasPermissionNoRoles(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u, _ := us.Create("noroles", "hash")
+	u, _ := us.Create(testCtx, "noroles", "hash")
 
-	has, _ := rs.UserHasPermission(u.ID, "manage_roles")
+	has, _ := rs.UserHasPermission(testCtx, u.ID, "manage_roles")
 	if has {
 		t.Error("want false for user with no roles")
 	}
@@ -398,19 +398,19 @@ func TestMemberCount(t *testing.T) {
 	rs := NewRoleStore(db)
 	us := NewUserStore(db, func(k string) string { return "/" + k })
 
-	u1, _ := us.Create("a", "h")
-	u2, _ := us.Create("b", "h")
-	role, _ := rs.Create("Counted", "", "", 0, false, false, model.RolePermissions{})
+	u1, _ := us.Create(testCtx, "a", "h")
+	u2, _ := us.Create(testCtx, "b", "h")
+	role, _ := rs.Create(testCtx, "Counted", "", "", 0, false, false, model.RolePermissions{})
 
-	count, _ := rs.MemberCount(role.ID)
+	count, _ := rs.MemberCount(testCtx, role.ID)
 	if count != 0 {
 		t.Errorf("want 0, got %d", count)
 	}
 
-	rs.AddMember(role.ID, u1.ID)
-	rs.AddMember(role.ID, u2.ID)
+	rs.AddMember(testCtx, role.ID, u1.ID)
+	rs.AddMember(testCtx, role.ID, u2.ID)
 
-	count, _ = rs.MemberCount(role.ID)
+	count, _ = rs.MemberCount(testCtx, role.ID)
 	if count != 2 {
 		t.Errorf("want 2, got %d", count)
 	}
@@ -420,9 +420,9 @@ func TestGetByName(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	s.Create("Admin", "#ff0000", "", 0, false, false, model.RolePermissions{ManageRoles: true})
+	s.Create(testCtx, "Admin", "#ff0000", "", 0, false, false, model.RolePermissions{ManageRoles: true})
 
-	role, err := s.GetByName("Admin")
+	role, err := s.GetByName(testCtx, "Admin")
 	if err != nil {
 		t.Fatalf("get by name: %v", err)
 	}
@@ -438,7 +438,7 @@ func TestGetByNameNotFound(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewRoleStore(db)
 
-	_, err := s.GetByName("Nonexistent")
+	_, err := s.GetByName(testCtx, "Nonexistent")
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
@@ -454,10 +454,10 @@ func TestGetRolesForUserIncludesEveryone(t *testing.T) {
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
 		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
 
-	u, _ := us.Create("alice", "hash")
+	u, _ := us.Create(testCtx, "alice", "hash")
 
 	// User has no explicit roles
-	roles, err := rs.GetRolesForUser(u.ID)
+	roles, err := rs.GetRolesForUser(testCtx, u.ID)
 	if err != nil {
 		t.Fatalf("get roles for user: %v", err)
 	}
@@ -479,10 +479,10 @@ func TestUserHasPermissionViaEveryone(t *testing.T) {
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
 		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 1)`)
 
-	u, _ := us.Create("bob", "hash")
+	u, _ := us.Create(testCtx, "bob", "hash")
 
 	// User has no explicit roles, but everyone role grants manage_messages
-	has, err := rs.UserHasPermission(u.ID, "manage_messages")
+	has, err := rs.UserHasPermission(testCtx, u.ID, "manage_messages")
 	if err != nil {
 		t.Fatalf("check permission: %v", err)
 	}
@@ -491,7 +491,7 @@ func TestUserHasPermissionViaEveryone(t *testing.T) {
 	}
 
 	// manage_channels is not granted
-	has, err = rs.UserHasPermission(u.ID, "manage_channels")
+	has, err = rs.UserHasPermission(testCtx, u.ID, "manage_channels")
 	if err != nil {
 		t.Fatalf("check permission: %v", err)
 	}
@@ -509,9 +509,9 @@ func TestAddMemberToEveryoneRoleFails(t *testing.T) {
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
 		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
 
-	u, _ := us.Create("carol", "hash")
+	u, _ := us.Create(testCtx, "carol", "hash")
 
-	err := rs.AddMember("role_everyone", u.ID)
+	err := rs.AddMember(testCtx, "role_everyone", u.ID)
 	if err == nil {
 		t.Fatal("expected error adding member to everyone role, got nil")
 	}
@@ -529,9 +529,9 @@ func TestRemoveMemberFromEveryoneRoleFails(t *testing.T) {
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
 		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
 
-	u, _ := us.Create("dave", "hash")
+	u, _ := us.Create(testCtx, "dave", "hash")
 
-	err := rs.RemoveMember("role_everyone", u.ID)
+	err := rs.RemoveMember(testCtx, "role_everyone", u.ID)
 	if err == nil {
 		t.Fatal("expected error removing member from everyone role, got nil")
 	}
@@ -548,7 +548,7 @@ func TestEveryoneRoleCannotBeDeleted(t *testing.T) {
 		perm_manage_channels, perm_manage_server_settings, perm_manage_roles, perm_manage_messages)
 		VALUES ('role_everyone', 'Everyone', '', '', 999, 0, 0, 1, 1, 0, 0, 0, 0)`)
 
-	err := rs.Delete("role_everyone")
+	err := rs.Delete(testCtx, "role_everyone")
 	if err == nil {
 		t.Fatal("expected error deleting everyone role, got nil")
 	}

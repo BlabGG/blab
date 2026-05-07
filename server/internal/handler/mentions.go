@@ -22,7 +22,7 @@ func (h *MentionHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	counts, err := h.mentions.CountUnreadByRoom(user.ID)
+	counts, err := h.mentions.CountUnreadByRoom(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get mention counts")
 		return

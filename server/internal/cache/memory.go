@@ -1,8 +1,11 @@
 package cache
 
 import (
+	"context"
 	"sync"
 	"time"
+
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 type memoryEntry struct {
@@ -28,7 +31,10 @@ func NewMemory(maxEntries int) *Memory {
 	return m
 }
 
-func (m *Memory) Get(key string) ([]byte, bool) {
+func (m *Memory) Get(ctx context.Context, key string) ([]byte, bool) {
+	_, span := observability.StartSpan(ctx, "cache.get", "memory GET")
+	defer observability.FinishSpan(span, nil)
+
 	m.mu.RLock()
 	entry, ok := m.entries[key]
 	m.mu.RUnlock()
@@ -38,7 +44,10 @@ func (m *Memory) Get(key string) ([]byte, bool) {
 	return entry.data, true
 }
 
-func (m *Memory) Set(key string, value []byte, ttl time.Duration) {
+func (m *Memory) Set(ctx context.Context, key string, value []byte, ttl time.Duration) {
+	_, span := observability.StartSpan(ctx, "cache.set", "memory SET")
+	defer observability.FinishSpan(span, nil)
+
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.entries) >= m.maxEntries {

@@ -1,16 +1,19 @@
 package store
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type volumePrefsStore struct{ d *DB }
 
 func NewVolumePrefsStore(d *DB) VolumePrefsStore { return &volumePrefsStore{d: d} }
 
-func (s *volumePrefsStore) Set(userID, targetUsername string, volume int) error {
+func (s *volumePrefsStore) Set(ctx context.Context, userID, targetUsername string, volume int) error {
 	if volume == 100 {
 		filt, args := s.d.serverFilter()
 		args = append(args, userID, targetUsername)
-		_, err := s.d.Exec("DELETE FROM volume_prefs WHERE "+filt+"user_id = ? AND target_username = ?", args...)
+		_, err := s.d.ExecContext(ctx, "DELETE FROM volume_prefs WHERE "+filt+"user_id = ? AND target_username = ?", args...)
 		if err != nil {
 			return fmt.Errorf("delete volume pref: %w", err)
 		}
@@ -18,17 +21,17 @@ func (s *volumePrefsStore) Set(userID, targetUsername string, volume int) error 
 	}
 	query := "INSERT INTO volume_prefs (server_id, user_id, target_username, volume) VALUES (?, ?, ?, ?) " +
 		s.d.upsert([]string{"user_id", "target_username"}, []string{"volume"})
-	_, err := s.d.Exec(query, s.d.ServerID, userID, targetUsername, volume)
+	_, err := s.d.ExecContext(ctx, query, s.d.ServerID, userID, targetUsername, volume)
 	if err != nil {
 		return fmt.Errorf("upsert volume pref: %w", err)
 	}
 	return nil
 }
 
-func (s *volumePrefsStore) List(userID string) ([]VolumePref, error) {
+func (s *volumePrefsStore) List(ctx context.Context, userID string) ([]VolumePref, error) {
 	filt, args := s.d.serverFilter()
 	args = append(args, userID)
-	rows, err := s.d.Query("SELECT target_username, volume FROM volume_prefs WHERE "+filt+"user_id = ?", args...)
+	rows, err := s.d.QueryContext(ctx, "SELECT target_username, volume FROM volume_prefs WHERE "+filt+"user_id = ?", args...)
 	if err != nil {
 		return nil, fmt.Errorf("query volume prefs: %w", err)
 	}

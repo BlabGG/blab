@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -23,8 +24,8 @@ func NewCategoryHandler(s store.CategoryStore, rooms store.RoomStore, roles stor
 	return &CategoryHandler{store: s, rooms: rooms, roles: roles, globalHub: g}
 }
 
-func (h *CategoryHandler) requirePermission(w http.ResponseWriter, userID, permission string) bool {
-	has, err := h.roles.UserHasPermission(userID, permission)
+func (h *CategoryHandler) requirePermission(ctx context.Context, w http.ResponseWriter, userID, permission string) bool {
+	has, err := h.roles.UserHasPermission(ctx, userID, permission)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return false
@@ -37,7 +38,7 @@ func (h *CategoryHandler) requirePermission(w http.ResponseWriter, userID, permi
 }
 
 func (h *CategoryHandler) List(w http.ResponseWriter, r *http.Request) {
-	categories, err := h.store.List()
+	categories, err := h.store.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list categories")
 		return
@@ -51,7 +52,7 @@ func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -63,7 +64,7 @@ func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category, err := h.store.Create(req.Name)
+	category, err := h.store.Create(r.Context(), req.Name)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create category")
 		return
@@ -78,7 +79,7 @@ func (h *CategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -91,7 +92,7 @@ func (h *CategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category, err := h.store.Update(id, req.Name)
+	category, err := h.store.Update(r.Context(), id, req.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "category not found")
 		return
@@ -110,12 +111,12 @@ func (h *CategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
 	id := chi.URLParam(r, "categoryID")
-	err := h.store.Delete(id)
+	err := h.store.Delete(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "category not found")
 		return
@@ -134,7 +135,7 @@ func (h *CategoryHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -145,7 +146,7 @@ func (h *CategoryHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "categoryIDs is required")
 		return
 	}
-	if err := h.store.Reorder(req.CategoryIDs); err != nil {
+	if err := h.store.Reorder(r.Context(), req.CategoryIDs); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to reorder categories")
 		return
 	}

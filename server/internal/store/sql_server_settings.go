@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/dlett/blab/server/internal/model"
@@ -19,11 +20,11 @@ func NewServerSettingsStore(d *DB, resolveURL ...func(string) string) ServerSett
 	return &serverSettingsStore{d: d, resolveURL: resolver}
 }
 
-func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
+func (s *serverSettingsStore) Get(ctx context.Context) (*model.ServerSettings, error) {
 	var settings model.ServerSettings
 	var bannerPath string
 	var iconPath string
-	err := s.d.QueryRow(
+	err := s.d.QueryRowContext(ctx,
 		"SELECT server_name, system_channel_id, server_banner_path, server_icon_path FROM server_settings WHERE server_id = ?",
 		s.d.ServerID,
 	).Scan(&settings.ServerName, &settings.SystemChannelID, &bannerPath, &iconPath)
@@ -41,8 +42,8 @@ func (s *serverSettingsStore) Get() (*model.ServerSettings, error) {
 	return &settings, nil
 }
 
-func (s *serverSettingsStore) Update(settings *model.ServerSettings) error {
-	_, err := s.d.Exec(
+func (s *serverSettingsStore) Update(ctx context.Context, settings *model.ServerSettings) error {
+	_, err := s.d.ExecContext(ctx,
 		"UPDATE server_settings SET server_name = ?, system_channel_id = ? WHERE server_id = ?",
 		settings.ServerName, settings.SystemChannelID, s.d.ServerID,
 	)
@@ -52,8 +53,8 @@ func (s *serverSettingsStore) Update(settings *model.ServerSettings) error {
 	return nil
 }
 
-func (s *serverSettingsStore) SetServerBannerPath(path string) error {
-	_, err := s.d.Exec(
+func (s *serverSettingsStore) SetServerBannerPath(ctx context.Context, path string) error {
+	_, err := s.d.ExecContext(ctx,
 		"UPDATE server_settings SET server_banner_path = ? WHERE server_id = ?",
 		path, s.d.ServerID,
 	)
@@ -63,8 +64,8 @@ func (s *serverSettingsStore) SetServerBannerPath(path string) error {
 	return nil
 }
 
-func (s *serverSettingsStore) SetServerIconPath(path string) error {
-	_, err := s.d.Exec(
+func (s *serverSettingsStore) SetServerIconPath(ctx context.Context, path string) error {
+	_, err := s.d.ExecContext(ctx,
 		"UPDATE server_settings SET server_icon_path = ? WHERE server_id = ?",
 		path, s.d.ServerID,
 	)

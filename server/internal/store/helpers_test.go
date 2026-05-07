@@ -1,11 +1,14 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
 )
+
+var testCtx = context.Background()
 
 const testSchema = `
 CREATE TABLE rooms (

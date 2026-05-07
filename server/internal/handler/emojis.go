@@ -39,8 +39,8 @@ func NewEmojiHandler(emojis store.EmojiStore, roles store.RoleStore, storage sto
 	return &EmojiHandler{emojis: emojis, roles: roles, storage: storage, globalHub: globalHub}
 }
 
-func (h *EmojiHandler) List(w http.ResponseWriter, _ *http.Request) {
-	emojis, err := h.emojis.List()
+func (h *EmojiHandler) List(w http.ResponseWriter, r *http.Request) {
+	emojis, err := h.emojis.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list emojis")
 		return
@@ -54,7 +54,7 @@ func (h *EmojiHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	has, err := h.roles.UserHasPermission(user.ID, "manage_emojis")
+	has, err := h.roles.UserHasPermission(r.Context(), user.ID, "manage_emojis")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -144,7 +144,7 @@ func (h *EmojiHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		key = variantSet.DefaultKey
 	}
 
-	emoji, err := h.emojis.Create(name, key)
+	emoji, err := h.emojis.Create(r.Context(), name, key)
 	if err != nil {
 		deleteImageFamily(r.Context(), h.storage, key)
 		if err == store.ErrConflict {
@@ -165,7 +165,7 @@ func (h *EmojiHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	has, err := h.roles.UserHasPermission(user.ID, "manage_emojis")
+	has, err := h.roles.UserHasPermission(r.Context(), user.ID, "manage_emojis")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -176,7 +176,7 @@ func (h *EmojiHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := chi.URLParam(r, "emojiID")
-	existing, err := h.emojis.Get(id)
+	existing, err := h.emojis.Get(r.Context(), id)
 	if err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "emoji not found")
@@ -186,7 +186,7 @@ func (h *EmojiHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.emojis.Delete(id); err != nil {
+	if err := h.emojis.Delete(r.Context(), id); err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "emoji not found")
 			return

@@ -6,14 +6,14 @@ func TestReadPositionSetOnlyAdvances(t *testing.T) {
 	db := setupTestDB(t)
 	store := NewReadPositionStore(db)
 
-	if err := store.Set("user_1", "room_1", "msg_10", 10); err != nil {
+	if err := store.Set(testCtx, "user_1", "room_1", "msg_10", 10); err != nil {
 		t.Fatalf("set initial read position: %v", err)
 	}
-	if err := store.Set("user_1", "room_1", "msg_5", 5); err != nil {
+	if err := store.Set(testCtx, "user_1", "room_1", "msg_5", 5); err != nil {
 		t.Fatalf("set older read position: %v", err)
 	}
 
-	positions, err := store.List("user_1")
+	positions, err := store.List(testCtx, "user_1")
 	if err != nil {
 		t.Fatalf("list read positions: %v", err)
 	}
@@ -24,11 +24,11 @@ func TestReadPositionSetOnlyAdvances(t *testing.T) {
 		t.Fatalf("expected stale write to be ignored, got %q", positions[0].LastReadMsgID)
 	}
 
-	if err := store.Set("user_1", "room_1", "msg_12", 12); err != nil {
+	if err := store.Set(testCtx, "user_1", "room_1", "msg_12", 12); err != nil {
 		t.Fatalf("set newer read position: %v", err)
 	}
 
-	positions, err = store.List("user_1")
+	positions, err = store.List(testCtx, "user_1")
 	if err != nil {
 		t.Fatalf("list read positions after advance: %v", err)
 	}
@@ -43,18 +43,18 @@ func TestReadPositionKeyIncludesServerID(t *testing.T) {
 	serverTwoDB := &DB{DB: db.DB, Dialect: db.Dialect, ServerID: 2}
 	serverTwo := NewReadPositionStore(serverTwoDB)
 
-	if err := serverOne.Set("user_1", "room_1", "msg_10", 10); err != nil {
+	if err := serverOne.Set(testCtx, "user_1", "room_1", "msg_10", 10); err != nil {
 		t.Fatalf("set server one read position: %v", err)
 	}
-	if err := serverTwo.Set("user_1", "room_1", "msg_20", 20); err != nil {
+	if err := serverTwo.Set(testCtx, "user_1", "room_1", "msg_20", 20); err != nil {
 		t.Fatalf("set server two read position: %v", err)
 	}
 
-	serverOnePositions, err := serverOne.List("user_1")
+	serverOnePositions, err := serverOne.List(testCtx, "user_1")
 	if err != nil {
 		t.Fatalf("list server one read positions: %v", err)
 	}
-	serverTwoPositions, err := serverTwo.List("user_1")
+	serverTwoPositions, err := serverTwo.List(testCtx, "user_1")
 	if err != nil {
 		t.Fatalf("list server two read positions: %v", err)
 	}

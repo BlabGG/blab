@@ -17,7 +17,7 @@ func TestCORSPreflightAllowsSentryTraceHeaders(t *testing.T) {
 	req := httptest.NewRequest(http.MethodOptions, "/api/rooms", nil)
 	req.Header.Set("Origin", "https://app.blab.gg")
 	req.Header.Set("Access-Control-Request-Method", http.MethodGet)
-	req.Header.Set("Access-Control-Request-Headers", "authorization, baggage, content-type, sentry-trace")
+	req.Header.Set("Access-Control-Request-Headers", "authorization, baggage, content-type, sentry-trace, traceparent")
 
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, req)
@@ -33,7 +33,7 @@ func TestCORSPreflightAllowsSentryTraceHeaders(t *testing.T) {
 	}
 
 	allowedHeaders := strings.ToLower(res.Header().Get("Access-Control-Allow-Headers"))
-	for _, header := range []string{"authorization", "baggage", "content-type", "sentry-trace"} {
+	for _, header := range []string{"authorization", "baggage", "content-type", "sentry-trace", "traceparent"} {
 		if !strings.Contains(allowedHeaders, header) {
 			t.Fatalf("Access-Control-Allow-Headers = %q, want it to include %q", allowedHeaders, header)
 		}

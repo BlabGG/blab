@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -29,7 +30,7 @@ func NewRoomHandler(s store.RoomStore, us store.UserStore, roles store.RoleStore
 }
 
 func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
-	rooms, err := h.store.List()
+	rooms, err := h.store.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list rooms")
 		return
@@ -37,8 +38,8 @@ func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rooms)
 }
 
-func (h *RoomHandler) requirePermission(w http.ResponseWriter, userID, permission string) bool {
-	has, err := h.roles.UserHasPermission(userID, permission)
+func (h *RoomHandler) requirePermission(ctx context.Context, w http.ResponseWriter, userID, permission string) bool {
+	has, err := h.roles.UserHasPermission(ctx, userID, permission)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return false
@@ -56,7 +57,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -86,7 +87,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	room, err := h.store.Create(req.Name, req.Type, req.CategoryID)
+	room, err := h.store.Create(r.Context(), req.Name, req.Type, req.CategoryID)
 	if err != nil {
 		slog.Error("store create room", "name", req.Name, "type", req.Type, "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to create room: "+err.Error())
@@ -98,7 +99,7 @@ func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
-	room, err := h.store.Get(id)
+	room, err := h.store.Get(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -116,7 +117,7 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -130,7 +131,7 @@ func (h *RoomHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	room, err := h.store.Update(id, req.Name, req.AudioQuality, req.CategoryID)
+	room, err := h.store.Update(r.Context(), id, req.Name, req.AudioQuality, req.CategoryID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -149,12 +150,12 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
 	id := chi.URLParam(r, "roomID")
-	room, err := h.store.Get(id)
+	room, err := h.store.Get(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -168,7 +169,7 @@ func (h *RoomHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		_ = h.lk.DeleteRoom(r.Context(), room.Name)
 	}
 
-	if err := h.store.Delete(id); err != nil {
+	if err := h.store.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "room not found")
 			return
@@ -186,7 +187,7 @@ func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_channels") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_channels") {
 		return
 	}
 
@@ -197,7 +198,7 @@ func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "roomIDs is required")
 		return
 	}
-	if err := h.store.Reorder(req.RoomIDs); err != nil {
+	if err := h.store.Reorder(r.Context(), req.RoomIDs); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to reorder rooms")
 		return
 	}
@@ -207,7 +208,7 @@ func (h *RoomHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoomHandler) ListParticipants(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roomID")
-	room, err := h.store.Get(id)
+	room, err := h.store.Get(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return

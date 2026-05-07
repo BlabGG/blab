@@ -45,7 +45,7 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Check cache
-	if data, ok := h.cache.Get(rawURL); ok {
+	if data, ok := h.cache.Get(r.Context(), rawURL); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(data)
 		return
@@ -66,7 +66,7 @@ func (h *LinkPreviewHandler) GetPreview(w http.ResponseWriter, r *http.Request) 
 
 	// Cache the result
 	if encoded, err := json.Marshal(data); err == nil {
-		h.cache.Set(rawURL, encoded, 1*time.Hour)
+		h.cache.Set(r.Context(), rawURL, encoded, 1*time.Hour)
 	}
 
 	writeJSON(w, http.StatusOK, data)

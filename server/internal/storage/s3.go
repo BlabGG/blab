@@ -8,6 +8,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/dlett/blab/server/pkg/observability"
 )
 
 // S3 stores files in an S3-compatible object store.
@@ -56,21 +58,25 @@ func NewS3(cfg S3Config) *S3 {
 }
 
 func (s *S3) Save(ctx context.Context, key string, data []byte, contentType string) error {
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+	spanCtx, span := observability.StartSpan(ctx, "aws.s3.put_object", "save file")
+	_, err := s.client.PutObject(spanCtx, &s3.PutObjectInput{
 		Bucket:       aws.String(s.bucket),
 		Key:          aws.String(s.keyPrefix + key),
 		Body:         bytes.NewReader(data),
 		ContentType:  aws.String(contentType),
 		CacheControl: aws.String(CacheControlForKey(key)),
 	})
+	observability.FinishSpan(span, err)
 	return err
 }
 
 func (s *S3) Delete(ctx context.Context, key string) error {
-	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+	spanCtx, span := observability.StartSpan(ctx, "aws.s3.delete_object", "delete file")
+	_, err := s.client.DeleteObject(spanCtx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(s.keyPrefix + key),
 	})
+	observability.FinishSpan(span, err)
 	return err
 }
 

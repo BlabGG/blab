@@ -10,10 +10,10 @@ func TestMessageCreate(t *testing.T) {
 	ms := NewMessageStore(db)
 	rs := NewRoomStore(db)
 
-	u, _ := us.Create("msguser", "hash")
-	room, _ := rs.Create("general", "text", "")
+	u, _ := us.Create(testCtx, "msguser", "hash")
+	room, _ := rs.Create(testCtx, "general", "text", "")
 
-	msg, err := ms.Create(room.ID, u.ID, "hello world")
+	msg, err := ms.Create(testCtx, room.ID, u.ID, "hello world")
 	if err != nil {
 		t.Fatalf("create message: %v", err)
 	}
@@ -34,16 +34,16 @@ func TestMessageListPagination(t *testing.T) {
 	ms := NewMessageStore(db)
 	rs := NewRoomStore(db)
 
-	u, _ := us.Create("pageuser", "hash")
-	room, _ := rs.Create("chat", "text", "")
+	u, _ := us.Create(testCtx, "pageuser", "hash")
+	room, _ := rs.Create(testCtx, "chat", "text", "")
 
 	// Create 5 messages
 	for i := 0; i < 5; i++ {
-		ms.Create(room.ID, u.ID, "msg content")
+		ms.Create(testCtx, room.ID, u.ID, "msg content")
 	}
 
 	// List without cursor (latest first)
-	msgs, err := ms.List(room.ID, "", 3)
+	msgs, err := ms.List(testCtx, room.ID, "", 3)
 	if err != nil {
 		t.Fatalf("list messages: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestMessageListPagination(t *testing.T) {
 	}
 
 	// List with cursor (before msg_3)
-	msgs2, err := ms.List(room.ID, "msg_3", 10)
+	msgs2, err := ms.List(testCtx, room.ID, "msg_3", 10)
 	if err != nil {
 		t.Fatalf("list with cursor: %v", err)
 	}
@@ -71,11 +71,11 @@ func TestMessageListPaginationSameTimestamp(t *testing.T) {
 	ms := NewMessageStore(db)
 	rs := NewRoomStore(db)
 
-	u, _ := us.Create("sameclock", "hash")
-	room, _ := rs.Create("chat", "text", "")
+	u, _ := us.Create(testCtx, "sameclock", "hash")
+	room, _ := rs.Create(testCtx, "chat", "text", "")
 
 	for i := 0; i < 5; i++ {
-		if _, err := ms.Create(room.ID, u.ID, "msg content"); err != nil {
+		if _, err := ms.Create(testCtx, room.ID, u.ID, "msg content"); err != nil {
 			t.Fatalf("create message %d: %v", i, err)
 		}
 	}
@@ -83,7 +83,7 @@ func TestMessageListPaginationSameTimestamp(t *testing.T) {
 		t.Fatalf("pin timestamps: %v", err)
 	}
 
-	msgs, err := ms.List(room.ID, "msg_3", 10)
+	msgs, err := ms.List(testCtx, room.ID, "msg_3", 10)
 	if err != nil {
 		t.Fatalf("list with cursor: %v", err)
 	}
@@ -101,15 +101,15 @@ func TestMessageLatestIDs(t *testing.T) {
 	ms := NewMessageStore(db)
 	rs := NewRoomStore(db)
 
-	u, _ := us.Create("latestuser", "hash")
-	room1, _ := rs.Create("room1", "text", "")
-	room2, _ := rs.Create("room2", "text", "")
+	u, _ := us.Create(testCtx, "latestuser", "hash")
+	room1, _ := rs.Create(testCtx, "room1", "text", "")
+	room2, _ := rs.Create(testCtx, "room2", "text", "")
 
-	ms.Create(room1.ID, u.ID, "first")
-	ms.Create(room1.ID, u.ID, "second")
-	ms.Create(room2.ID, u.ID, "only")
+	ms.Create(testCtx, room1.ID, u.ID, "first")
+	ms.Create(testCtx, room1.ID, u.ID, "second")
+	ms.Create(testCtx, room2.ID, u.ID, "only")
 
-	latest, err := ms.LatestIDs([]string{room1.ID, room2.ID})
+	latest, err := ms.LatestIDs(testCtx, []string{room1.ID, room2.ID})
 	if err != nil {
 		t.Fatalf("latest ids: %v", err)
 	}
@@ -126,8 +126,8 @@ func TestMessageListEmpty(t *testing.T) {
 	ms := NewMessageStore(db)
 	rs := NewRoomStore(db)
 
-	room, _ := rs.Create("empty", "text", "")
-	msgs, err := ms.List(room.ID, "", 50)
+	room, _ := rs.Create(testCtx, "empty", "text", "")
+	msgs, err := ms.List(testCtx, room.ID, "", 50)
 	if err != nil {
 		t.Fatalf("list empty: %v", err)
 	}

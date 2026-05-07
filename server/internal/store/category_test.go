@@ -8,7 +8,7 @@ func TestCategoryCreate(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	cat, err := s.Create("My Category")
+	cat, err := s.Create(testCtx, "My Category")
 	if err != nil {
 		t.Fatalf("create category: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestCategoryList(t *testing.T) {
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_a', 'Alpha', 1, 0)`)
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_b', 'Beta', 0, 0)`)
 
-	cats, err := s.List()
+	cats, err := s.List(testCtx)
 	if err != nil {
 		t.Fatalf("list categories: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestCategoryListEmpty(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	cats, err := s.List()
+	cats, err := s.List(testCtx)
 	if err != nil {
 		t.Fatalf("list empty: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestCategoryGetNotFound(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	_, err := s.Get("cat_nonexistent")
+	_, err := s.Get(testCtx, "cat_nonexistent")
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound, got %v", err)
 	}
@@ -78,8 +78,8 @@ func TestCategoryUpdate(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	cat, _ := s.Create("Old Name")
-	updated, err := s.Update(cat.ID, "New Name")
+	cat, _ := s.Create(testCtx, "Old Name")
+	updated, err := s.Update(testCtx, cat.ID, "New Name")
 	if err != nil {
 		t.Fatalf("update category: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestCategoryUpdateSystemCategory(t *testing.T) {
 	// Insert a system category (like DMs) - it should still be renameable
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_dm', 'Direct Messages', 2, 1)`)
 
-	updated, err := s.Update("cat_dm", "DMs")
+	updated, err := s.Update(testCtx, "cat_dm", "DMs")
 	if err != nil {
 		t.Fatalf("update system category: %v", err)
 	}
@@ -114,12 +114,12 @@ func TestCategoryDeleteEmpty(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	cat, _ := s.Create("To Delete")
-	err := s.Delete(cat.ID)
+	cat, _ := s.Create(testCtx, "To Delete")
+	err := s.Delete(testCtx, cat.ID)
 	if err != nil {
 		t.Fatalf("delete empty category: %v", err)
 	}
-	_, err = s.Get(cat.ID)
+	_, err = s.Get(testCtx, cat.ID)
 	if err != ErrNotFound {
 		t.Errorf("want ErrNotFound after delete, got %v", err)
 	}
@@ -130,13 +130,13 @@ func TestCategoryDeleteWithRooms(t *testing.T) {
 	s := NewCategoryStore(db)
 	rs := NewRoomStore(db)
 
-	cat, _ := s.Create("Has Rooms")
-	_, err := rs.Create("general", "text", cat.ID)
+	cat, _ := s.Create(testCtx, "Has Rooms")
+	_, err := rs.Create(testCtx, "general", "text", cat.ID)
 	if err != nil {
 		t.Fatalf("create room: %v", err)
 	}
 
-	err = s.Delete(cat.ID)
+	err = s.Delete(testCtx, cat.ID)
 	if err == nil {
 		t.Fatal("expected error deleting category with rooms, got nil")
 	}
@@ -151,7 +151,7 @@ func TestCategoryDeleteSystem(t *testing.T) {
 
 	db.Exec(`INSERT INTO categories (id, name, position, is_system) VALUES ('cat_dm', 'Direct Messages', 2, 1)`)
 
-	err := s.Delete("cat_dm")
+	err := s.Delete(testCtx, "cat_dm")
 	if err == nil {
 		t.Fatal("expected error deleting system category, got nil")
 	}
@@ -164,14 +164,14 @@ func TestCategoryReorder(t *testing.T) {
 	db := setupTestDB(t)
 	s := NewCategoryStore(db)
 
-	c1, _ := s.Create("A")
-	c2, _ := s.Create("B")
+	c1, _ := s.Create(testCtx, "A")
+	c2, _ := s.Create(testCtx, "B")
 
-	if err := s.Reorder([]string{c2.ID, c1.ID}); err != nil {
+	if err := s.Reorder(testCtx, []string{c2.ID, c1.ID}); err != nil {
 		t.Fatalf("reorder: %v", err)
 	}
 
-	cats, _ := s.List()
+	cats, _ := s.List(testCtx)
 	if cats[0].ID != c2.ID {
 		t.Errorf("want first %s, got %s", c2.ID, cats[0].ID)
 	}
@@ -188,9 +188,9 @@ func TestCategoryHasRooms(t *testing.T) {
 	s := NewCategoryStore(db)
 	rs := NewRoomStore(db)
 
-	cat, _ := s.Create("Test")
+	cat, _ := s.Create(testCtx, "Test")
 
-	has, err := s.HasRooms(cat.ID)
+	has, err := s.HasRooms(testCtx, cat.ID)
 	if err != nil {
 		t.Fatalf("has rooms: %v", err)
 	}
@@ -198,9 +198,9 @@ func TestCategoryHasRooms(t *testing.T) {
 		t.Error("want false when no rooms, got true")
 	}
 
-	rs.Create("channel", "text", cat.ID)
+	rs.Create(testCtx, "channel", "text", cat.ID)
 
-	has, err = s.HasRooms(cat.ID)
+	has, err = s.HasRooms(testCtx, cat.ID)
 	if err != nil {
 		t.Fatalf("has rooms after create: %v", err)
 	}
@@ -214,8 +214,8 @@ func TestRoomCreateWithCategory(t *testing.T) {
 	cs := NewCategoryStore(db)
 	rs := NewRoomStore(db)
 
-	cat, _ := cs.Create("Text Channels")
-	room, err := rs.Create("general", "text", cat.ID)
+	cat, _ := cs.Create(testCtx, "Text Channels")
+	room, err := rs.Create(testCtx, "general", "text", cat.ID)
 	if err != nil {
 		t.Fatalf("create room with category: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestRoomCreateWithCategory(t *testing.T) {
 		t.Errorf("want categoryID %s, got %s", cat.ID, room.CategoryID)
 	}
 
-	got, err := rs.Get(room.ID)
+	got, err := rs.Get(testCtx, room.ID)
 	if err != nil {
 		t.Fatalf("get room: %v", err)
 	}
@@ -237,12 +237,12 @@ func TestRoomUpdateCategory(t *testing.T) {
 	cs := NewCategoryStore(db)
 	rs := NewRoomStore(db)
 
-	cat1, _ := cs.Create("Category 1")
-	cat2, _ := cs.Create("Category 2")
+	cat1, _ := cs.Create(testCtx, "Category 1")
+	cat2, _ := cs.Create(testCtx, "Category 2")
 
-	room, _ := rs.Create("general", "text", cat1.ID)
+	room, _ := rs.Create(testCtx, "general", "text", cat1.ID)
 
-	updated, err := rs.Update(room.ID, "general", "", cat2.ID)
+	updated, err := rs.Update(testCtx, room.ID, "general", "", cat2.ID)
 	if err != nil {
 		t.Fatalf("update room category: %v", err)
 	}
@@ -256,11 +256,11 @@ func TestRoomListIncludesCategoryID(t *testing.T) {
 	cs := NewCategoryStore(db)
 	rs := NewRoomStore(db)
 
-	cat, _ := cs.Create("Text Channels")
-	rs.Create("general", "text", cat.ID)
-	rs.Create("announcements", "text", cat.ID)
+	cat, _ := cs.Create(testCtx, "Text Channels")
+	rs.Create(testCtx, "general", "text", cat.ID)
+	rs.Create(testCtx, "announcements", "text", cat.ID)
 
-	rooms, err := rs.List()
+	rooms, err := rs.List(testCtx)
 	if err != nil {
 		t.Fatalf("list rooms: %v", err)
 	}

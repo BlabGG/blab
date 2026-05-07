@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -21,8 +22,8 @@ func NewRoleHandler(roles store.RoleStore, globalHub hub.GlobalBroadcaster) *Rol
 	return &RoleHandler{roles: roles, globalHub: globalHub}
 }
 
-func (h *RoleHandler) requirePermission(w http.ResponseWriter, userID, permission string) bool {
-	has, err := h.roles.UserHasPermission(userID, permission)
+func (h *RoleHandler) requirePermission(ctx context.Context, w http.ResponseWriter, userID, permission string) bool {
+	has, err := h.roles.UserHasPermission(ctx, userID, permission)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return false
@@ -35,7 +36,7 @@ func (h *RoleHandler) requirePermission(w http.ResponseWriter, userID, permissio
 }
 
 func (h *RoleHandler) List(w http.ResponseWriter, r *http.Request) {
-	roles, err := h.roles.List()
+	roles, err := h.roles.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list roles")
 		return
@@ -49,17 +50,17 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
 	var req struct {
-		Name              string               `json:"name"`
-		Color             string               `json:"color"`
-		Icon              string               `json:"icon"`
-		Position          int                  `json:"position"`
-		DisplaySeparately bool                 `json:"displaySeparately"`
-		Mentionable       bool                 `json:"mentionable"`
+		Name              string                `json:"name"`
+		Color             string                `json:"color"`
+		Icon              string                `json:"icon"`
+		Position          int                   `json:"position"`
+		DisplaySeparately bool                  `json:"displaySeparately"`
+		Mentionable       bool                  `json:"mentionable"`
 		Permissions       model.RolePermissions `json:"permissions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
@@ -67,7 +68,7 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	role, err := h.roles.Create(req.Name, req.Color, req.Icon, req.Position, req.DisplaySeparately, req.Mentionable, req.Permissions)
+	role, err := h.roles.Create(r.Context(), req.Name, req.Color, req.Icon, req.Position, req.DisplaySeparately, req.Mentionable, req.Permissions)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create role")
 		return
@@ -79,7 +80,7 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoleHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "roleID")
-	role, err := h.roles.Get(id)
+	role, err := h.roles.Get(r.Context(), id)
 	if err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "role not found")
@@ -97,12 +98,12 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
 	id := chi.URLParam(r, "roleID")
-	existing, err := h.roles.Get(id)
+	existing, err := h.roles.Get(r.Context(), id)
 	if err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "role not found")
@@ -113,12 +114,12 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Name              *string               `json:"name"`
-		Color             *string               `json:"color"`
-		Icon              *string               `json:"icon"`
-		Position          *int                  `json:"position"`
-		DisplaySeparately *bool                 `json:"displaySeparately"`
-		Mentionable       *bool                 `json:"mentionable"`
+		Name              *string                `json:"name"`
+		Color             *string                `json:"color"`
+		Icon              *string                `json:"icon"`
+		Position          *int                   `json:"position"`
+		DisplaySeparately *bool                  `json:"displaySeparately"`
+		Mentionable       *bool                  `json:"mentionable"`
 		Permissions       *model.RolePermissions `json:"permissions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -148,7 +149,7 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		existing.Permissions = *req.Permissions
 	}
 
-	if err := h.roles.Update(existing); err != nil {
+	if err := h.roles.Update(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update role")
 		return
 	}
@@ -163,12 +164,12 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
 	id := chi.URLParam(r, "roleID")
-	if err := h.roles.Delete(id); err != nil {
+	if err := h.roles.Delete(r.Context(), id); err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "role not found")
 			return
@@ -191,7 +192,7 @@ func (h *RoleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
@@ -203,7 +204,7 @@ func (h *RoleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.roles.Reorder(req.RoleIDs); err != nil {
+	if err := h.roles.Reorder(r.Context(), req.RoleIDs); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to reorder roles")
 		return
 	}
@@ -214,7 +215,7 @@ func (h *RoleHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoleHandler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	roleID := chi.URLParam(r, "roleID")
-	members, err := h.roles.GetMembers(roleID)
+	members, err := h.roles.GetMembers(r.Context(), roleID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list members")
 		return
@@ -228,7 +229,7 @@ func (h *RoleHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
@@ -241,7 +242,7 @@ func (h *RoleHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.roles.AddMember(roleID, req.UserID); err != nil {
+	if err := h.roles.AddMember(r.Context(), roleID, req.UserID); err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "role not found")
 			return
@@ -267,7 +268,7 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if !h.requirePermission(w, user.ID, "manage_roles") {
+	if !h.requirePermission(r.Context(), w, user.ID, "manage_roles") {
 		return
 	}
 
@@ -275,7 +276,7 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 	targetUserID := chi.URLParam(r, "userID")
 
 	// Ensure at least one Super Admin remains
-	role, err := h.roles.Get(roleID)
+	role, err := h.roles.Get(r.Context(), roleID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get role")
 		return
@@ -285,7 +286,7 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if role.IsSystem {
-		count, err := h.roles.MemberCount(roleID)
+		count, err := h.roles.MemberCount(r.Context(), roleID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to count members")
 			return
@@ -296,7 +297,7 @@ func (h *RoleHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := h.roles.RemoveMember(roleID, targetUserID); err != nil {
+	if err := h.roles.RemoveMember(r.Context(), roleID, targetUserID); err != nil {
 		if err == store.ErrNotFound {
 			writeError(w, http.StatusNotFound, "member not found")
 			return

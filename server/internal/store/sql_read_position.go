@@ -1,12 +1,15 @@
 package store
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type readPositionStore struct{ d *DB }
 
 func NewReadPositionStore(d *DB) ReadPositionStore { return &readPositionStore{d: d} }
 
-func (s *readPositionStore) Set(userID, roomID, lastReadMsgID string, lastReadSeq int) error {
+func (s *readPositionStore) Set(ctx context.Context, userID, roomID, lastReadMsgID string, lastReadSeq int) error {
 	query := `INSERT INTO read_positions (server_id, user_id, room_id, last_read_msg_id, last_read_seq) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (server_id, user_id, room_id) DO UPDATE SET
 			last_read_msg_id = excluded.last_read_msg_id,
@@ -18,17 +21,17 @@ func (s *readPositionStore) Set(userID, roomID, lastReadMsgID string, lastReadSe
 				last_read_msg_id = IF(VALUES(last_read_seq) > last_read_seq, VALUES(last_read_msg_id), last_read_msg_id),
 				last_read_seq = GREATEST(last_read_seq, VALUES(last_read_seq))`
 	}
-	_, err := s.d.Exec(query, s.d.ServerID, userID, roomID, lastReadMsgID, lastReadSeq)
+	_, err := s.d.ExecContext(ctx, query, s.d.ServerID, userID, roomID, lastReadMsgID, lastReadSeq)
 	if err != nil {
 		return fmt.Errorf("upsert read position: %w", err)
 	}
 	return nil
 }
 
-func (s *readPositionStore) List(userID string) ([]ReadPosition, error) {
+func (s *readPositionStore) List(ctx context.Context, userID string) ([]ReadPosition, error) {
 	filt, args := s.d.serverFilter()
 	args = append(args, userID)
-	rows, err := s.d.Query("SELECT room_id, last_read_msg_id FROM read_positions WHERE "+filt+"user_id = ?", args...)
+	rows, err := s.d.QueryContext(ctx, "SELECT room_id, last_read_msg_id FROM read_positions WHERE "+filt+"user_id = ?", args...)
 	if err != nil {
 		return nil, fmt.Errorf("query read positions: %w", err)
 	}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -12,8 +13,8 @@ type roomStore struct{ d *DB }
 
 func NewRoomStore(d *DB) RoomStore { return &roomStore{d: d} }
 
-func (s *roomStore) Create(name string, roomType string, categoryID string) (*model.Room, error) {
-	id, err := s.d.nextID(s.d, "room_seq", "room")
+func (s *roomStore) Create(ctx context.Context, name string, roomType string, categoryID string) (*model.Room, error) {
+	id, err := s.d.nextID(ctx, s.d, "room_seq", "room")
 	if err != nil {
 		return nil, fmt.Errorf("next room id: %w", err)
 	}
@@ -21,7 +22,7 @@ func (s *roomStore) Create(name string, roomType string, categoryID string) (*mo
 
 	where, wArgs := s.d.serverWhere()
 	var position int
-	err = s.d.QueryRow("SELECT COALESCE(MAX(position), 0) + 1 FROM rooms "+where, wArgs...).Scan(&position)
+	err = s.d.QueryRowContext(ctx, "SELECT COALESCE(MAX(position), 0) + 1 FROM rooms "+where, wArgs...).Scan(&position)
 	if err != nil {
 		return nil, fmt.Errorf("get max position: %w", err)
 	}
@@ -40,7 +41,7 @@ func (s *roomStore) Create(name string, roomType string, categoryID string) (*mo
 		query = "INSERT INTO rooms (id, server_id, name, type, position, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
 		args = []interface{}{id, s.d.ServerID, name, roomType, position, catIDArg, now}
 	}
-	res, err := s.d.Exec(query, args...)
+	res, err := s.d.ExecContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("insert room: %w", err)
 	}
@@ -48,9 +49,9 @@ func (s *roomStore) Create(name string, roomType string, categoryID string) (*mo
 	return &model.Room{ID: finalID, Name: name, Type: roomType, Position: position, CategoryID: categoryID, CreatedAt: now}, nil
 }
 
-func (s *roomStore) List() ([]*model.Room, error) {
+func (s *roomStore) List(ctx context.Context) ([]*model.Room, error) {
 	filt, args := s.d.serverFilter()
-	rows, err := s.d.Query(
+	rows, err := s.d.QueryContext(ctx,
 		"SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE "+filt+"type != 'dm' ORDER BY position, created_at",
 		args...,
 	)
@@ -75,11 +76,11 @@ func (s *roomStore) List() ([]*model.Room, error) {
 	return rooms, nil
 }
 
-func (s *roomStore) Get(id string) (*model.Room, error) {
+func (s *roomStore) Get(ctx context.Context, id string) (*model.Room, error) {
 	r := &model.Room{}
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
-	err := s.d.QueryRow(
+	err := s.d.QueryRowContext(ctx,
 		"SELECT id, name, type, position, audio_quality, COALESCE(category_id, ''), created_at FROM rooms WHERE "+filt+"id = ?",
 		args...,
 	).Scan(&r.ID, &r.Name, &r.Type, &r.Position, &r.AudioQuality, &r.CategoryID, &r.CreatedAt)
@@ -92,19 +93,19 @@ func (s *roomStore) Get(id string) (*model.Room, error) {
 	return r, nil
 }
 
-func (s *roomStore) Update(id, name, audioQuality, categoryID string) (*model.Room, error) {
+func (s *roomStore) Update(ctx context.Context, id, name, audioQuality, categoryID string) (*model.Room, error) {
 	var res sql.Result
 	var err error
 	if categoryID != "" {
 		filt, fArgs := s.d.serverFilter()
 		args := append([]interface{}{name, audioQuality, categoryID}, fArgs...)
 		args = append(args, id)
-		res, err = s.d.Exec("UPDATE rooms SET name = ?, audio_quality = ?, category_id = ? WHERE "+filt+"id = ?", args...)
+		res, err = s.d.ExecContext(ctx, "UPDATE rooms SET name = ?, audio_quality = ?, category_id = ? WHERE "+filt+"id = ?", args...)
 	} else {
 		filt, fArgs := s.d.serverFilter()
 		args := append([]interface{}{name, audioQuality}, fArgs...)
 		args = append(args, id)
-		res, err = s.d.Exec("UPDATE rooms SET name = ?, audio_quality = ? WHERE "+filt+"id = ?", args...)
+		res, err = s.d.ExecContext(ctx, "UPDATE rooms SET name = ?, audio_quality = ? WHERE "+filt+"id = ?", args...)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update room: %w", err)
@@ -116,13 +117,13 @@ func (s *roomStore) Update(id, name, audioQuality, categoryID string) (*model.Ro
 	if n == 0 {
 		return nil, ErrNotFound
 	}
-	return s.Get(id)
+	return s.Get(ctx, id)
 }
 
-func (s *roomStore) Delete(id string) error {
+func (s *roomStore) Delete(ctx context.Context, id string) error {
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
-	res, err := s.d.Exec("DELETE FROM rooms WHERE "+filt+"id = ?", args...)
+	res, err := s.d.ExecContext(ctx, "DELETE FROM rooms WHERE "+filt+"id = ?", args...)
 	if err != nil {
 		return fmt.Errorf("delete room: %w", err)
 	}
@@ -136,21 +137,21 @@ func (s *roomStore) Delete(id string) error {
 	return nil
 }
 
-func (s *roomStore) Reorder(ids []string) error {
-	tx, err := s.d.Begin()
+func (s *roomStore) Reorder(ctx context.Context, ids []string) error {
+	tx, err := s.d.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare("UPDATE rooms SET position = ? WHERE server_id = ? AND id = ?")
+	stmt, err := tx.PrepareContext(ctx, "UPDATE rooms SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, id := range ids {
-		if _, err := stmt.Exec(i, s.d.ServerID, id); err != nil {
+		if _, err := stmt.ExecContext(ctx, i, s.d.ServerID, id); err != nil {
 			return fmt.Errorf("update position for %s: %w", id, err)
 		}
 	}

@@ -1,9 +1,12 @@
 package cache
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Cache is a simple key-value byte cache with TTL support.
 type Cache interface {
-	Get(key string) ([]byte, bool)
-	Set(key string, value []byte, ttl time.Duration)
+	Get(ctx context.Context, key string) ([]byte, bool)
+	Set(ctx context.Context, key string, value []byte, ttl time.Duration)
 }

@@ -1,25 +1,28 @@
 package store
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type mentionStore struct{ d *DB }
 
 func NewMentionStore(d *DB) MentionStore { return &mentionStore{d: d} }
 
-func (s *mentionStore) Create(messageID, userID, roomID string, messageSeq int) error {
+func (s *mentionStore) Create(ctx context.Context, messageID, userID, roomID string, messageSeq int) error {
 	query := s.d.insertIgnore() + " INTO mentions (server_id, message_id, user_id, room_id, message_seq) VALUES (?, ?, ?, ?, ?)"
-	_, err := s.d.Exec(query, s.d.ServerID, messageID, userID, roomID, messageSeq)
+	_, err := s.d.ExecContext(ctx, query, s.d.ServerID, messageID, userID, roomID, messageSeq)
 	if err != nil {
 		return fmt.Errorf("insert mention: %w", err)
 	}
 	return nil
 }
 
-func (s *mentionStore) CountUnreadByRoom(userID string) (map[string]int, error) {
+func (s *mentionStore) CountUnreadByRoom(ctx context.Context, userID string) (map[string]int, error) {
 	filt, fArgs := s.d.serverFilterFor("m")
 	args := append([]interface{}{userID}, fArgs...)
 	args = append(args, userID)
-	rows, err := s.d.Query(
+	rows, err := s.d.QueryContext(ctx,
 		`SELECT m.room_id, COUNT(*) FROM mentions m
 		 LEFT JOIN read_positions rp ON rp.server_id = m.server_id AND rp.user_id = ? AND rp.room_id = m.room_id
 		 WHERE `+filt+`m.user_id = ?

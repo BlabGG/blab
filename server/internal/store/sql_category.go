@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -13,8 +14,8 @@ type categoryStore struct{ d *DB }
 
 func NewCategoryStore(d *DB) CategoryStore { return &categoryStore{d: d} }
 
-func (s *categoryStore) Create(name string) (*model.Category, error) {
-	id, err := s.d.nextID(s.d, "category_seq", "cat")
+func (s *categoryStore) Create(ctx context.Context, name string) (*model.Category, error) {
+	id, err := s.d.nextID(ctx, s.d, "category_seq", "cat")
 	if err != nil {
 		return nil, fmt.Errorf("next category id: %w", err)
 	}
@@ -22,7 +23,7 @@ func (s *categoryStore) Create(name string) (*model.Category, error) {
 
 	where, wArgs := s.d.serverWhere()
 	var position int
-	err = s.d.QueryRow("SELECT COALESCE(MAX(position), 0) + 1 FROM categories "+where, wArgs...).Scan(&position)
+	err = s.d.QueryRowContext(ctx, "SELECT COALESCE(MAX(position), 0) + 1 FROM categories "+where, wArgs...).Scan(&position)
 	if err != nil {
 		return nil, fmt.Errorf("get max position: %w", err)
 	}
@@ -36,7 +37,7 @@ func (s *categoryStore) Create(name string) (*model.Category, error) {
 		query = "INSERT INTO categories (id, server_id, name, position, is_system, created_at) VALUES (?, ?, ?, ?, 0, ?)"
 		args = []interface{}{id, s.d.ServerID, name, position, now}
 	}
-	res, err := s.d.Exec(query, args...)
+	res, err := s.d.ExecContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("insert category: %w", err)
 	}
@@ -44,9 +45,9 @@ func (s *categoryStore) Create(name string) (*model.Category, error) {
 	return &model.Category{ID: finalID, Name: name, Position: position, IsSystem: false, CreatedAt: now}, nil
 }
 
-func (s *categoryStore) List() ([]*model.Category, error) {
+func (s *categoryStore) List(ctx context.Context) ([]*model.Category, error) {
 	where, args := s.d.serverWhere()
-	rows, err := s.d.Query("SELECT id, name, position, is_system, created_at FROM categories "+where+" ORDER BY position, created_at", args...)
+	rows, err := s.d.QueryContext(ctx, "SELECT id, name, position, is_system, created_at FROM categories "+where+" ORDER BY position, created_at", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list categories: %w", err)
 	}
@@ -70,12 +71,12 @@ func (s *categoryStore) List() ([]*model.Category, error) {
 	return categories, nil
 }
 
-func (s *categoryStore) Get(id string) (*model.Category, error) {
+func (s *categoryStore) Get(ctx context.Context, id string) (*model.Category, error) {
 	c := &model.Category{}
 	var isSystem int
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
-	err := s.d.QueryRow(
+	err := s.d.QueryRowContext(ctx,
 		"SELECT id, name, position, is_system, created_at FROM categories WHERE "+filt+"id = ?", args...,
 	).Scan(&c.ID, &c.Name, &c.Position, &isSystem, &c.CreatedAt)
 	if err == sql.ErrNoRows {
@@ -88,11 +89,11 @@ func (s *categoryStore) Get(id string) (*model.Category, error) {
 	return c, nil
 }
 
-func (s *categoryStore) Update(id, name string) (*model.Category, error) {
+func (s *categoryStore) Update(ctx context.Context, id, name string) (*model.Category, error) {
 	filt, fArgs := s.d.serverFilter()
 	args := append([]interface{}{name}, fArgs...)
 	args = append(args, id)
-	res, err := s.d.Exec("UPDATE categories SET name = ? WHERE "+filt+"id = ?", args...)
+	res, err := s.d.ExecContext(ctx, "UPDATE categories SET name = ? WHERE "+filt+"id = ?", args...)
 	if err != nil {
 		return nil, fmt.Errorf("update category: %w", err)
 	}
@@ -103,15 +104,15 @@ func (s *categoryStore) Update(id, name string) (*model.Category, error) {
 	if n == 0 {
 		return nil, ErrNotFound
 	}
-	return s.Get(id)
+	return s.Get(ctx, id)
 }
 
-func (s *categoryStore) Delete(id string) error {
+func (s *categoryStore) Delete(ctx context.Context, id string) error {
 	filt, fArgs := s.d.serverFilter()
 
 	checkArgs := append(append([]interface{}{}, fArgs...), id)
 	var isSystem int
-	err := s.d.QueryRow("SELECT is_system FROM categories WHERE "+filt+"id = ?", checkArgs...).Scan(&isSystem)
+	err := s.d.QueryRowContext(ctx, "SELECT is_system FROM categories WHERE "+filt+"id = ?", checkArgs...).Scan(&isSystem)
 	if err == sql.ErrNoRows {
 		return ErrNotFound
 	}
@@ -122,7 +123,7 @@ func (s *categoryStore) Delete(id string) error {
 		return errors.New("cannot delete system category")
 	}
 
-	hasRooms, err := s.HasRooms(id)
+	hasRooms, err := s.HasRooms(ctx, id)
 	if err != nil {
 		return fmt.Errorf("check category rooms: %w", err)
 	}
@@ -131,7 +132,7 @@ func (s *categoryStore) Delete(id string) error {
 	}
 
 	delArgs := append(append([]interface{}{}, fArgs...), id)
-	res, err := s.d.Exec("DELETE FROM categories WHERE "+filt+"id = ?", delArgs...)
+	res, err := s.d.ExecContext(ctx, "DELETE FROM categories WHERE "+filt+"id = ?", delArgs...)
 	if err != nil {
 		return fmt.Errorf("delete category: %w", err)
 	}
@@ -142,32 +143,32 @@ func (s *categoryStore) Delete(id string) error {
 	return nil
 }
 
-func (s *categoryStore) Reorder(ids []string) error {
-	tx, err := s.d.Begin()
+func (s *categoryStore) Reorder(ctx context.Context, ids []string) error {
+	tx, err := s.d.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare("UPDATE categories SET position = ? WHERE server_id = ? AND id = ?")
+	stmt, err := tx.PrepareContext(ctx, "UPDATE categories SET position = ? WHERE server_id = ? AND id = ?")
 	if err != nil {
 		return fmt.Errorf("prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, id := range ids {
-		if _, err := stmt.Exec(i, s.d.ServerID, id); err != nil {
+		if _, err := stmt.ExecContext(ctx, i, s.d.ServerID, id); err != nil {
 			return fmt.Errorf("update position for %s: %w", id, err)
 		}
 	}
 	return tx.Commit()
 }
 
-func (s *categoryStore) HasRooms(id string) (bool, error) {
+func (s *categoryStore) HasRooms(ctx context.Context, id string) (bool, error) {
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
 	var count int
-	err := s.d.QueryRow("SELECT COUNT(*) FROM rooms WHERE "+filt+"category_id = ?", args...).Scan(&count)
+	err := s.d.QueryRowContext(ctx, "SELECT COUNT(*) FROM rooms WHERE "+filt+"category_id = ?", args...).Scan(&count)
 	if err != nil {
 		return false, fmt.Errorf("count rooms in category: %w", err)
 	}

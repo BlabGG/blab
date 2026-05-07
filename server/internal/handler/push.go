@@ -42,7 +42,7 @@ func (h *PushHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.subscriptions.SaveWeb(user.ID, req.Endpoint, req.Keys.P256dh, req.Keys.Auth); err != nil {
+	if err := h.subscriptions.SaveWeb(r.Context(), user.ID, req.Endpoint, req.Keys.P256dh, req.Keys.Auth); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save subscription")
 		return
 	}
@@ -76,7 +76,7 @@ func (h *PushHandler) RegisterAPNSToken(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := h.subscriptions.SaveAPNS(user.ID, token, environment); err != nil {
+	if err := h.subscriptions.SaveAPNS(r.Context(), user.ID, token, environment); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save apns token")
 		return
 	}
@@ -106,7 +106,7 @@ func (h *PushHandler) UnregisterAPNSToken(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.subscriptions.DeleteAPNS(token, environment); err != nil {
+	if err := h.subscriptions.DeleteAPNS(r.Context(), token, environment); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to delete apns token")
 		return
 	}
@@ -134,7 +134,7 @@ func (h *PushHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.subscriptions.Delete(req.Endpoint); err != nil {
+	if err := h.subscriptions.Delete(r.Context(), req.Endpoint); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to delete subscription")
 		return
 	}

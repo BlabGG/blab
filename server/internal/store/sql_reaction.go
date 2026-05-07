@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -11,10 +12,10 @@ type reactionStore struct{ d *DB }
 
 func NewReactionStore(d *DB) ReactionStore { return &reactionStore{d: d} }
 
-func (s *reactionStore) Toggle(messageID, userID, emoji string) (bool, error) {
+func (s *reactionStore) Toggle(ctx context.Context, messageID, userID, emoji string) (bool, error) {
 	filt, fArgs := s.d.serverFilter()
 	delArgs := append(fArgs, messageID, userID, emoji)
-	res, err := s.d.Exec(
+	res, err := s.d.ExecContext(ctx,
 		"DELETE FROM reactions WHERE "+filt+"message_id = ? AND user_id = ? AND emoji = ?",
 		delArgs...,
 	)
@@ -25,7 +26,7 @@ func (s *reactionStore) Toggle(messageID, userID, emoji string) (bool, error) {
 	if n > 0 {
 		return false, nil
 	}
-	_, err = s.d.Exec(
+	_, err = s.d.ExecContext(ctx,
 		"INSERT INTO reactions (server_id, message_id, user_id, emoji) VALUES (?, ?, ?, ?)",
 		s.d.ServerID, messageID, userID, emoji,
 	)
@@ -35,7 +36,7 @@ func (s *reactionStore) Toggle(messageID, userID, emoji string) (bool, error) {
 	return true, nil
 }
 
-func (s *reactionStore) ListForMessages(messageIDs []string) (map[string][]model.Reaction, error) {
+func (s *reactionStore) ListForMessages(ctx context.Context, messageIDs []string) (map[string][]model.Reaction, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
 	}
@@ -47,7 +48,7 @@ func (s *reactionStore) ListForMessages(messageIDs []string) (map[string][]model
 	}
 	query := "SELECT message_id, emoji, user_id FROM reactions WHERE " + filt +
 		"message_id IN (" + strings.Join(placeholders, ",") + ") ORDER BY message_id, emoji, created_at"
-	rows, err := s.d.Query(query, args...)
+	rows, err := s.d.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list reactions: %w", err)
 	}

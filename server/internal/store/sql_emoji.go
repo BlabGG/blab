@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -37,9 +38,9 @@ func scanEmoji(row interface {
 	return e, nil
 }
 
-func (s *emojiStore) List() ([]*model.Emoji, error) {
+func (s *emojiStore) List(ctx context.Context) ([]*model.Emoji, error) {
 	where, args := s.d.serverWhere()
-	rows, err := s.d.Query(
+	rows, err := s.d.QueryContext(ctx,
 		"SELECT id, name, image_path, created_at FROM emojis "+where+" ORDER BY name ASC",
 		args...,
 	)
@@ -61,8 +62,8 @@ func (s *emojiStore) List() ([]*model.Emoji, error) {
 	return out, rows.Err()
 }
 
-func (s *emojiStore) Create(name, imagePath string) (*model.Emoji, error) {
-	id, err := s.d.nextID(s.d, "emoji_seq", "emoji")
+func (s *emojiStore) Create(ctx context.Context, name, imagePath string) (*model.Emoji, error) {
+	id, err := s.d.nextID(ctx, s.d, "emoji_seq", "emoji")
 	if err != nil {
 		return nil, fmt.Errorf("next emoji id: %w", err)
 	}
@@ -77,7 +78,7 @@ func (s *emojiStore) Create(name, imagePath string) (*model.Emoji, error) {
 		query = "INSERT INTO emojis (id, server_id, name, image_path, created_at) VALUES (?, ?, ?, ?, ?)"
 		args = []interface{}{id, s.d.ServerID, name, imagePath, now}
 	}
-	res, err := s.d.Exec(query, args...)
+	res, err := s.d.ExecContext(ctx, query, args...)
 	if err != nil {
 		if s.d.isUniqueViolation(err) {
 			return nil, ErrConflict
@@ -94,11 +95,11 @@ func (s *emojiStore) Create(name, imagePath string) (*model.Emoji, error) {
 	}, nil
 }
 
-func (s *emojiStore) Get(id string) (*model.Emoji, error) {
+func (s *emojiStore) Get(ctx context.Context, id string) (*model.Emoji, error) {
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
 	e, err := scanEmoji(
-		s.d.QueryRow("SELECT id, name, image_path, created_at FROM emojis WHERE "+filt+"id = ?", args...),
+		s.d.QueryRowContext(ctx, "SELECT id, name, image_path, created_at FROM emojis WHERE "+filt+"id = ?", args...),
 		s.resolveURL,
 	)
 	if err == sql.ErrNoRows {
@@ -110,10 +111,10 @@ func (s *emojiStore) Get(id string) (*model.Emoji, error) {
 	return e, nil
 }
 
-func (s *emojiStore) Delete(id string) error {
+func (s *emojiStore) Delete(ctx context.Context, id string) error {
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
-	res, err := s.d.Exec("DELETE FROM emojis WHERE "+filt+"id = ?", args...)
+	res, err := s.d.ExecContext(ctx, "DELETE FROM emojis WHERE "+filt+"id = ?", args...)
 	if err != nil {
 		return fmt.Errorf("delete emoji: %w", err)
 	}

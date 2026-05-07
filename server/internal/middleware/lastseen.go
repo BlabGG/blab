@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -38,5 +39,5 @@ func (d *LastSeenDebouncer) Touch(userID string) {
 	d.seen[userID] = now
 	d.mu.Unlock()
 
-	d.users.TouchLastSeen(userID)
+	d.users.TouchLastSeen(context.Background(), userID)
 }

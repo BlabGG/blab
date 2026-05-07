@@ -22,7 +22,7 @@ func NewVoiceStatusHandler(g hub.GlobalBroadcaster, rooms store.RoomStore) *Voic
 
 func (h *VoiceStatusHandler) Join(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
-	if _, err := h.rooms.Get(roomID); err != nil {
+	if _, err := h.rooms.Get(r.Context(), roomID); err != nil {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}

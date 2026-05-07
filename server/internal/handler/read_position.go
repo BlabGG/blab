@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -32,7 +33,7 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rooms, err := h.roomStore.List()
+	rooms, err := h.roomStore.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list rooms")
 		return
@@ -46,7 +47,7 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Include DM rooms the user belongs to
-	dmRooms, err := h.convStore.ListForUser(user.ID)
+	dmRooms, err := h.convStore.ListForUser(r.Context(), user.ID)
 	if err == nil {
 		for _, room := range dmRooms {
 			textRoomIDs = append(textRoomIDs, room.ID)
@@ -58,13 +59,13 @@ func (h *ReadPositionHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	positions, err := h.store.List(user.ID)
+	positions, err := h.store.List(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list read positions")
 		return
 	}
 
-	latestIDs, err := h.messageStore.LatestIDs(textRoomIDs)
+	latestIDs, err := h.messageStore.LatestIDs(r.Context(), textRoomIDs)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get latest message IDs")
 		return
@@ -119,12 +120,12 @@ func (h *ReadPositionHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lastReadSeq, _ := strconv.Atoi(strings.TrimPrefix(req.LastReadMsgID, "msg_"))
-	if err := h.store.Set(user.ID, roomID, req.LastReadMsgID, lastReadSeq); err != nil {
+	if err := h.store.Set(r.Context(), user.ID, roomID, req.LastReadMsgID, lastReadSeq); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to set read position")
 		return
 	}
 	if h.pushSender != nil {
-		go h.pushSender.SendBadgeToUser(user.ID)
+		go h.pushSender.SendBadgeToUser(context.Background(), user.ID)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

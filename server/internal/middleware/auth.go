@@ -49,7 +49,7 @@ func RequireAuth(sessions store.SessionStore, users store.UserStore, opts ...Aut
 				return
 			}
 
-			user, err := sessions.GetSession(token)
+			user, err := sessions.GetSession(r.Context(), token)
 			if err != nil {
 				writeError(w, http.StatusUnauthorized, "not authenticated")
 				return
@@ -58,7 +58,7 @@ func RequireAuth(sessions store.SessionStore, users store.UserStore, opts ...Aut
 			if cfg.lastSeen != nil {
 				go cfg.lastSeen.Touch(user.ID)
 			} else {
-				go users.TouchLastSeen(user.ID)
+				go users.TouchLastSeen(context.Background(), user.ID)
 			}
 
 			ctx := context.WithValue(r.Context(), userKey, user)

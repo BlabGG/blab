@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -58,7 +59,7 @@ func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserSt
 
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
-	room, err := h.rooms.Get(roomID)
+	room, err := h.rooms.Get(r.Context(), roomID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -77,14 +78,14 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusUnauthorized, "not authenticated")
 			return
 		}
-		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+		if ok, _ := h.conversations.IsMember(r.Context(), room.ID, user.ID); !ok {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 	}
 
 	before := r.URL.Query().Get("before")
-	messages, err := h.messages.List(roomID, before, messagesPageSize)
+	messages, err := h.messages.List(r.Context(), roomID, before, messagesPageSize)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list messages")
 		return
@@ -95,7 +96,7 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		for i, m := range messages {
 			msgIDs[i] = m.ID
 		}
-		reactionMap, err := h.reactions.ListForMessages(msgIDs)
+		reactionMap, err := h.reactions.ListForMessages(r.Context(), msgIDs)
 		if err != nil {
 			slog.Warn("list reactions", "error", err)
 		} else {
@@ -112,7 +113,7 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 
 func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
-	room, err := h.rooms.Get(roomID)
+	room, err := h.rooms.Get(r.Context(), roomID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -131,7 +132,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusUnauthorized, "not authenticated")
 			return
 		}
-		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+		if ok, _ := h.conversations.IsMember(r.Context(), room.ID, user.ID); !ok {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
@@ -155,7 +156,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msg, err := h.messages.Create(roomID, user.ID, req.Content)
+	msg, err := h.messages.Create(r.Context(), roomID, user.ID, req.Content)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to send message")
 		return
@@ -175,6 +176,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 // event broadcast (with mention data), and dispatches push notifications. It
 // runs outside the HTTP request path so the client gets a fast response.
 func (h *MessageHandler) processMessageBackground(msg *model.Message, content, roomID string, room *model.Room, user *model.User) {
+	ctx := context.Background()
 	var mentionedUserIDs []string
 	matches := mentionRegex.FindAllStringSubmatch(content, -1)
 	if len(matches) > 0 {
@@ -186,24 +188,24 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 				continue
 			}
 			seen[username] = true
-			mentioned, _, err := h.users.GetByUsername(username)
+			mentioned, _, err := h.users.GetByUsername(ctx, username)
 			if err != nil {
 				continue
 			}
-			if err := h.mentions.Create(msg.ID, mentioned.ID, roomID, msgSeq); err != nil {
+			if err := h.mentions.Create(ctx, msg.ID, mentioned.ID, roomID, msgSeq); err != nil {
 				slog.Warn("create mention", "error", err)
 			}
 			mentionedUserIDs = append(mentionedUserIDs, mentioned.ID)
 		}
 	}
 	// Check for @RoleName mentions
-	allRoles, _ := h.roles.List()
+	allRoles, _ := h.roles.List(ctx)
 	for _, role := range allRoles {
 		if !role.Mentionable {
 			continue
 		}
 		if strings.Contains(content, "@"+role.Name) {
-			roleMembers, err := h.roles.GetMembers(role.ID)
+			roleMembers, err := h.roles.GetMembers(ctx, role.ID)
 			if err != nil {
 				continue
 			}
@@ -222,7 +224,7 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 				if alreadyMentioned {
 					continue
 				}
-				if err := h.mentions.Create(msg.ID, memberID, roomID, msgSeqForRole); err != nil {
+				if err := h.mentions.Create(ctx, msg.ID, memberID, roomID, msgSeqForRole); err != nil {
 					slog.Warn("create role mention", "error", err)
 				}
 				mentionedUserIDs = append(mentionedUserIDs, memberID)
@@ -246,7 +248,7 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 	// Send push notifications.
 	if h.pushSender != nil {
 		if room.Type == "dm" {
-			memberIDs, err := h.conversations.GetMembers(roomID)
+			memberIDs, err := h.conversations.GetMembers(ctx, roomID)
 			if err != nil {
 				return
 			}
@@ -257,7 +259,7 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 				}
 			}
 			if len(targets) > 0 {
-				h.pushSender.SendToUsers(targets, push.Payload{
+				h.pushSender.SendToUsers(ctx, targets, push.Payload{
 					Type:      "dm",
 					Title:     "Message from " + user.Username,
 					Body:      truncated,
@@ -275,7 +277,7 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 				}
 			}
 			if len(targets) > 0 {
-				h.pushSender.SendToUsers(targets, push.Payload{
+				h.pushSender.SendToUsers(ctx, targets, push.Payload{
 					Type:      "mention",
 					Title:     "Mentioned in #" + room.Name,
 					Body:      truncated,
@@ -293,7 +295,7 @@ func (h *MessageHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) 
 	roomID := chi.URLParam(r, "roomID")
 	messageID := chi.URLParam(r, "messageID")
 
-	room, err := h.rooms.Get(roomID)
+	room, err := h.rooms.Get(r.Context(), roomID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -318,19 +320,19 @@ func (h *MessageHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if room.Type == "dm" {
-		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+		if ok, _ := h.conversations.IsMember(r.Context(), room.ID, user.ID); !ok {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 	}
 
-	added, err := h.reactions.Toggle(messageID, user.ID, req.Emoji)
+	added, err := h.reactions.Toggle(r.Context(), messageID, user.ID, req.Emoji)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to toggle reaction")
 		return
 	}
 
-	reactionMap, err := h.reactions.ListForMessages([]string{messageID})
+	reactionMap, err := h.reactions.ListForMessages(r.Context(), []string{messageID})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load reactions")
 		return
@@ -353,7 +355,7 @@ func (h *MessageHandler) ToggleReaction(w http.ResponseWriter, r *http.Request) 
 
 func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomID")
-	room, err := h.rooms.Get(roomID)
+	room, err := h.rooms.Get(r.Context(), roomID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
@@ -372,7 +374,7 @@ func (h *MessageHandler) HandleRoomWebSocket(w http.ResponseWriter, r *http.Requ
 			writeError(w, http.StatusUnauthorized, "not authenticated")
 			return
 		}
-		if ok, _ := h.conversations.IsMember(room.ID, user.ID); !ok {
+		if ok, _ := h.conversations.IsMember(r.Context(), room.ID, user.ID); !ok {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
@@ -424,7 +426,7 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msg, err := h.messages.Get(messageID)
+	msg, err := h.messages.Get(r.Context(), messageID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "message not found")
 		return
@@ -441,7 +443,7 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 
 	// Own messages: always allowed. Others' messages: requires manage_messages permission.
 	if msg.UserID != user.ID {
-		has, err := h.roles.UserHasPermission(user.ID, "manage_messages")
+		has, err := h.roles.UserHasPermission(r.Context(), user.ID, "manage_messages")
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			return
@@ -452,7 +454,7 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := h.messages.Delete(messageID); err != nil {
+	if err := h.messages.Delete(r.Context(), messageID); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to delete message")
 		return
 	}

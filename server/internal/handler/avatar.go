@@ -84,7 +84,7 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := variantSet.DefaultKey
-	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, key)
+	previousAvatarPath, err := h.users.SetAvatarPath(r.Context(), user.ID, key)
 	if err != nil {
 		deleteImageFamily(r.Context(), h.storage, key)
 		slog.Error("avatar upload: set path", "error", err)
@@ -93,7 +93,7 @@ func (h *AvatarHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
 
-	updated, err := h.users.GetByID(user.ID)
+	updated, err := h.users.GetByID(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -113,7 +113,7 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	previousAvatarPath, err := h.users.SetAvatarPath(user.ID, "")
+	previousAvatarPath, err := h.users.SetAvatarPath(r.Context(), user.ID, "")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -121,7 +121,7 @@ func (h *AvatarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	deleteImageFamily(r.Context(), h.storage, previousAvatarPath)
 	_ = h.storage.Delete(r.Context(), "avatars/"+user.ID+".png")
 
-	updated, err := h.users.GetByID(user.ID)
+	updated, err := h.users.GetByID(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return

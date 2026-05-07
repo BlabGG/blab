@@ -23,7 +23,7 @@ func (h *VolumePrefsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	prefs, err := h.store.List(user.ID)
+	prefs, err := h.store.List(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list volume prefs")
 		return
@@ -31,7 +31,7 @@ func (h *VolumePrefsHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	type volumePrefJSON struct {
 		TargetUsername string `json:"targetUsername"`
-		Volume        int    `json:"volume"`
+		Volume         int    `json:"volume"`
 	}
 	out := make([]volumePrefJSON, len(prefs))
 	for i, p := range prefs {
@@ -49,7 +49,7 @@ func (h *VolumePrefsHandler) Set(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		TargetUsername string `json:"targetUsername"`
-		Volume        int    `json:"volume"`
+		Volume         int    `json:"volume"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -64,7 +64,7 @@ func (h *VolumePrefsHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.Set(user.ID, req.TargetUsername, req.Volume); err != nil {
+	if err := h.store.Set(r.Context(), user.ID, req.TargetUsername, req.Volume); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to set volume pref")
 		return
 	}

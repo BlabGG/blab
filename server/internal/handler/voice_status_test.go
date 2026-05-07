@@ -19,18 +19,18 @@ import (
 // stubRoomStore satisfies store.RoomStore for testing.
 type stubRoomStore struct{}
 
-func (s *stubRoomStore) Create(name, roomType, categoryID string) (*model.Room, error) {
+func (s *stubRoomStore) Create(ctx context.Context, name, roomType, categoryID string) (*model.Room, error) {
 	return nil, nil
 }
-func (s *stubRoomStore) List() ([]*model.Room, error) { return nil, nil }
-func (s *stubRoomStore) Get(id string) (*model.Room, error) {
+func (s *stubRoomStore) List(ctx context.Context) ([]*model.Room, error) { return nil, nil }
+func (s *stubRoomStore) Get(ctx context.Context, id string) (*model.Room, error) {
 	return &model.Room{ID: id, Name: "test-room", Type: "voice", CreatedAt: time.Now()}, nil
 }
-func (s *stubRoomStore) Update(id, name, audioQuality, categoryID string) (*model.Room, error) {
+func (s *stubRoomStore) Update(ctx context.Context, id, name, audioQuality, categoryID string) (*model.Room, error) {
 	return nil, nil
 }
-func (s *stubRoomStore) Delete(id string) error    { return nil }
-func (s *stubRoomStore) Reorder(ids []string) error { return nil }
+func (s *stubRoomStore) Delete(ctx context.Context, id string) error     { return nil }
+func (s *stubRoomStore) Reorder(ctx context.Context, ids []string) error { return nil }
 
 // makeTrackStatusRequest creates and configures a request for the TrackStatus handler.
 func makeTrackStatusRequest(t *testing.T, body map[string]interface{}) (*httptest.ResponseRecorder, *http.Request) {

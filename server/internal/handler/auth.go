@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -61,7 +62,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.users.Create(req.Username, string(hash))
+	user, err := h.users.Create(r.Context(), req.Username, string(hash))
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			writeError(w, http.StatusConflict, "username already taken")
@@ -72,18 +73,18 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Auto-assign Super Admin to first user
-	if allUsers, err := h.users.ListAll(); err == nil && len(allUsers) == 1 {
-		if superAdmin, err := h.roles.GetByName("Super Admin"); err == nil {
-			_ = h.roles.AddMember(superAdmin.ID, user.ID)
+	if allUsers, err := h.users.ListAll(r.Context()); err == nil && len(allUsers) == 1 {
+		if superAdmin, err := h.roles.GetByName(r.Context(), "Super Admin"); err == nil {
+			_ = h.roles.AddMember(r.Context(), superAdmin.ID, user.ID)
 		}
 	}
 
 	// Hydrate roles
-	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+	if roles, err := h.roles.GetRolesForUser(r.Context(), user.ID); err == nil && len(roles) > 0 {
 		user.Roles = roles
 	}
 
-	token := h.startSession(w, user.ID, req.RememberMe)
+	token := h.startSession(r.Context(), w, user.ID, req.RememberMe)
 
 	go h.sendWelcomeMessage(user.ID, req.Username)
 	go h.initReadPositions(user.ID)
@@ -102,7 +103,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, passwordHash, err := h.users.GetByUsername(req.Username)
+	user, passwordHash, err := h.users.GetByUsername(r.Context(), req.Username)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
@@ -118,18 +119,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Hydrate roles
-	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+	if roles, err := h.roles.GetRolesForUser(r.Context(), user.ID); err == nil && len(roles) > 0 {
 		user.Roles = roles
 	}
 
-	token := h.startSession(w, user.ID, req.RememberMe)
+	token := h.startSession(r.Context(), w, user.ID, req.RememberMe)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"user": user, "token": token})
 }
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	token := middleware.ExtractToken(r)
 	if token != "" {
-		_ = h.sessions.DeleteSession(token)
+		_ = h.sessions.DeleteSession(r.Context(), token)
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -159,7 +160,7 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	if roles, err := h.roles.GetRolesForUser(user.ID); err == nil && len(roles) > 0 {
+	if roles, err := h.roles.GetRolesForUser(r.Context(), user.ID); err == nil && len(roles) > 0 {
 		user.Roles = roles
 	}
 	writeJSON(w, http.StatusOK, user)
@@ -182,7 +183,7 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	users, total, err := h.users.ListPaginated(limit, offset)
+	users, total, err := h.users.ListPaginated(r.Context(), limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -193,7 +194,7 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		for i, u := range users {
 			ids[i] = u.ID
 		}
-		if rolesMap, err := h.roles.GetRolesForUsers(ids); err == nil {
+		if rolesMap, err := h.roles.GetRolesForUsers(r.Context(), ids); err == nil {
 			for _, u := range users {
 				if r, ok := rolesMap[u.ID]; ok {
 					u.Roles = r
@@ -205,7 +206,7 @@ func (h *AuthHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, users)
 }
 
-func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, rememberMe bool) string {
+func (h *AuthHandler) startSession(ctx context.Context, w http.ResponseWriter, userID string, rememberMe bool) string {
 	token := generateToken()
 
 	var duration time.Duration
@@ -216,7 +217,7 @@ func (h *AuthHandler) startSession(w http.ResponseWriter, userID string, remembe
 	}
 	expiresAt := time.Now().Add(duration)
 
-	_ = h.sessions.CreateSession(userID, token, expiresAt)
+	_ = h.sessions.CreateSession(ctx, userID, token, expiresAt)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session",
@@ -238,13 +239,14 @@ func generateToken() string {
 }
 
 func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
-	settings, err := h.serverSettings.Get()
+	ctx := context.Background()
+	settings, err := h.serverSettings.Get(ctx)
 	if err != nil || settings.SystemChannelID == "" {
 		return
 	}
 
 	content := fmt.Sprintf("Welcome to the server, %s!", username)
-	msg, err := h.messages.Create(settings.SystemChannelID, userID, content)
+	msg, err := h.messages.Create(ctx, settings.SystemChannelID, userID, content)
 	if err != nil {
 		slog.Warn("send welcome message", "error", err)
 		return
@@ -258,7 +260,8 @@ func (h *AuthHandler) sendWelcomeMessage(userID, username string) {
 }
 
 func (h *AuthHandler) initReadPositions(userID string) {
-	rooms, err := h.rooms.List()
+	ctx := context.Background()
+	rooms, err := h.rooms.List(ctx)
 	if err != nil {
 		slog.Warn("init read positions: list rooms", "error", err)
 		return
@@ -274,7 +277,7 @@ func (h *AuthHandler) initReadPositions(userID string) {
 		return
 	}
 
-	latestIDs, err := h.messages.LatestIDs(textRoomIDs)
+	latestIDs, err := h.messages.LatestIDs(ctx, textRoomIDs)
 	if err != nil {
 		slog.Warn("init read positions: get latest IDs", "error", err)
 		return
@@ -282,7 +285,7 @@ func (h *AuthHandler) initReadPositions(userID string) {
 
 	for roomID, msgID := range latestIDs {
 		seq, _ := strconv.Atoi(strings.TrimPrefix(msgID, "msg_"))
-		if err := h.readPositions.Set(userID, roomID, msgID, seq); err != nil {
+		if err := h.readPositions.Set(ctx, userID, roomID, msgID, seq); err != nil {
 			slog.Warn("init read positions: set", "roomID", roomID, "error", err)
 		}
 	}
@@ -303,19 +306,19 @@ func (h *AuthHandler) UpdateNameplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.users.SetNameplate(user.ID, req.Nameplate); err != nil {
+	if err := h.users.SetNameplate(r.Context(), user.ID, req.Nameplate); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update nameplate")
 		return
 	}
 
-	updated, err := h.users.GetByID(user.ID)
+	updated, err := h.users.GetByID(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get updated user")
 		return
 	}
 
 	// Update user roles for broadcast
-	roles, err := h.roles.GetRolesForUser(updated.ID)
+	roles, err := h.roles.GetRolesForUser(r.Context(), updated.ID)
 	if err == nil {
 		updated.Roles = roles
 	}

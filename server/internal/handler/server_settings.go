@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ func NewServerSettingsHandler(s store.ServerSettingsStore, roles store.RoleStore
 }
 
 func (h *ServerSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
-	settings, err := h.store.Get()
+	settings, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
@@ -55,12 +56,12 @@ func (h *ServerSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.Update(&req); err != nil {
+	if err := h.store.Update(r.Context(), &req); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
 
-	updated, err := h.store.Get()
+	updated, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
@@ -113,7 +114,7 @@ type serverImageUpload struct {
 	formField    string
 	missingError string
 	keyPrefix    string
-	setPath      func(string) error
+	setPath      func(context.Context, string) error
 	currentPath  func(*model.ServerSettings) string
 	logPrefix    string
 	specs        []imageVariantSpec
@@ -121,7 +122,7 @@ type serverImageUpload struct {
 }
 
 type serverImageDelete struct {
-	setPath     func(string) error
+	setPath     func(context.Context, string) error
 	currentPath func(*model.ServerSettings) string
 }
 
@@ -162,7 +163,7 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	current, err := h.store.Get()
+	current, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
@@ -211,7 +212,7 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 		key = variantSet.DefaultKey
 	}
 
-	if err := opts.setPath(key); err != nil {
+	if err := opts.setPath(r.Context(), key); err != nil {
 		deleteImageFamily(r.Context(), h.storage, key)
 		slog.Error(opts.logPrefix+": set path", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
@@ -221,7 +222,7 @@ func (h *ServerSettingsHandler) uploadImage(w http.ResponseWriter, r *http.Reque
 		deleteImageFamily(r.Context(), h.storage, path)
 	}
 
-	updated, err := h.store.Get()
+	updated, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
@@ -235,13 +236,13 @@ func (h *ServerSettingsHandler) deleteImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	current, err := h.store.Get()
+	current, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
 	}
 
-	if err := opts.setPath(""); err != nil {
+	if err := opts.setPath(r.Context(), ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update server settings")
 		return
 	}
@@ -249,7 +250,7 @@ func (h *ServerSettingsHandler) deleteImage(w http.ResponseWriter, r *http.Reque
 		deleteImageFamily(r.Context(), h.storage, path)
 	}
 
-	updated, err := h.store.Get()
+	updated, err := h.store.Get(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get server settings")
 		return
@@ -264,7 +265,7 @@ func (h *ServerSettingsHandler) authorizeManage(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return false
 	}
-	has, err := h.roles.UserHasPermission(user.ID, "manage_server_settings")
+	has, err := h.roles.UserHasPermission(r.Context(), user.ID, "manage_server_settings")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return false

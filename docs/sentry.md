@@ -135,6 +135,8 @@ The browser SDK captures route errors, React Router navigation/fetch spans, API 
 
 The Electron SDK captures main-process errors, renderer errors through the React Router SDK, renderer-to-main IPC envelopes, startup tracing, renderer profiling, native crash/minidump support from the Electron SDK defaults, release source maps, and console logs.
 
-The Go server SDK captures HTTP request transactions with chi route names, panic issues, error-level `slog` issues, structured Sentry logs, authenticated user IDs, request IDs, HTTP request count/duration metrics, and outbound HTTP spans for link previews, Web Push, and APNs.
+The Go server SDK captures HTTP request transactions with chi route names, panic issues, error-level `slog` issues, structured Sentry logs, authenticated user IDs, request IDs, HTTP request count/duration metrics, SQL spans, cache spans, storage spans, LiveKit spans, and outbound HTTP spans for link previews, Web Push, APNs, and other instrumented clients.
+
+Browser-to-server trace propagation uses `sentry-trace` and `baggage` headers. Cross-origin API front doors must allow `Baggage`, `Sentry-Trace`, and, when W3C propagation is enabled, `Traceparent` in CORS preflight responses.
 
 `Caddyfile` sends `Document-Policy: js-profiling` so browser profiling can collect JavaScript samples.

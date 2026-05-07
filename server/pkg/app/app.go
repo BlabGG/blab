@@ -158,7 +158,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	})
 
 	r.Get("/api/server-info", func(w http.ResponseWriter, r *http.Request) {
-		settings, err := deps.DB.ServerSettings.Get()
+		settings, err := deps.DB.ServerSettings.Get(r.Context())
 		name := "Blab"
 		iconURL := ""
 		if err == nil {
@@ -293,6 +293,7 @@ func corsOptions() cors.Options {
 			"Baggage",
 			"Content-Type",
 			"Sentry-Trace",
+			"Traceparent",
 		},
 		AllowCredentials: true,
 		MaxAge:           300,

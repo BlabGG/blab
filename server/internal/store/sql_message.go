@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -13,8 +14,8 @@ type messageStore struct{ d *DB }
 
 func NewMessageStore(d *DB) MessageStore { return &messageStore{d: d} }
 
-func (s *messageStore) Create(roomID, userID, content string) (*model.Message, error) {
-	id, err := s.d.nextID(s.d, "message_seq", "msg")
+func (s *messageStore) Create(ctx context.Context, roomID, userID, content string) (*model.Message, error) {
+	id, err := s.d.nextID(ctx, s.d, "message_seq", "msg")
 	if err != nil {
 		return nil, fmt.Errorf("next message id: %w", err)
 	}
@@ -29,7 +30,7 @@ func (s *messageStore) Create(roomID, userID, content string) (*model.Message, e
 		query = "INSERT INTO messages (id, server_id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?, ?)"
 		args = []interface{}{id, s.d.ServerID, roomID, userID, content, now}
 	}
-	res, err := s.d.Exec(query, args...)
+	res, err := s.d.ExecContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("insert message: %w", err)
 	}
@@ -38,7 +39,7 @@ func (s *messageStore) Create(roomID, userID, content string) (*model.Message, e
 	filt, uArgs := s.d.serverFilter()
 	uArgs = append(uArgs, userID)
 	var username string
-	err = s.d.QueryRow("SELECT username FROM users WHERE "+filt+"id = ?", uArgs...).Scan(&username)
+	err = s.d.QueryRowContext(ctx, "SELECT username FROM users WHERE "+filt+"id = ?", uArgs...).Scan(&username)
 	if err != nil {
 		return nil, fmt.Errorf("get username: %w", err)
 	}
@@ -49,8 +50,8 @@ func (s *messageStore) Create(roomID, userID, content string) (*model.Message, e
 	}, nil
 }
 
-func (s *messageStore) List(roomID string, before string, limit int) ([]*model.Message, error) {
-	var rows *sql.Rows
+func (s *messageStore) List(ctx context.Context, roomID string, before string, limit int) ([]*model.Message, error) {
+	var rows *Rows
 	var err error
 
 	// SQLite uses rowid for tie-breaking, MySQL uses numeric id.
@@ -64,7 +65,7 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 	filt, fArgs := s.d.serverFilterFor("m")
 	if before == "" {
 		args := append(fArgs, roomID, limit)
-		rows, err = s.d.Query(
+		rows, err = s.d.QueryContext(ctx,
 			fmt.Sprintf(`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 			 FROM messages m JOIN users u ON u.id = m.user_id
 			 WHERE %sm.room_id = ?
@@ -74,7 +75,7 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 		)
 	} else {
 		args := append(fArgs, roomID, before, before, before, limit)
-		rows, err = s.d.Query(
+		rows, err = s.d.QueryContext(ctx,
 			fmt.Sprintf(`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 			 FROM messages m JOIN users u ON u.id = m.user_id
 			 WHERE %sm.room_id = ?
@@ -107,11 +108,11 @@ func (s *messageStore) List(roomID string, before string, limit int) ([]*model.M
 	return messages, nil
 }
 
-func (s *messageStore) Get(id string) (*model.Message, error) {
+func (s *messageStore) Get(ctx context.Context, id string) (*model.Message, error) {
 	msg := &model.Message{}
 	filt, args := s.d.serverFilterFor("m")
 	args = append(args, id)
-	err := s.d.QueryRow(
+	err := s.d.QueryRowContext(ctx,
 		`SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
 		 FROM messages m JOIN users u ON u.id = m.user_id
 		 WHERE `+filt+`m.id = ?`, args...,
@@ -125,10 +126,10 @@ func (s *messageStore) Get(id string) (*model.Message, error) {
 	return msg, nil
 }
 
-func (s *messageStore) Delete(id string) error {
+func (s *messageStore) Delete(ctx context.Context, id string) error {
 	filt, args := s.d.serverFilter()
 	args = append(args, id)
-	res, err := s.d.Exec("DELETE FROM messages WHERE "+filt+"id = ?", args...)
+	res, err := s.d.ExecContext(ctx, "DELETE FROM messages WHERE "+filt+"id = ?", args...)
 	if err != nil {
 		return fmt.Errorf("delete message: %w", err)
 	}
@@ -139,7 +140,7 @@ func (s *messageStore) Delete(id string) error {
 	return nil
 }
 
-func (s *messageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
+func (s *messageStore) LatestIDs(ctx context.Context, roomIDs []string) (map[string]string, error) {
 	if len(roomIDs) == 0 {
 		return map[string]string{}, nil
 	}
@@ -159,7 +160,7 @@ func (s *messageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
 			 )`,
 			s.d.ServerID, strings.Join(placeholders, ","),
 		)
-		rows, err := s.d.Query(query, args...)
+		rows, err := s.d.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("query latest message IDs: %w", err)
 		}
@@ -178,7 +179,7 @@ func (s *messageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
 		 )`,
 		strings.Join(placeholders, ","),
 	)
-	rows, err := s.d.Query(query, args...)
+	rows, err := s.d.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query latest message IDs: %w", err)
 	}
@@ -186,7 +187,7 @@ func (s *messageStore) LatestIDs(roomIDs []string) (map[string]string, error) {
 	return scanLatestIDs(rows)
 }
 
-func scanLatestIDs(rows *sql.Rows) (map[string]string, error) {
+func scanLatestIDs(rows rowScanner) (map[string]string, error) {
 	result := map[string]string{}
 	for rows.Next() {
 		var roomID, msgID string

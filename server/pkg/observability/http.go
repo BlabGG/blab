@@ -17,7 +17,6 @@ import (
 	"github.com/getsentry/sentry-go"
 	"github.com/getsentry/sentry-go/attribute"
 	sentryhttp "github.com/getsentry/sentry-go/http"
-	sentryhttpclient "github.com/getsentry/sentry-go/httpclient"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -173,7 +172,10 @@ func RecordHTTPRequest(ctx context.Context, method, route, path string, status i
 }
 
 func HTTPTransport(original http.RoundTripper) http.RoundTripper {
-	return sentryhttpclient.NewSentryRoundTripper(original)
+	if original == nil {
+		original = http.DefaultTransport
+	}
+	return sentryRoundTripper{original: original}
 }
 
 func HTTPClient(timeout time.Duration) *http.Client {
@@ -181,6 +183,97 @@ func HTTPClient(timeout time.Duration) *http.Client {
 		Timeout:   timeout,
 		Transport: HTTPTransport(nil),
 	}
+}
+
+type sentryRoundTripper struct {
+	original http.RoundTripper
+}
+
+func (t sentryRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r == nil {
+		return t.original.RoundTrip(r)
+	}
+
+	ctx := r.Context()
+	propagateTraceparent, traceTargets := tracePropagationOptions(ctx)
+	shouldPropagate := shouldPropagateTrace(r.URL.String(), traceTargets)
+
+	parentSpan := sentry.SpanFromContext(ctx)
+	if parentSpan == nil {
+		if shouldPropagate {
+			r = requestWithTraceHeaders(r, nil, propagateTraceparent)
+		}
+		return t.original.RoundTrip(r)
+	}
+
+	span := parentSpan.StartChild("http.client", sentry.WithDescription(fmt.Sprintf("%s %s", r.Method, r.URL.Redacted())))
+	defer span.Finish()
+
+	span.SetData("http.request.method", r.Method)
+	span.SetData("server.address", r.URL.Hostname())
+	if port := r.URL.Port(); port != "" {
+		span.SetData("server.port", port)
+	}
+	if shouldPropagate {
+		r = requestWithTraceHeaders(r, span, propagateTraceparent)
+	}
+
+	resp, err := t.original.RoundTrip(r)
+	if err != nil {
+		span.Status = sentry.SpanStatusInternalError
+		return resp, err
+	}
+	if resp != nil {
+		span.Status = sentry.HTTPtoSpanStatus(resp.StatusCode)
+		span.SetData("http.response.status_code", resp.StatusCode)
+		span.SetData("http.response_content_length", resp.ContentLength)
+	}
+	return resp, err
+}
+
+func requestWithTraceHeaders(r *http.Request, span *sentry.Span, propagateTraceparent bool) *http.Request {
+	next := r.Clone(r.Context())
+	if span != nil {
+		next.Header.Add(sentry.SentryBaggageHeader, span.ToBaggage())
+		next.Header.Add(sentry.SentryTraceHeader, span.ToSentryTrace())
+		if propagateTraceparent {
+			next.Header.Add(sentry.TraceparentHeader, span.ToTraceparent())
+		}
+		return next
+	}
+
+	if hub := sentry.GetHubFromContext(r.Context()); hub != nil {
+		next.Header.Add(sentry.SentryBaggageHeader, hub.GetBaggage())
+		next.Header.Add(sentry.SentryTraceHeader, hub.GetTraceparent())
+		if propagateTraceparent {
+			next.Header.Add(sentry.TraceparentHeader, hub.GetTraceparentW3C())
+		}
+	}
+	return next
+}
+
+func tracePropagationOptions(ctx context.Context) (bool, []string) {
+	hub := sentry.GetHubFromContext(ctx)
+	if hub == nil {
+		hub = sentry.CurrentHub()
+	}
+	if hub == nil || hub.Client() == nil {
+		return false, nil
+	}
+	options := hub.Client().Options()
+	return options.PropagateTraceparent, options.TracePropagationTargets
+}
+
+func shouldPropagateTrace(requestURL string, targets []string) bool {
+	if len(targets) == 0 {
+		return true
+	}
+	for _, target := range targets {
+		if target != "" && strings.Contains(requestURL, target) {
+			return true
+		}
+	}
+	return false
 }
 
 type statusWriter struct {
