@@ -65,7 +65,7 @@ export default function RoomItem({
       aria-label={`Open ${room.type} channel ${room.name}`}
       style={{
         ...styles.item,
-        background: isActive ? "var(--surface-3)" : "transparent",
+        background: isActive ? "var(--surface-3)" : hovered || focused ? "var(--surface-2)" : "transparent",
         color: isActive ? "var(--text-strong)" : "var(--text-normal)",
         opacity: isDragging ? 0.4 : 1,
       }}
@@ -78,9 +78,9 @@ export default function RoomItem({
         )}
       </span>
       <span style={styles.name}>{room.name}</span>
-      {!isActive && !hovered && mentionCount && mentionCount > 0 ? (
+      {!isActive && mentionCount && mentionCount > 0 ? (
         <span className="ui-badge ui-badge-danger" style={styles.mentionBadge}>{mentionCount}</span>
-      ) : hasUnread && !isActive && !hovered ? (
+      ) : hasUnread && !isActive ? (
         <span style={styles.unreadDot} />
       ) : null}
       {(hovered || focused) && onSettings && (
