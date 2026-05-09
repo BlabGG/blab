@@ -385,8 +385,13 @@ private struct AttachmentRemoteImage: View {
     let url: URL
     @State private var phase: AttachmentRemoteImagePhase = .loading
 
+    private let previewWidth: CGFloat = 320
+    private let previewHeight: CGFloat = 240
+
     var body: some View {
         content
+            .frame(width: previewWidth, height: previewHeight, alignment: .center)
+            .background(.quaternary)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -409,7 +414,7 @@ private struct AttachmentRemoteImage: View {
             image
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: 320, maxHeight: 360, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failure:
             imagePlaceholder(systemImage: "photo.badge.exclamationmark")
         }
@@ -448,14 +453,10 @@ private struct AttachmentRemoteImage: View {
     }
 
     private func imagePlaceholder(systemImage: String) -> some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(.quaternary)
-            .frame(width: 220, height: 150)
-            .overlay {
-                Image(systemName: systemImage)
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-            }
+        Image(systemName: systemImage)
+            .font(.title2)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
