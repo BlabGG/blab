@@ -47,6 +47,7 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const [popover, setPopover] = useState<{ user: User; x: number; y: number } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ message: Message; sender?: User } | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const messageStackRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const roles = useServerStore((s) => s.roles);
   const emojis = useServerStore((s) => s.emojis);
@@ -111,11 +112,38 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
     if (el) el.scrollTop = el.scrollHeight;
   }, []);
 
+  const scheduleScrollToBottom = useCallback(() => {
+    if (!shouldScroll.current) return undefined;
+    const frame = window.requestAnimationFrame(scrollToBottom);
+    return () => window.cancelAnimationFrame(frame);
+  }, [scrollToBottom, shouldScroll]);
+
   useEffect(() => {
     if (shouldScroll.current) {
       scrollToBottom();
     }
   }, [messages, scrollToBottom, shouldScroll]);
+
+  useEffect(() => {
+    const stack = messageStackRef.current;
+    if (!stack || typeof ResizeObserver === "undefined") return;
+
+    let cancelScroll: (() => void) | undefined;
+    const observer = new ResizeObserver(() => {
+      cancelScroll?.();
+      cancelScroll = scheduleScrollToBottom();
+    });
+
+    observer.observe(stack);
+    cancelScroll = scheduleScrollToBottom();
+
+    return () => {
+      cancelScroll?.();
+      observer.disconnect();
+    };
+  }, [scheduleScrollToBottom]);
+
+  useEffect(() => scheduleScrollToBottom(), [attachments.length, scheduleScrollToBottom]);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -227,56 +255,58 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
         }}
         onScroll={handleScroll}
       >
-        <div style={styles.spacer} />
-        {hasMore && messages.length > 0 && (
-          <button onClick={loadOlder} style={styles.loadMore}>
-            Load older messages
-          </button>
-        )}
-        {messages.map((msg, i) => {
-          const showSeparator =
-            lastReadRef.current &&
-            msg.id !== lastReadRef.current &&
-            i > 0 &&
-            messages[i - 1].id === lastReadRef.current &&
-            lastReadRef.current !== messages[messages.length - 1].id;
+        <div ref={messageStackRef} style={styles.messageStack}>
+          <div style={styles.spacer} />
+          {hasMore && messages.length > 0 && (
+            <button onClick={loadOlder} style={styles.loadMore}>
+              Load older messages
+            </button>
+          )}
+          {messages.map((msg, i) => {
+            const showSeparator =
+              lastReadRef.current &&
+              msg.id !== lastReadRef.current &&
+              i > 0 &&
+              messages[i - 1].id === lastReadRef.current &&
+              lastReadRef.current !== messages[messages.length - 1].id;
 
-          return (
-            <MessageItem
-              key={msg.id}
-              msg={msg}
-              sender={usersById.get(msg.userId)}
+            return (
+              <MessageItem
+                key={msg.id}
+                msg={msg}
+                sender={usersById.get(msg.userId)}
+                currentUserId={currentUserId}
+                showUnreadSeparator={!!showSeparator}
+                users={users}
+                roles={roles}
+                emojis={emojis}
+                rooms={rooms}
+                canManageMessages={permissions.manageMessages}
+                onToggleReaction={handleToggleReaction}
+                onUsernameClick={handleUsernameClick}
+                onDeleteMessage={handleRequestDelete}
+                onSendMessage={onSendMessage}
+                onChannelClick={onChannelClick}
+              />
+            );
+          })}
+          {!initialLoading && messages.length === 0 && (
+            <div style={styles.emptyState}>
+              <p style={styles.emptyText}>No messages yet. Start the conversation.</p>
+            </div>
+          )}
+          {popover && (
+            <UserPopover
+              user={popover.user}
+              x={popover.x}
+              y={popover.y}
+              onClose={() => setPopover(null)}
               currentUserId={currentUserId}
-              showUnreadSeparator={!!showSeparator}
-              users={users}
-              roles={roles}
-              emojis={emojis}
-              rooms={rooms}
-              canManageMessages={permissions.manageMessages}
-              onToggleReaction={handleToggleReaction}
-              onUsernameClick={handleUsernameClick}
-              onDeleteMessage={handleRequestDelete}
               onSendMessage={onSendMessage}
-              onChannelClick={onChannelClick}
             />
-          );
-        })}
-        {!initialLoading && messages.length === 0 && (
-          <div style={styles.emptyState}>
-            <p style={styles.emptyText}>No messages yet. Start the conversation.</p>
-          </div>
-        )}
-        {popover && (
-          <UserPopover
-            user={popover.user}
-            x={popover.x}
-            y={popover.y}
-            onClose={() => setPopover(null)}
-            currentUserId={currentUserId}
-            onSendMessage={onSendMessage}
-          />
-        )}
-        <div />
+          )}
+          <div />
+        </div>
       </div>
       {pendingDelete && (
         <DeleteMessageModal
@@ -433,7 +463,8 @@ const styles: Record<string, React.CSSProperties> = {
   icon: { color: "var(--text-muted)", display: "inline-flex", alignItems: "center", justifyContent: "center" },
   title: { fontSize: "var(--font-size-lg)", fontWeight: 650, color: "var(--text-strong)" },
   addMembersBtn: { marginLeft: "auto", background: "none", border: "none", padding: "var(--space-1)", cursor: "pointer", color: "var(--text-secondary)", display: "flex", alignItems: "center" },
-  messages: { flex: 1, minHeight: 0, overflow: "auto", padding: "var(--space-3) var(--space-3) var(--space-1)", display: "flex", flexDirection: "column", gap: "var(--space-3)" },
+  messages: { flex: 1, minHeight: 0, overflow: "auto", padding: "var(--space-3) var(--space-3) var(--space-1)" },
+  messageStack: { minHeight: "100%", display: "flex", flexDirection: "column", gap: "var(--space-3)" },
   spacer: { flex: 1 },
   loadMore: { alignSelf: "center", background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", padding: "6px 14px", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600 },
   inputBar: { position: "fixed", bottom: 0, zIndex: 2, flexShrink: 0, padding: "var(--space-1) var(--space-3) var(--space-3)", background: "var(--surface-0)" },
