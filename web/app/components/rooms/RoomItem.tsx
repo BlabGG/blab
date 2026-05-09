@@ -31,6 +31,9 @@ export default function RoomItem({
   const [cogHovered, setCogHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [focused, setFocused] = useState(false);
+  const hasMention = !!mentionCount && mentionCount > 0;
+  const isUnread = !isActive && (hasMention || !!hasUnread);
+  const showSettings = hovered || focused;
 
   return (
     <div
@@ -77,29 +80,43 @@ export default function RoomItem({
           <SpeakerWaveIcon style={{ width: 14, height: 14 }} />
         )}
       </span>
-      <span style={styles.name}>{room.name}</span>
-      {!isActive && mentionCount && mentionCount > 0 ? (
-        <span className="ui-badge ui-badge-danger" style={styles.mentionBadge}>{mentionCount}</span>
-      ) : hasUnread && !isActive ? (
-        <span style={styles.unreadDot} />
-      ) : null}
-      {(hovered || focused) && onSettings && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSettings();
-          }}
-          onMouseEnter={() => setCogHovered(true)}
-          onMouseLeave={() => setCogHovered(false)}
-          style={{
-            ...styles.cog,
-            color: cogHovered ? "var(--text-strong)" : "var(--text-muted)",
-          }}
-          aria-label={`Channel settings for ${room.name}`}
-        >
-          <Cog6ToothIcon style={{ width: 16, height: 16 }} />
-        </button>
+      <span
+        style={{
+          ...styles.name,
+          color: isActive || isUnread ? "var(--text-strong)" : "var(--text-normal)",
+          fontWeight: isActive || isUnread ? 600 : 400,
+        }}
+      >
+        {room.name}
+      </span>
+      <span style={styles.statusSlot}>
+        {!isActive && hasMention ? (
+          <span className="ui-badge ui-badge-danger" style={styles.mentionBadge}>{mentionCount}</span>
+        ) : hasUnread && !isActive ? (
+          <span style={styles.unreadDot} />
+        ) : null}
+      </span>
+      {onSettings && (
+        <span style={styles.settingsSlot}>
+          {showSettings && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSettings();
+              }}
+              onMouseEnter={() => setCogHovered(true)}
+              onMouseLeave={() => setCogHovered(false)}
+              style={{
+                ...styles.cog,
+                color: cogHovered ? "var(--text-strong)" : "var(--text-muted)",
+              }}
+              aria-label={`Channel settings for ${room.name}`}
+            >
+              <Cog6ToothIcon style={{ width: 16, height: 16 }} />
+            </button>
+          )}
+        </span>
       )}
     </div>
   );
@@ -132,6 +149,14 @@ const styles: Record<string, React.CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     flex: 1,
+    transition: "color var(--motion-normal) var(--ease-standard), font-weight var(--motion-normal) var(--ease-standard)",
+  },
+  statusSlot: {
+    width: 28,
+    minWidth: 28,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   unreadDot: {
     width: 8,
@@ -143,14 +168,17 @@ const styles: Record<string, React.CSSProperties> = {
   mentionBadge: {
     flexShrink: 0,
   },
+  settingsSlot: {
+    width: 24,
+    minWidth: 24,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   cog: {
     background: "transparent",
     border: "none",
     cursor: "pointer",
-    position: "absolute",
-    right: 8,
-    top: "50%",
-    transform: "translateY(-50%)",
     lineHeight: 1,
     padding: "var(--space-1)",
     borderRadius: "var(--radius-sm)",
