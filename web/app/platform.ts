@@ -1,6 +1,10 @@
 export interface ElectronAPI {
   platform?: string;
-  showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => void;
+  showNotification: (
+    title: string,
+    body: string,
+    opts?: { tag?: string; url?: string },
+  ) => Promise<{ ok: boolean; reason?: string }>;
   setBadgeCount: (count: number) => void;
   focusWindow: () => void;
   onDeepLink: (callback: (url: string) => void) => () => void;

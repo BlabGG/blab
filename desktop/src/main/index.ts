@@ -55,6 +55,7 @@ function createInsetIcon(icon: NativeImage, scale = 0.86): NativeImage {
 
 function createWindow(): void {
   const usesNativeTitleBar = process.platform === "darwin";
+  const preloadPath = join(__dirname, "../preload/index.js");
 
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -74,7 +75,7 @@ function createWindow(): void {
     backgroundColor: "#0f121a",
     show: false,
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: preloadPath,
       contextIsolation: true,
       sandbox: true,
     },
@@ -124,8 +125,9 @@ app.whenReady().then(() => {
     callback(allowed.includes(permission));
   });
 
-  createWindow();
   registerIpcHandlers();
+
+  createWindow();
   setupScreenShare();
   setupTray();
   setupUpdater();

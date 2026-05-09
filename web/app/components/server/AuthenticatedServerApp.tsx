@@ -85,7 +85,12 @@ export default function AuthenticatedServerApp({
   const appContent = (
     <>
       <ErrorBoundary>
-        <AppShell onLogout={handleLogout} onAddServer={() => setShowAddServer(true)} api={api}>
+        <AppShell
+          onLogout={handleLogout}
+          onAddServer={() => setShowAddServer(true)}
+          api={api}
+          eventsService={eventsService}
+        >
           <Outlet context={{ api, serverUrl, eventsService }} />
         </AppShell>
       </ErrorBoundary>

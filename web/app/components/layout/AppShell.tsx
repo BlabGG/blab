@@ -1,17 +1,19 @@
 import { lazy, Suspense, useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useParams, useLocation } from "react-router";
-import { Bars3Icon } from "@heroicons/react/24/outline";
+import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 import type { Category, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
 import { useUIStore } from "../../stores/uiStore";
 import { useVoiceStore } from "../../stores/voiceStore";
+import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { electronPlatform, isElectron } from "../../platform";
 import { haptic } from "../../utils/haptic";
 import { logError } from "../../utils/logger";
 import { backdrop as sharedBackdrop, hamburgerBtn } from "../../styles/shared";
 import useSwipeDrawer from "../../hooks/useSwipeDrawer";
 import { useTabTitle } from "../../hooks/useTabTitle";
+import { useDesktopNotifications } from "../../hooks/useDesktopNotifications";
 import ServerList from "./ServerList";
 import ServerMenu from "./ServerMenu";
 import UserPanel from "./UserPanel";
@@ -53,11 +55,12 @@ function MembersFallback() {
 interface Props {
   children: React.ReactNode;
   api: ScopedApi;
+  eventsService: GlobalEventsService | null;
   onLogout: () => void;
   onAddServer: () => void;
 }
 
-export default function AppShell({ children, api, onLogout, onAddServer }: Props) {
+export default function AppShell({ children, api, eventsService, onLogout, onAddServer }: Props) {
   const navigate = useNavigate();
   const params = useParams();
   const location = useLocation();
@@ -110,6 +113,20 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
       : rooms.find((r) => r.id === currentRoomId) ?? null;
   const currentUsername = user?.username ?? "";
   useTabTitle({ currentRoom, conversations, userId: user?.id ?? "" });
+  const currentRoomRef = useRef(currentRoom);
+  currentRoomRef.current = currentRoom;
+  const {
+    showNotifBanner,
+    handleEnableNotifications,
+    dismissNotifBanner,
+  } = useDesktopNotifications({
+    userId: user?.id ?? "",
+    currentRoomRef,
+    rooms,
+    conversations,
+    api,
+    eventsService,
+  });
 
   const mobileSidebarWidth = 320;
   const mobileServerRailWidth = 60;
@@ -367,6 +384,17 @@ export default function AppShell({ children, api, onLogout, onAddServer }: Props
           />
         </Suspense>
       )}
+      {showNotifBanner && (
+        <div style={styles.notificationBanner} role="status">
+          <span style={styles.notificationText}>Enable desktop notifications for mentions and DMs.</span>
+          <div style={styles.notificationActions}>
+            <button className="ui-btn ui-btn-primary ui-btn-sm" onClick={handleEnableNotifications}>Enable</button>
+            <button className="ui-icon-btn" onClick={dismissNotifBanner} aria-label="Dismiss notification prompt">
+              <XMarkIcon style={{ width: 18, height: 18 }} />
+            </button>
+          </div>
+        </div>
+      )}
       <UpdateBanner />
     </div>
   );
@@ -395,5 +423,31 @@ const styles: Record<string, React.CSSProperties> = {
     height: 28,
     borderRadius: "var(--radius-sm)",
     background: "var(--surface-2)",
+  },
+  notificationBanner: {
+    position: "fixed",
+    right: "var(--space-4)",
+    bottom: "var(--space-4)",
+    zIndex: 120,
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-3)",
+    maxWidth: 420,
+    padding: "var(--space-3)",
+    background: "var(--surface-1)",
+    border: "1px solid var(--panel-border)",
+    borderRadius: "var(--radius-md)",
+    boxShadow: "var(--shadow-panel)",
+  },
+  notificationText: {
+    color: "var(--text-primary)",
+    fontSize: "var(--font-size-sm)",
+    lineHeight: 1.4,
+  },
+  notificationActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-2)",
+    flexShrink: 0,
   },
 };

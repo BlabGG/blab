@@ -1,4 +1,3 @@
-import "@sentry/electron/preload";
 import { contextBridge, ipcRenderer } from "electron";
 
 type WindowState = {
@@ -19,7 +18,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   platform: process.platform,
 
   showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => {
-    ipcRenderer.send("show-notification", title, body, opts);
+    return ipcRenderer.invoke("show-notification", title, body, opts) as Promise<{ ok: boolean; reason?: string }>;
   },
 
   setBadgeCount: (count: number) => {

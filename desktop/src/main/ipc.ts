@@ -1,22 +1,66 @@
 import { app, BrowserWindow, ipcMain, Notification } from "electron";
 import { getMainWindow } from "./index";
 
+const activeNotifications = new Set<Notification>();
+
 export function registerIpcHandlers(): void {
-  ipcMain.on("show-notification", (_event, title: string, body: string, opts?: { tag?: string; url?: string }) => {
-    const notification = new Notification({ title, body });
+  ipcMain.handle("show-notification", (_event, title: string, body: string, opts?: { tag?: string; url?: string }) => {
+    if (!Notification.isSupported()) {
+      return { ok: false, reason: "unsupported" };
+    }
 
-    notification.on("click", () => {
-      const win = getMainWindow();
-      if (win) {
-        win.show();
-        win.focus();
-        if (opts?.url) {
-          win.webContents.send("navigate", opts.url);
+    return new Promise<{ ok: boolean; reason?: string }>((resolve) => {
+      const notification = new Notification({
+        title,
+        body,
+        silent: false,
+        sound: "default",
+      });
+      let settled = false;
+      activeNotifications.add(notification);
+
+      const finish = (result: { ok: boolean; reason?: string }) => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
+
+      const release = () => {
+        activeNotifications.delete(notification);
+      };
+
+      notification.on("show", () => {
+        finish({ ok: true });
+      });
+
+      notification.on("failed", (_event, error) => {
+        release();
+        finish({ ok: false, reason: error || "failed" });
+      });
+
+      notification.on("close", () => {
+        release();
+      });
+
+      notification.on("click", () => {
+        const win = getMainWindow();
+        if (win) {
+          win.show();
+          win.focus();
+          if (opts?.url) {
+            win.webContents.send("navigate", opts.url);
+          }
         }
-      }
-    });
+      });
 
-    notification.show();
+      setTimeout(() => {
+        if (!settled) {
+          finish({ ok: false, reason: "show-timeout" });
+        }
+      }, 1500);
+
+      notification.show();
+    });
   });
 
   ipcMain.on("set-badge-count", (_event, count: number) => {

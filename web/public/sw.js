@@ -26,15 +26,19 @@ async function writePendingNav(url) {
 }
 
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
+  if (!event.data) {
+    return;
+  }
 
   const payload = event.data.json();
   const { title, body, tag, url } = payload;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
-      const hasFocusedClient = clients.some((c) => c.visibilityState === "visible");
-      if (hasFocusedClient) return;
+      const hasFocusedClient = clients.some((c) => c.focused);
+      if (hasFocusedClient) {
+        return;
+      }
 
       await writePendingNav(url || "/");
 
@@ -43,6 +47,8 @@ self.addEventListener("push", (event) => {
         icon: "/pwa-192x192.png",
         badge: "/pwa-192x192.png",
         tag: tag || undefined,
+        renotify: !!tag,
+        silent: false,
         data: { url: url || "/" },
       });
     }),
