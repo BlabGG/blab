@@ -34,6 +34,8 @@ export default function RoomItem({
   const hasMention = !!mentionCount && mentionCount > 0;
   const isUnread = !isActive && (hasMention || !!hasUnread);
   const showSettings = hovered || focused;
+  const emphasizedColor = isActive || isUnread ? "var(--text-strong)" : "var(--text-normal)";
+  const channelIconColor = isActive || isUnread ? "var(--text-strong)" : "var(--text-muted)";
 
   return (
     <div
@@ -73,7 +75,7 @@ export default function RoomItem({
         opacity: isDragging ? 0.4 : 1,
       }}
     >
-      <span style={styles.icon}>
+      <span style={{ ...styles.icon, color: channelIconColor }}>
         {room.type === "text" ? (
           <HashtagIcon style={{ width: 14, height: 14 }} />
         ) : (
@@ -83,7 +85,7 @@ export default function RoomItem({
       <span
         style={{
           ...styles.name,
-          color: isActive || isUnread ? "var(--text-strong)" : "var(--text-normal)",
+          color: emphasizedColor,
           fontWeight: isActive || isUnread ? 600 : 400,
         }}
       >
