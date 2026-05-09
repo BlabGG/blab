@@ -97,6 +97,15 @@
   --overlay-video-label: rgba(0, 0, 0, 0.6);
   --emoji-picker-category-bg: rgba(17, 25, 46, 0.94);
   --emoji-picker-skin-tone-bg: rgba(17, 25, 46, 0.95);
+  --syntax-comment: #7f89a8;
+  --syntax-keyword: #b49cff;
+  --syntax-string: #76d99a;
+  --syntax-number: #f6c177;
+  --syntax-title: #75c7ff;
+  --syntax-attribute: #f7a8b8;
+  --syntax-meta: #c5b8ff;
+  --syntax-deletion: #ff7d90;
+  --syntax-addition: #4fd19a;
 
   /* Motion tokens */
   --motion-fast: 0.15s;
@@ -157,6 +166,15 @@
     --overlay-video-label: rgba(17, 24, 39, 0.66);
     --emoji-picker-category-bg: rgba(255, 255, 255, 0.94);
     --emoji-picker-skin-tone-bg: rgba(255, 255, 255, 0.96);
+    --syntax-comment: #6b7280;
+    --syntax-keyword: #6d28d9;
+    --syntax-string: #15803d;
+    --syntax-number: #b45309;
+    --syntax-title: #0369a1;
+    --syntax-attribute: #be123c;
+    --syntax-meta: #7c3aed;
+    --syntax-deletion: #dc2626;
+    --syntax-addition: #047857;
   }
 }
 
@@ -181,6 +199,56 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.file-code-preview .hljs-comment,
+.file-code-preview .hljs-quote {
+  color: var(--syntax-comment);
+}
+
+.file-code-preview .hljs-keyword,
+.file-code-preview .hljs-selector-tag,
+.file-code-preview .hljs-built_in,
+.file-code-preview .hljs-type {
+  color: var(--syntax-keyword);
+}
+
+.file-code-preview .hljs-string,
+.file-code-preview .hljs-symbol,
+.file-code-preview .hljs-bullet {
+  color: var(--syntax-string);
+}
+
+.file-code-preview .hljs-number,
+.file-code-preview .hljs-literal {
+  color: var(--syntax-number);
+}
+
+.file-code-preview .hljs-title,
+.file-code-preview .hljs-section,
+.file-code-preview .hljs-name {
+  color: var(--syntax-title);
+}
+
+.file-code-preview .hljs-attr,
+.file-code-preview .hljs-attribute,
+.file-code-preview .hljs-variable,
+.file-code-preview .hljs-template-variable {
+  color: var(--syntax-attribute);
+}
+
+.file-code-preview .hljs-meta,
+.file-code-preview .hljs-selector-id,
+.file-code-preview .hljs-selector-class {
+  color: var(--syntax-meta);
+}
+
+.file-code-preview .hljs-deletion {
+  color: var(--syntax-deletion);
+}
+
+.file-code-preview .hljs-addition {
+  color: var(--syntax-addition);
 }
 
 #root {

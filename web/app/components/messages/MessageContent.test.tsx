@@ -57,6 +57,10 @@ function makeEmoji(overrides: Partial<Emoji> = {}): Emoji {
 }
 
 describe("MessageContent", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   describe("Markdown rendering", () => {
     it("renders bold text", () => {
       render(<MessageContent content="**bold text**" />);
@@ -379,6 +383,69 @@ describe("MessageContent", () => {
       expect(link).toHaveAttribute("href", "https://example.com/report.pdf");
       expect(link).toHaveAttribute("download", "report.pdf");
       expect(screen.getByText(/Download file - 2 KB/)).toBeInTheDocument();
+    });
+
+    it("renders text attachments as highlighted previews with line numbers and download", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(
+        "const answer = 42;\nconsole.log(answer);\n",
+        { status: 200, headers: { "Content-Type": "text/plain" } },
+      )));
+
+      const { container } = render(
+        <MessageContent
+          content=""
+          attachments={[{
+            id: "att_1",
+            messageId: "msg_1",
+            fileName: "example.ts",
+            contentType: "application/octet-stream",
+            sizeBytes: 40,
+            kind: "file",
+            url: "https://example.com/example.ts",
+            createdAt: "2024-01-01T00:00:00Z",
+          }]}
+        />,
+      );
+
+      const preview = await screen.findByLabelText("example.ts preview");
+      expect(preview).toHaveTextContent("const answer = 42;");
+      expect(preview.querySelectorAll("[data-line-number]")).toHaveLength(3);
+      expect(container.querySelector(".hljs-keyword")).toBeInTheDocument();
+      const download = screen.getByRole("link", { name: "Download example.ts" });
+      expect(download).toHaveAttribute("href", "https://example.com/example.ts");
+      expect(download).toHaveAttribute("download", "example.ts");
+    });
+
+    it("expands long text attachment previews inline", async () => {
+      const user = userEvent.setup();
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(
+        Array.from({ length: 8 }, (_, i) => `line${i + 1}`).join("\n"),
+        { status: 200, headers: { "Content-Type": "text/plain" } },
+      )));
+
+      render(
+        <MessageContent
+          content=""
+          attachments={[{
+            id: "att_1",
+            messageId: "msg_1",
+            fileName: "long.js",
+            contentType: "application/octet-stream",
+            sizeBytes: 48,
+            kind: "file",
+            url: "https://example.com/long.js",
+            createdAt: "2024-01-01T00:00:00Z",
+          }]}
+        />,
+      );
+
+      const preview = await screen.findByLabelText("long.js preview");
+      expect(preview.querySelectorAll("[data-line-number]")).toHaveLength(6);
+
+      await user.click(screen.getByRole("button", { name: /Click to expand inline \(8 lines\)/ }));
+
+      expect(preview.querySelectorAll("[data-line-number]")).toHaveLength(8);
+      expect(preview).toHaveTextContent("line8");
     });
   });
 

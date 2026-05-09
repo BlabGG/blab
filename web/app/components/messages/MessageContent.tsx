@@ -10,7 +10,8 @@ import { remarkMentions } from "../../utils/remarkMentions";
 import { remarkCustomEmojis } from "../../utils/remarkCustomEmojis";
 import { remarkLineBreaks } from "../../utils/remarkLineBreaks";
 import { fixedImageVariantAttrs, responsiveImageVariantAttrs } from "../../utils/imageVariants";
-import { DocumentArrowDownIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
+import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
+import FileAttachmentPreview from "./FileAttachmentPreview";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
@@ -349,34 +350,7 @@ function MessageAttachmentPreview({ attachment }: { attachment: MessageAttachmen
     );
   }
 
-  return (
-    <a
-      href={attachment.url}
-      download={attachment.fileName}
-      target="_blank"
-      rel="noopener noreferrer"
-      style={styles.fileAttachment}
-    >
-      <DocumentArrowDownIcon style={styles.fileIcon} />
-      <span style={styles.fileMeta}>
-        <span style={styles.fileName}>{attachment.fileName}</span>
-        <span style={styles.fileSubtext}>Download file - {formatFileSize(attachment.sizeBytes)}</span>
-      </span>
-    </a>
-  );
-}
-
-function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  let value = bytes;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex++;
-  }
-  const precision = value >= 10 || unitIndex === 0 || Number.isInteger(value) ? 0 : 1;
-  return `${value.toFixed(precision)} ${units[unitIndex]}`;
+  return <FileAttachmentPreview attachment={attachment} />;
 }
 
 const styles: Record<string, React.CSSProperties> = {
@@ -551,39 +525,5 @@ const styles: Record<string, React.CSSProperties> = {
     maxHeight: 320,
     borderRadius: "var(--radius)",
     background: "black",
-  },
-  fileAttachment: {
-    display: "flex",
-    alignItems: "center",
-    gap: "var(--space-3)",
-    maxWidth: "min(420px, 100%)",
-    padding: "var(--space-3)",
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-1)",
-    color: "var(--text-normal)",
-    textDecoration: "none",
-  },
-  fileIcon: {
-    width: 24,
-    height: 24,
-    flexShrink: 0,
-    color: "var(--accent)",
-  },
-  fileMeta: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-  },
-  fileName: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontSize: "var(--font-size-sm)",
-    fontWeight: 600,
-  },
-  fileSubtext: {
-    color: "var(--text-muted)",
-    fontSize: "var(--font-size-xs)",
   },
 };
