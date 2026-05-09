@@ -122,6 +122,7 @@ struct MessageListView: View {
                                 case .message(let message):
                                     MessageRow(
                                         message: message,
+                                        sender: messageUsers.first { $0.id == message.userID },
                                         users: messageUsers,
                                         rooms: model.selectedBootstrap?.rooms ?? [],
                                         serverBaseURL: model.selectedServer?.url,
@@ -368,6 +369,7 @@ private struct MentionedChannelDestination: View {
                             ForEach(messages) { message in
                                 MessageRow(
                                     message: message,
+                                    sender: messageUsers.first { $0.id == message.userID },
                                     users: messageUsers,
                                     rooms: model.selectedBootstrap?.rooms ?? [],
                                     serverBaseURL: model.selectedServer?.url,

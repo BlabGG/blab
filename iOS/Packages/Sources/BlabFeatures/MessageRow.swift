@@ -9,6 +9,7 @@ import AppKit
 
 struct MessageRow: View {
     let message: Message
+    var sender: User? = nil
     var users: [User] = []
     var rooms: [Room] = []
     var serverBaseURL: URL?
@@ -22,45 +23,57 @@ struct MessageRow: View {
     var onPresentActions: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(message.username)
-                    .font(.headline)
-                Text(formattedTimestamp)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 10) {
+            UserAvatar(user: displaySender, size: 34, baseURL: serverBaseURL)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(message.username)
+                        .font(.headline)
+                    Text(formattedTimestamp)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !message.content.isEmpty {
+                    renderedContent
+                        .font(.body)
+                        .environment(\.openURL, OpenURLAction { url in
+                            handleMentionURL(url)
+                        })
+                }
+                if !message.attachments.isEmpty {
+                    MessageAttachmentsView(attachments: message.attachments, serverBaseURL: serverBaseURL)
+                        .padding(.top, message.content.isEmpty ? 2 : 6)
+                }
+                if !message.reactions.isEmpty {
+                    ReactionBar(
+                        reactions: message.reactions,
+                        currentUserID: currentUserID,
+                        emojis: emojis,
+                        onToggleReaction: onToggleReaction,
+                        onAddReaction: onAddReaction
+                    )
+                }
             }
-            if !message.content.isEmpty {
-                renderedContent
-                    .font(.body)
-                    .environment(\.openURL, OpenURLAction { url in
-                        handleMentionURL(url)
-                    })
-            }
-            if !message.attachments.isEmpty {
-                MessageAttachmentsView(attachments: message.attachments, serverBaseURL: serverBaseURL)
-                    .padding(.top, message.content.isEmpty ? 2 : 6)
-            }
-            if !message.reactions.isEmpty {
-                ReactionBar(
-                    reactions: message.reactions,
-                    currentUserID: currentUserID,
-                    emojis: emojis,
-                    onToggleReaction: onToggleReaction,
-                    onAddReaction: onAddReaction
-                )
-            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.quinary)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.quinary)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onLongPressGesture {
             onPresentActions?()
         }
+    }
+
+    private var displaySender: User {
+        sender
+            ?? users.first { $0.id == message.userID }
+            ?? User(id: message.userID, username: message.username, createdAt: message.createdAt)
     }
 
     private enum ContentSegment {
@@ -603,12 +616,12 @@ private struct AttachmentRemoteImage: View {
     let url: URL
     @State private var phase: AttachmentRemoteImagePhase = .loading
 
-    private let previewWidth: CGFloat = 320
-    private let previewHeight: CGFloat = 240
+    private let previewAspectRatio: CGFloat = 4 / 3
 
     var body: some View {
         content
-            .frame(width: previewWidth, height: previewHeight, alignment: .center)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .aspectRatio(previewAspectRatio, contentMode: .fit)
             .background(.quaternary)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {

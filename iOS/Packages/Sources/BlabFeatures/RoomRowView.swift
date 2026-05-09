@@ -220,11 +220,12 @@ private struct DMIconView: View {
 struct UserAvatar: View {
     let user: User
     let size: CGFloat
+    var baseURL: URL? = nil
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Group {
-            if let url = user.avatarURL {
+            if let url = resolvedAvatarURL {
                 let variantURL = url.blabImageVariant(
                     fittingPixelWidth: Double(size * displayScale),
                     candidates: BlabImageVariantWidths.avatars
@@ -243,6 +244,15 @@ struct UserAvatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+
+    private var resolvedAvatarURL: URL? {
+        guard let url = user.avatarURL else { return nil }
+        if url.scheme != nil {
+            return url
+        }
+        guard let baseURL else { return url }
+        return URL(string: url.relativeString, relativeTo: baseURL)?.absoluteURL
     }
 
     private var initials: some View {
