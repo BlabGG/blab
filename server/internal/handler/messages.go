@@ -17,6 +17,7 @@ import (
 	authmw "github.com/dlett/blab/server/internal/middleware"
 	"github.com/dlett/blab/server/internal/model"
 	"github.com/dlett/blab/server/internal/push"
+	"github.com/dlett/blab/server/internal/storage"
 	"github.com/dlett/blab/server/internal/store"
 	"github.com/dlett/blab/server/pkg/lifecycle"
 )
@@ -48,6 +49,7 @@ type MessageHandler struct {
 	reactions     store.ReactionStore
 	conversations store.ConversationStore
 	roles         store.RoleStore
+	storage       storage.Storage
 	hub           hub.RoomBroadcaster
 	globalHub     hub.GlobalBroadcaster
 	pushSender    *push.Sender
@@ -55,12 +57,12 @@ type MessageHandler struct {
 	lifecycle     *lifecycle.State
 }
 
-func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender, serverURL string, states ...*lifecycle.State) *MessageHandler {
+func NewMessageHandler(rs store.RoomStore, m store.MessageStore, us store.UserStore, ms store.MentionStore, reactS store.ReactionStore, cs store.ConversationStore, roles store.RoleStore, storage storage.Storage, h hub.RoomBroadcaster, g hub.GlobalBroadcaster, ps *push.Sender, serverURL string, states ...*lifecycle.State) *MessageHandler {
 	var state *lifecycle.State
 	if len(states) > 0 {
 		state = states[0]
 	}
-	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, hub: h, globalHub: g, pushSender: ps, serverURL: strings.TrimRight(serverURL, "/"), lifecycle: state}
+	return &MessageHandler{rooms: rs, messages: m, users: us, mentions: ms, reactions: reactS, conversations: cs, roles: roles, storage: storage, hub: h, globalHub: g, pushSender: ps, serverURL: strings.TrimRight(serverURL, "/"), lifecycle: state}
 }
 
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
@@ -144,26 +146,20 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var req struct {
-		Content string `json:"content"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	if len(req.Content) == 0 || len(req.Content) > messageContentMaxLen {
-		writeError(w, http.StatusBadRequest, "content must be 1-2000 characters")
-		return
-	}
-
 	user := authmw.UserFromContext(r.Context())
 	if user == nil {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
 
-	msg, err := h.messages.Create(r.Context(), roomID, user.ID, req.Content)
+	payload, ok := h.parseSendMessagePayload(w, r, roomID, user.ID)
+	if !ok {
+		return
+	}
+
+	msg, err := h.messages.CreateWithAttachments(r.Context(), roomID, user.ID, payload.Content, payload.Attachments)
 	if err != nil {
+		h.deleteSavedAttachmentKeys(context.Background(), payload.StorageKeys)
 		writeError(w, http.StatusInternalServerError, "failed to send message")
 		return
 	}
@@ -173,7 +169,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 
 	// Process mentions, global broadcast, and push notifications in the background
 	// to keep the HTTP response fast.
-	go h.processMessageBackground(msg, req.Content, roomID, room, user)
+	go h.processMessageBackground(msg, payload.Content, roomID, room, user)
 
 	writeJSON(w, http.StatusCreated, msg)
 }
@@ -239,6 +235,9 @@ func (h *MessageHandler) processMessageBackground(msg *model.Message, content, r
 	}
 
 	truncated := content
+	if strings.TrimSpace(truncated) == "" {
+		truncated = attachmentPreviewText(msg.Attachments)
+	}
 	if len(truncated) > mentionPreviewMaxLen {
 		truncated = truncated[:mentionPreviewMaxLen] + "..."
 	}
@@ -468,6 +467,14 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 	if err := h.messages.Delete(r.Context(), messageID); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to delete message")
 		return
+	}
+	for _, attachment := range msg.Attachments {
+		if attachment.StorageKey == "" {
+			continue
+		}
+		if err := h.storage.Delete(r.Context(), attachment.StorageKey); err != nil {
+			slog.Warn("delete message attachment", "message_id", messageID, "attachment_id", attachment.ID, "error", err)
+		}
 	}
 
 	go h.hub.BroadcastEvent(roomID, hub.RoomEvent{

@@ -10,12 +10,36 @@ import (
 	"github.com/dlett/blab/server/internal/model"
 )
 
-type messageStore struct{ d *DB }
+type messageStore struct {
+	d          *DB
+	resolveURL func(string) string
+}
 
-func NewMessageStore(d *DB) MessageStore { return &messageStore{d: d} }
+func NewMessageStore(d *DB, resolveURL ...func(string) string) MessageStore {
+	fn := func(key string) string { return key }
+	if len(resolveURL) > 0 && resolveURL[0] != nil {
+		fn = resolveURL[0]
+	}
+	return &messageStore{d: d, resolveURL: fn}
+}
 
 func (s *messageStore) Create(ctx context.Context, roomID, userID, content string) (*model.Message, error) {
-	id, err := s.d.nextID(ctx, s.d, "message_seq", "msg")
+	return s.CreateWithAttachments(ctx, roomID, userID, content, nil)
+}
+
+func (s *messageStore) CreateWithAttachments(ctx context.Context, roomID, userID, content string, attachments []model.MessageAttachmentInput) (*model.Message, error) {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin message tx: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
+	id, err := s.d.nextID(ctx, tx, "message_seq", "msg")
 	if err != nil {
 		return nil, fmt.Errorf("next message id: %w", err)
 	}
@@ -30,7 +54,7 @@ func (s *messageStore) Create(ctx context.Context, roomID, userID, content strin
 		query = "INSERT INTO messages (id, server_id, room_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?, ?)"
 		args = []interface{}{id, s.d.ServerID, roomID, userID, content, now}
 	}
-	res, err := s.d.ExecContext(ctx, query, args...)
+	res, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("insert message: %w", err)
 	}
@@ -39,15 +63,59 @@ func (s *messageStore) Create(ctx context.Context, roomID, userID, content strin
 	filt, uArgs := s.d.serverFilter()
 	uArgs = append(uArgs, userID)
 	var username string
-	err = s.d.QueryRowContext(ctx, "SELECT username FROM users WHERE "+filt+"id = ?", uArgs...).Scan(&username)
+	err = tx.QueryRowContext(ctx, "SELECT username FROM users WHERE "+filt+"id = ?", uArgs...).Scan(&username)
 	if err != nil {
 		return nil, fmt.Errorf("get username: %w", err)
 	}
 
-	return &model.Message{
+	msg := &model.Message{
 		ID: finalID, RoomID: roomID, UserID: userID,
 		Username: username, Content: content, CreatedAt: now,
-	}, nil
+	}
+
+	for _, input := range attachments {
+		attachmentID, err := s.d.nextID(ctx, tx, "message_attachment_seq", "att")
+		if err != nil {
+			return nil, fmt.Errorf("next message attachment id: %w", err)
+		}
+		createdAt := time.Now()
+		var attachQuery string
+		var attachArgs []interface{}
+		if s.d.multi() {
+			attachQuery = `INSERT INTO message_attachments
+				(server_id, message_id, room_id, uploader_id, file_name, content_type, size_bytes, kind, storage_key, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			attachArgs = []interface{}{s.d.ServerID, finalID, roomID, userID, input.FileName, input.ContentType, input.SizeBytes, input.Kind, input.StorageKey, createdAt}
+		} else {
+			attachQuery = `INSERT INTO message_attachments
+				(id, server_id, message_id, room_id, uploader_id, file_name, content_type, size_bytes, kind, storage_key, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			attachArgs = []interface{}{attachmentID, s.d.ServerID, finalID, roomID, userID, input.FileName, input.ContentType, input.SizeBytes, input.Kind, input.StorageKey, createdAt}
+		}
+		res, err := tx.ExecContext(ctx, attachQuery, attachArgs...)
+		if err != nil {
+			return nil, fmt.Errorf("insert message attachment: %w", err)
+		}
+		finalAttachmentID := s.d.idFromResult(res, attachmentID)
+		msg.Attachments = append(msg.Attachments, model.MessageAttachment{
+			ID:          finalAttachmentID,
+			MessageID:   finalID,
+			FileName:    input.FileName,
+			ContentType: input.ContentType,
+			SizeBytes:   input.SizeBytes,
+			Kind:        input.Kind,
+			StorageKey:  input.StorageKey,
+			URL:         s.attachmentURL(input.StorageKey),
+			CreatedAt:   createdAt,
+		})
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit message tx: %w", err)
+	}
+	committed = true
+
+	return msg, nil
 }
 
 func (s *messageStore) List(ctx context.Context, roomID string, before string, limit int) ([]*model.Message, error) {
@@ -105,6 +173,9 @@ func (s *messageStore) List(ctx context.Context, roomID string, before string, l
 	if messages == nil {
 		messages = []*model.Message{}
 	}
+	if err := s.hydrateAttachments(ctx, messages); err != nil {
+		return nil, err
+	}
 	return messages, nil
 }
 
@@ -123,6 +194,9 @@ func (s *messageStore) Get(ctx context.Context, id string) (*model.Message, erro
 	if err != nil {
 		return nil, fmt.Errorf("get message: %w", err)
 	}
+	if err := s.hydrateAttachments(ctx, []*model.Message{msg}); err != nil {
+		return nil, err
+	}
 	return msg, nil
 }
 
@@ -136,6 +210,64 @@ func (s *messageStore) Delete(ctx context.Context, id string) error {
 	n, _ := res.RowsAffected()
 	if n == 0 {
 		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *messageStore) attachmentURL(storageKey string) string {
+	if storageKey == "" {
+		return ""
+	}
+	return s.resolveURL(storageKey)
+}
+
+func (s *messageStore) hydrateAttachments(ctx context.Context, messages []*model.Message) error {
+	if len(messages) == 0 {
+		return nil
+	}
+
+	placeholders := make([]string, len(messages))
+	args := []interface{}{s.d.ServerID}
+	byID := make(map[string]*model.Message, len(messages))
+	for i, msg := range messages {
+		placeholders[i] = "?"
+		args = append(args, msg.ID)
+		byID[msg.ID] = msg
+	}
+
+	rows, err := s.d.QueryContext(ctx,
+		fmt.Sprintf(`SELECT id, message_id, file_name, content_type, size_bytes, kind, storage_key, created_at
+			FROM message_attachments
+			WHERE server_id = ? AND message_id IN (%s)
+			ORDER BY created_at ASC, id ASC`, strings.Join(placeholders, ",")),
+		args...,
+	)
+	if err != nil {
+		return fmt.Errorf("query message attachments: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		attachment := model.MessageAttachment{}
+		if err := rows.Scan(
+			&attachment.ID,
+			&attachment.MessageID,
+			&attachment.FileName,
+			&attachment.ContentType,
+			&attachment.SizeBytes,
+			&attachment.Kind,
+			&attachment.StorageKey,
+			&attachment.CreatedAt,
+		); err != nil {
+			return fmt.Errorf("scan message attachment: %w", err)
+		}
+		attachment.URL = s.attachmentURL(attachment.StorageKey)
+		if msg := byID[attachment.MessageID]; msg != nil {
+			msg.Attachments = append(msg.Attachments, attachment)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate message attachments: %w", err)
 	}
 	return nil
 }

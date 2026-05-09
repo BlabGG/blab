@@ -2,6 +2,8 @@ package store
 
 import (
 	"testing"
+
+	"github.com/dlett/blab/server/internal/model"
 )
 
 func TestMessageCreate(t *testing.T) {
@@ -25,6 +27,54 @@ func TestMessageCreate(t *testing.T) {
 	}
 	if msg.Content != "hello world" {
 		t.Errorf("want content hello world, got %s", msg.Content)
+	}
+}
+
+func TestMessageCreateWithAttachments(t *testing.T) {
+	db := setupTestDB(t)
+	us := NewUserStore(db, func(k string) string { return "/" + k })
+	ms := NewMessageStore(db, func(k string) string { return "/files/" + k })
+	rs := NewRoomStore(db)
+
+	u, _ := us.Create(testCtx, "attachuser", "hash")
+	room, _ := rs.Create(testCtx, "media", "text", "")
+
+	msg, err := ms.CreateWithAttachments(testCtx, room.ID, u.ID, "see this", []model.MessageAttachmentInput{
+		{
+			FileName:    "photo.png",
+			ContentType: "image/png",
+			SizeBytes:   1234,
+			Kind:        "image",
+			StorageKey:  "message-attachments/room_1/photo.png",
+		},
+	})
+	if err != nil {
+		t.Fatalf("create message with attachments: %v", err)
+	}
+	if len(msg.Attachments) != 1 {
+		t.Fatalf("want 1 attachment, got %d", len(msg.Attachments))
+	}
+	if msg.Attachments[0].ID != "att_1" {
+		t.Errorf("want attachment id att_1, got %s", msg.Attachments[0].ID)
+	}
+	if msg.Attachments[0].URL != "/files/message-attachments/room_1/photo.png" {
+		t.Errorf("unexpected attachment url %q", msg.Attachments[0].URL)
+	}
+
+	listed, err := ms.List(testCtx, room.ID, "", 10)
+	if err != nil {
+		t.Fatalf("list messages: %v", err)
+	}
+	if len(listed) != 1 || len(listed[0].Attachments) != 1 {
+		t.Fatalf("listed attachments = %#v", listed)
+	}
+
+	got, err := ms.Get(testCtx, msg.ID)
+	if err != nil {
+		t.Fatalf("get message: %v", err)
+	}
+	if len(got.Attachments) != 1 || got.Attachments[0].FileName != "photo.png" {
+		t.Fatalf("got attachments = %#v", got.Attachments)
 	}
 }
 

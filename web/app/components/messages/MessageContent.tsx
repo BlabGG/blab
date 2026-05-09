@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
-import type { User, Role, Room, Emoji } from "../../types";
+import type { User, Role, Room, Emoji, MessageAttachment } from "../../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "../shared/UserPopover";
 import { getUserDisplayRole } from "../../utils/roleDisplay";
@@ -10,7 +10,7 @@ import { remarkMentions } from "../../utils/remarkMentions";
 import { remarkCustomEmojis } from "../../utils/remarkCustomEmojis";
 import { remarkLineBreaks } from "../../utils/remarkLineBreaks";
 import { fixedImageVariantAttrs, responsiveImageVariantAttrs } from "../../utils/imageVariants";
-import { HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
+import { DocumentArrowDownIcon, HashtagIcon, SpeakerWaveIcon } from "@heroicons/react/24/outline";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
@@ -52,6 +52,7 @@ interface Props {
   roles?: Role[];
   rooms?: Room[];
   emojis?: Emoji[];
+  attachments?: MessageAttachment[];
   currentUserId?: string;
   onSendMessage?: (user: User) => void;
   onChannelClick?: (roomId: string) => void;
@@ -63,6 +64,7 @@ function MessageContent({
   roles = [],
   rooms = [],
   emojis = [],
+  attachments = [],
   currentUserId,
   onSendMessage,
   onChannelClick,
@@ -300,11 +302,82 @@ function MessageContent({
         embeddedSoFar++;
         return <LinkPreview key={`lp-${i}`} url={url} />;
       })}
+      {attachments.length > 0 && (
+        <div style={styles.attachments}>
+          {attachments.map((attachment) => (
+            <MessageAttachmentPreview key={attachment.id} attachment={attachment} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 export default memo(MessageContent);
+
+function MessageAttachmentPreview({ attachment }: { attachment: MessageAttachment }) {
+  if (attachment.kind === "image") {
+    const imageAttrs = responsiveImageVariantAttrs(
+      attachment.url,
+      [320, 640, 960, 1280],
+      "(max-width: 480px) calc(100vw - 48px), 400px",
+      640,
+    );
+    return (
+      <a href={attachment.url} target="_blank" rel="noopener noreferrer" style={styles.attachmentLink}>
+        <img
+          {...imageAttrs}
+          alt={attachment.fileName}
+          style={styles.image}
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+    );
+  }
+
+  if (attachment.kind === "video") {
+    return (
+      <video
+        controls
+        preload="metadata"
+        style={styles.video}
+        aria-label={attachment.fileName}
+      >
+        <source src={attachment.url} type={attachment.contentType} />
+      </video>
+    );
+  }
+
+  return (
+    <a
+      href={attachment.url}
+      download={attachment.fileName}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={styles.fileAttachment}
+    >
+      <DocumentArrowDownIcon style={styles.fileIcon} />
+      <span style={styles.fileMeta}>
+        <span style={styles.fileName}>{attachment.fileName}</span>
+        <span style={styles.fileSubtext}>Download file - {formatFileSize(attachment.sizeBytes)}</span>
+      </span>
+    </a>
+  );
+}
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex++;
+  }
+  const precision = value >= 10 || unitIndex === 0 || Number.isInteger(value) ? 0 : 1;
+  return `${value.toFixed(precision)} ${units[unitIndex]}`;
+}
 
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
@@ -459,5 +532,58 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--radius)",
     marginTop: "6px",
     display: "block",
+  },
+  attachmentLink: {
+    display: "block",
+    width: "fit-content",
+    maxWidth: "100%",
+  },
+  attachments: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: "var(--space-2)",
+    marginTop: "var(--space-2)",
+  },
+  video: {
+    display: "block",
+    width: "min(480px, 100%)",
+    maxHeight: 320,
+    borderRadius: "var(--radius)",
+    background: "black",
+  },
+  fileAttachment: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-3)",
+    maxWidth: "min(420px, 100%)",
+    padding: "var(--space-3)",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-sm)",
+    background: "var(--surface-1)",
+    color: "var(--text-normal)",
+    textDecoration: "none",
+  },
+  fileIcon: {
+    width: 24,
+    height: 24,
+    flexShrink: 0,
+    color: "var(--accent)",
+  },
+  fileMeta: {
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+  },
+  fileName: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontSize: "var(--font-size-sm)",
+    fontWeight: 600,
+  },
+  fileSubtext: {
+    color: "var(--text-muted)",
+    fontSize: "var(--font-size-xs)",
   },
 };

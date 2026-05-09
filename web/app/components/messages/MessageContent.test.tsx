@@ -316,6 +316,70 @@ describe("MessageContent", () => {
       const images = container.querySelectorAll("img");
       expect(images.length).toBeLessThanOrEqual(5);
     });
+
+    it("renders image attachments as previews", () => {
+      const { container } = render(
+        <MessageContent
+          content=""
+          attachments={[{
+            id: "att_1",
+            messageId: "msg_1",
+            fileName: "photo.png",
+            contentType: "image/png",
+            sizeBytes: 1200,
+            kind: "image",
+            url: "https://example.com/photo.png",
+            createdAt: "2024-01-01T00:00:00Z",
+          }]}
+        />,
+      );
+      const img = container.querySelector('img[alt="photo.png"]');
+      expect(img).toBeInTheDocument();
+      expect(img).toHaveAttribute("src", "https://example.com/photo.png");
+    });
+
+    it("renders video attachments as playable previews", () => {
+      const { container } = render(
+        <MessageContent
+          content=""
+          attachments={[{
+            id: "att_1",
+            messageId: "msg_1",
+            fileName: "clip.mp4",
+            contentType: "video/mp4",
+            sizeBytes: 1200,
+            kind: "video",
+            url: "https://example.com/clip.mp4",
+            createdAt: "2024-01-01T00:00:00Z",
+          }]}
+        />,
+      );
+      const video = container.querySelector("video");
+      expect(video).toBeInTheDocument();
+      expect(video).toHaveAttribute("aria-label", "clip.mp4");
+    });
+
+    it("renders file attachments as download prompts", () => {
+      render(
+        <MessageContent
+          content=""
+          attachments={[{
+            id: "att_1",
+            messageId: "msg_1",
+            fileName: "report.pdf",
+            contentType: "application/octet-stream",
+            sizeBytes: 2048,
+            kind: "file",
+            url: "https://example.com/report.pdf",
+            createdAt: "2024-01-01T00:00:00Z",
+          }]}
+        />,
+      );
+      const link = screen.getByRole("link", { name: /report.pdf/ });
+      expect(link).toHaveAttribute("href", "https://example.com/report.pdf");
+      expect(link).toHaveAttribute("download", "report.pdf");
+      expect(screen.getByText(/Download file - 2 KB/)).toBeInTheDocument();
+    });
   });
 
   describe("XSS prevention", () => {

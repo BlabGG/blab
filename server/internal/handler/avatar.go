@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"os"
 	"path"
@@ -166,6 +167,9 @@ func ServeFiles(urlPrefix, baseDir string) http.HandlerFunc {
 
 		w.Header().Set("Cache-Control", storage.CacheControlForKey(key))
 		w.Header().Set("ETag", localFileETag(info))
+		if shouldServeAsDownload(key) {
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(key)}))
+		}
 		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 	}
 }
@@ -186,6 +190,14 @@ func cleanServedFileKey(raw string) (string, bool) {
 
 func localFileETag(info os.FileInfo) string {
 	return fmt.Sprintf(`W/"%x-%x"`, info.Size(), info.ModTime().UnixNano())
+}
+
+func shouldServeAsDownload(key string) bool {
+	if !strings.HasPrefix(key, "message-attachments/") {
+		return false
+	}
+	contentType := strings.ToLower(strings.TrimSpace(strings.Split(mime.TypeByExtension(path.Ext(key)), ";")[0]))
+	return !strings.HasPrefix(contentType, "image/") && !strings.HasPrefix(contentType, "video/")
 }
 
 // EnsureDir creates the upload directory if it doesn't exist.

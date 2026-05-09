@@ -131,15 +131,18 @@ export function useRoomMessages({ roomId, api, lastReadMsgId, onMarkRead }: Opti
     }
   }, [roomId, oldestId, api]);
 
-  const send = useCallback(async (content: string) => {
-    if (!content.trim() || sending) return;
+  const send = useCallback(async (content: string, attachments: File[] = []) => {
+    const trimmed = content.trim();
+    if ((!trimmed && attachments.length === 0) || sending) return false;
     setSending(true);
     try {
-      await api.sendMessage(roomId, content.trim());
+      await api.sendMessage(roomId, trimmed, attachments);
       shouldScroll.current = true;
       haptic("light");
+      return true;
     } catch (e) {
       logError("Messages.send", e);
+      return false;
     } finally {
       setSending(false);
     }

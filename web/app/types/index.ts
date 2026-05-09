@@ -76,6 +76,17 @@ export interface Reaction {
   userIds: string[];
 }
 
+export interface MessageAttachment {
+  id: string;
+  messageId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  kind: "image" | "video" | "file";
+  url: string;
+  createdAt: string;
+}
+
 export interface Emoji {
   id: string;
   name: string;
@@ -92,6 +103,7 @@ export interface Message {
   createdAt: string;
   mentions?: string[];
   reactions?: Reaction[];
+  attachments?: MessageAttachment[];
 }
 
 export interface AuthResponse {

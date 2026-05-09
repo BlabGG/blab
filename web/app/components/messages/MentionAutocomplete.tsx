@@ -34,6 +34,8 @@ interface Props {
   ariaLabel?: string;
   disabled?: boolean;
   sending?: boolean;
+  canSubmit?: boolean;
+  leadingControl?: React.ReactNode;
 }
 
 const CUSTOM_EMOJI_TOKEN_RE = /:([a-z0-9_]{2,32}):/g;
@@ -299,6 +301,8 @@ export default function MentionAutocomplete({
   ariaLabel,
   disabled,
   sending,
+  canSubmit,
+  leadingControl,
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
   const composingRef = useRef(false);
@@ -318,6 +322,7 @@ export default function MentionAutocomplete({
     () => new Set(emojis.map((emoji) => emoji.name.toLowerCase())),
     [emojis],
   );
+  const submitEnabled = canSubmit ?? !!value.trim();
 
   const suggestions: MentionSuggestion[] = useMemo(() => {
     const q = mentionQuery.toLowerCase();
@@ -620,6 +625,7 @@ export default function MentionAutocomplete({
         }}
         onClick={() => editorRef.current?.focus()}
       >
+        {leadingControl}
         <div
           className="no-inner-focus-ring"
           ref={editorRef}
@@ -639,12 +645,12 @@ export default function MentionAutocomplete({
         />
         <button
           type="submit"
-          disabled={!value.trim() || sending}
+          disabled={!submitEnabled || sending}
           aria-label="Send message"
           style={{
             ...styles.sendBtn,
-            filter: sendBtnHovered && value.trim() ? "brightness(0.8)" : "none",
-            opacity: !value.trim() || sending ? 0.7 : 1,
+            filter: sendBtnHovered && submitEnabled ? "brightness(0.8)" : "none",
+            opacity: !submitEnabled || sending ? 0.7 : 1,
             transition: "filter 0.15s ease, opacity 0.15s ease",
           }}
           onMouseDown={(e) => e.preventDefault()}

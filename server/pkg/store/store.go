@@ -28,8 +28,10 @@ type (
 
 func NewMySQLDB(db *sql.DB, serverID int64) *DB { return istore.NewMySQLDB(db, serverID) }
 
-func NewRoomStore(d *DB) RoomStore                 { return istore.NewRoomStore(d) }
-func NewMessageStore(d *DB) MessageStore           { return istore.NewMessageStore(d) }
+func NewRoomStore(d *DB) RoomStore { return istore.NewRoomStore(d) }
+func NewMessageStore(d *DB, resolveURL ...func(string) string) MessageStore {
+	return istore.NewMessageStore(d, resolveURL...)
+}
 func NewVolumePrefsStore(d *DB) VolumePrefsStore   { return istore.NewVolumePrefsStore(d) }
 func NewReadPositionStore(d *DB) ReadPositionStore { return istore.NewReadPositionStore(d) }
 func NewMentionStore(d *DB) MentionStore           { return istore.NewMentionStore(d) }

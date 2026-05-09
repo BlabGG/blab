@@ -31,6 +31,8 @@ func isImmutableMediaKey(key string) bool {
 	switch parts[0] {
 	case "avatars":
 		return len(parts) >= 4 && hasFingerprintSegment(parts[2])
+	case "message-attachments":
+		return len(parts) >= 5 && hasFingerprintSegment(parts[3])
 	case "emojis", "server-banners", "server-icons":
 		return hasFingerprintSegment(parts[1])
 	default:

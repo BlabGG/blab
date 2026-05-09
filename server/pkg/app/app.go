@@ -112,7 +112,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 		deps.Config.APNS,
 	)
 	roomHandler := handler.NewRoomHandler(deps.DB.Room, deps.DB.User, deps.DB.Role, deps.LK, deps.GlobalHub)
-	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.RoomHub, deps.GlobalHub, pushSender, deps.Config.PublicURL, lifecycleState)
+	messageHandler := handler.NewMessageHandler(deps.DB.Room, deps.DB.Message, deps.DB.User, deps.DB.Mention, deps.DB.Reaction, deps.DB.Conversation, deps.DB.Role, deps.Storage, deps.RoomHub, deps.GlobalHub, pushSender, deps.Config.PublicURL, lifecycleState)
 	conversationHandler := handler.NewConversationHandler(deps.DB.Conversation, deps.DB.Room, deps.DB.User, deps.GlobalHub)
 	mentionHandler := handler.NewMentionHandler(deps.DB.Mention)
 	eventsHandler := handler.NewEventsHandler(deps.GlobalHub, lifecycleState)
@@ -204,7 +204,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 	r.Group(func(r chi.Router) {
 		r.Use(authmw.RequireAuth(sessionStore, deps.DB.User, authmw.WithLastSeenDebouncer(lastSeenDebouncer)))
 		r.Use(apiLimit)
-		r.Use(maxBodySize(11 << 20)) // 11MB cap allows image uploads while keeping requests bounded.
+		r.Use(maxBodySize(105 << 20)) // Allows bounded message media uploads; narrower routes keep their smaller caps.
 
 		r.With(drainGuard).Get("/api/events", eventsHandler.HandleWebSocket)
 
@@ -223,7 +223,7 @@ func New(deps Deps) (http.Handler, CleanupFunc, error) {
 			r.Delete("/{roomID}", roomHandler.Delete)
 			r.Get("/{roomID}/participants", roomHandler.ListParticipants)
 			r.Get("/{roomID}/messages", messageHandler.ListMessages)
-			r.With(msgLimit).Post("/{roomID}/messages", messageHandler.SendMessage)
+			r.With(msgLimit, maxBodySize(105<<20)).Post("/{roomID}/messages", messageHandler.SendMessage)
 			r.Put("/{roomID}/messages/{messageID}/reactions", messageHandler.ToggleReaction)
 			r.Delete("/{roomID}/messages/{messageID}", messageHandler.DeleteMessage)
 			r.With(drainGuard).Get("/{roomID}/ws", messageHandler.HandleRoomWebSocket)

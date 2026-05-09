@@ -283,8 +283,15 @@ export function createScopedApi(client: ServerApiClient) {
       const params = before ? `?before=${before}` : "";
       return request<Message[]>(`/rooms/${roomID}/messages${params}`, opts);
     },
-    sendMessage: (roomID: string, content: string) =>
-      request<Message>(`/rooms/${roomID}/messages`, { method: "POST", body: JSON.stringify({ content }) }),
+    sendMessage: (roomID: string, content: string, attachments: File[] = []) => {
+      if (attachments.length === 0) {
+        return request<Message>(`/rooms/${roomID}/messages`, { method: "POST", body: JSON.stringify({ content }) });
+      }
+      const form = new FormData();
+      form.append("content", content);
+      attachments.forEach((file) => form.append("attachments", file));
+      return request<Message>(`/rooms/${roomID}/messages`, { method: "POST", body: form });
+    },
     deleteMessage: (roomID: string, messageID: string) =>
       request<void>(`/rooms/${roomID}/messages/${messageID}`, { method: "DELETE" }),
     toggleReaction: (roomID: string, messageID: string, emoji: string) =>

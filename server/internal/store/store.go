@@ -32,6 +32,7 @@ type CategoryStore interface {
 
 type MessageStore interface {
 	Create(ctx context.Context, roomID, userID, content string) (*model.Message, error)
+	CreateWithAttachments(ctx context.Context, roomID, userID, content string, attachments []model.MessageAttachmentInput) (*model.Message, error)
 	List(ctx context.Context, roomID string, before string, limit int) ([]*model.Message, error)
 	LatestIDs(ctx context.Context, roomIDs []string) (map[string]string, error)
 	Get(ctx context.Context, id string) (*model.Message, error)

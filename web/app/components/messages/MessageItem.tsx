@@ -104,6 +104,7 @@ const MessageItem = memo(function MessageItem({
               roles={roles}
               emojis={emojis}
               rooms={rooms}
+              attachments={msg.attachments}
               currentUserId={currentUserId}
               onSendMessage={onSendMessage}
               onChannelClick={onChannelClick}

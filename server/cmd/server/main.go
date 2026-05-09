@@ -140,6 +140,10 @@ func main() {
 			slog.Error("failed to create upload dir", "error", err)
 			os.Exit(1)
 		}
+		if err := handler.EnsureDir(filepath.Join(uploadDir, "message-attachments")); err != nil {
+			slog.Error("failed to create upload dir", "error", err)
+			os.Exit(1)
+		}
 		fileStorage = storage.NewLocal(uploadDir, "/api/files")
 		slog.Info("storage backend", "type", "local")
 	}
@@ -160,7 +164,7 @@ func main() {
 		Room:                  store.NewRoomStore(d),
 		User:                  u,
 		Session:               u,
-		Message:               store.NewMessageStore(d),
+		Message:               store.NewMessageStore(d, fileStorage.URL),
 		VolumePrefs:           store.NewVolumePrefsStore(d),
 		ReadPosition:          store.NewReadPositionStore(d),
 		Mention:               store.NewMentionStore(d),
