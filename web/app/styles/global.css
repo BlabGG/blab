@@ -202,52 +202,75 @@ body {
 }
 
 .file-code-preview .hljs-comment,
-.file-code-preview .hljs-quote {
+.file-code-preview .hljs-quote,
+.message-code-block .hljs-comment,
+.message-code-block .hljs-quote {
   color: var(--syntax-comment);
 }
 
 .file-code-preview .hljs-keyword,
 .file-code-preview .hljs-selector-tag,
 .file-code-preview .hljs-built_in,
-.file-code-preview .hljs-type {
+.file-code-preview .hljs-type,
+.message-code-block .hljs-keyword,
+.message-code-block .hljs-selector-tag,
+.message-code-block .hljs-built_in,
+.message-code-block .hljs-type {
   color: var(--syntax-keyword);
 }
 
 .file-code-preview .hljs-string,
 .file-code-preview .hljs-symbol,
-.file-code-preview .hljs-bullet {
+.file-code-preview .hljs-bullet,
+.message-code-block .hljs-string,
+.message-code-block .hljs-symbol,
+.message-code-block .hljs-bullet {
   color: var(--syntax-string);
 }
 
 .file-code-preview .hljs-number,
-.file-code-preview .hljs-literal {
+.file-code-preview .hljs-literal,
+.message-code-block .hljs-number,
+.message-code-block .hljs-literal {
   color: var(--syntax-number);
 }
 
 .file-code-preview .hljs-title,
 .file-code-preview .hljs-section,
-.file-code-preview .hljs-name {
+.file-code-preview .hljs-name,
+.message-code-block .hljs-title,
+.message-code-block .hljs-section,
+.message-code-block .hljs-name {
   color: var(--syntax-title);
 }
 
 .file-code-preview .hljs-attr,
 .file-code-preview .hljs-attribute,
 .file-code-preview .hljs-variable,
-.file-code-preview .hljs-template-variable {
+.file-code-preview .hljs-template-variable,
+.message-code-block .hljs-attr,
+.message-code-block .hljs-attribute,
+.message-code-block .hljs-variable,
+.message-code-block .hljs-template-variable {
   color: var(--syntax-attribute);
 }
 
 .file-code-preview .hljs-meta,
 .file-code-preview .hljs-selector-id,
-.file-code-preview .hljs-selector-class {
+.file-code-preview .hljs-selector-class,
+.message-code-block .hljs-meta,
+.message-code-block .hljs-selector-id,
+.message-code-block .hljs-selector-class {
   color: var(--syntax-meta);
 }
 
-.file-code-preview .hljs-deletion {
+.file-code-preview .hljs-deletion,
+.message-code-block .hljs-deletion {
   color: var(--syntax-deletion);
 }
 
-.file-code-preview .hljs-addition {
+.file-code-preview .hljs-addition,
+.message-code-block .hljs-addition {
   color: var(--syntax-addition);
 }
 

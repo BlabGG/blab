@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
+import hljs from "highlight.js/lib/common";
 import type { User, Role, Room, Emoji, MessageAttachment } from "../../types";
 import LinkPreview from "./LinkPreview";
 import UserPopover from "../shared/UserPopover";
@@ -16,6 +17,8 @@ import FileAttachmentPreview from "./FileAttachmentPreview";
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
 const MAX_EMBEDS = 5;
+const LANGUAGE_CLASS_RE = /(?:^|\s)language-([^\s]+)/;
+const CODE_HINT_RE = /(<\?php\b|<\/?[a-z][\w:-]*(?:\s|>|\/>)|\b(function|const|let|var|class|return|if|else|for|while|switch|import|export|from|async|await|try|catch|struct|func|package|type|interface|enum)\b|[$@#]?[A-Za-z_][\w-]*\s*(?:=>|=|:)\s*["'`{[(\w]|\w+\([^)]*\)\s*[{;]|\{|\}|\[[^\]]+\]|;\s*$)/m;
 
 function getYouTubeVideoId(url: string): { id: string; start?: number } | null {
   try {
@@ -133,6 +136,7 @@ function MessageContent({
     ],
     [allValidNames, validChannelNames, emojiByName],
   );
+  const plainCodeSnippet = useMemo(() => detectPlainCodeSnippet(content), [content]);
 
   const components = useMemo<Components>(() => ({
     channelMention: (props: Record<string, unknown>) => {
@@ -197,12 +201,17 @@ function MessageContent({
     ),
     p: ({ children }) => <p style={styles.paragraph}>{children}</p>,
     code: ({ children, className }) => {
-      const isBlock = className?.startsWith("language-");
+      const rawCode = codeChildrenToString(children);
+      const isBlock = Boolean(className?.match(LANGUAGE_CLASS_RE)) || rawCode.includes("\n");
       if (isBlock) {
+        const highlighted = highlightMessageCode(rawCode, className);
         return (
-          <code style={styles.codeBlock}>
-            {children}
-          </code>
+          <code
+            className="message-code-block"
+            data-language={highlighted.language}
+            style={styles.codeBlock}
+            dangerouslySetInnerHTML={{ __html: highlighted.html }}
+          />
         );
       }
       return <code style={styles.inlineCode}>{children}</code>;
@@ -243,12 +252,23 @@ function MessageContent({
   return (
     <div className="message-content" style={styles.wrapper}>
       <div style={styles.text}>
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          components={components}
-        >
-          {content}
-        </ReactMarkdown>
+        {plainCodeSnippet ? (
+          <pre style={styles.pre}>
+            <code
+              className="message-code-block"
+              data-language={plainCodeSnippet.language}
+              style={styles.codeBlock}
+              dangerouslySetInnerHTML={{ __html: plainCodeSnippet.html }}
+            />
+          </pre>
+        ) : (
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins}
+            components={components}
+          >
+            {content}
+          </ReactMarkdown>
+        )}
       </div>
       {popover && (
         <UserPopover
@@ -353,6 +373,69 @@ function MessageAttachmentPreview({ attachment }: { attachment: MessageAttachmen
   return <FileAttachmentPreview attachment={attachment} />;
 }
 
+function codeChildrenToString(children: React.ReactNode): string {
+  return Array.isArray(children)
+    ? children.map((child) => codeChildrenToString(child)).join("")
+    : String(children ?? "");
+}
+
+function detectPlainCodeSnippet(content: string): { html: string; language: string } | null {
+  const code = content.trim();
+  if (!code.includes("\n") || code.startsWith("```")) return null;
+  if (!looksLikeCode(code) || countCodeSignals(code) < 2) return null;
+  return highlightMessageCode(code);
+}
+
+function highlightMessageCode(rawCode: string, className?: string): { html: string; language: string } {
+  const code = rawCode.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
+  const language = className?.match(LANGUAGE_CLASS_RE)?.[1];
+
+  if (language && hljs.getLanguage(language)) {
+    return {
+      html: hljs.highlight(code, { language, ignoreIllegals: true }).value,
+      language,
+    };
+  }
+
+  if (!language && looksLikeCode(code)) {
+    const result = hljs.highlightAuto(code);
+    if (result.relevance >= 2) {
+      return {
+        html: result.value,
+        language: result.language ?? "auto",
+      };
+    }
+  }
+
+  return {
+    html: escapeHtml(code),
+    language: language ?? "plaintext",
+  };
+}
+
+function looksLikeCode(code: string): boolean {
+  return code.includes("\n") && CODE_HINT_RE.test(code);
+}
+
+function countCodeSignals(code: string): number {
+  const signals = [
+    /<\?php\b|<\/?[a-z][\w:-]*(?:\s|>|\/>)/i,
+    /\b(function|const|let|var|class|return|if|else|for|while|switch|import|export|from|async|await|try|catch|struct|func|package|type|interface|enum|select|insert|update|delete|where|join)\b/i,
+    /[$@#]?[A-Za-z_][\w-]*\s*(?:=>|=|:)\s*["'`{[(\w]/,
+    /\w+\([^)]*\)\s*[{;]/,
+    /[{};]/,
+  ];
+  return signals.reduce((count, signal) => count + (signal.test(code) ? 1 : 0), 0);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     marginTop: "2px",
@@ -397,20 +480,25 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "var(--font-size-sm)",
   },
   pre: {
-    margin: "4px 0",
+    margin: "6px 0",
     padding: 0,
     background: "none",
+    maxWidth: "100%",
   },
   codeBlock: {
     display: "block",
     backgroundColor: "var(--surface-1)",
-    border: "1px solid var(--border)",
+    border: "1px solid var(--border-strong)",
     borderRadius: "var(--radius)",
-    padding: "8px 12px",
+    color: "var(--text-normal)",
+    padding: "10px 12px",
     fontFamily: "monospace",
     fontSize: "var(--font-size-sm)",
+    lineHeight: 1.45,
+    maxWidth: "100%",
     overflowX: "auto",
     whiteSpace: "pre",
+    wordBreak: "normal",
   },
   blockquote: {
     borderLeft: "3px solid var(--accent)",

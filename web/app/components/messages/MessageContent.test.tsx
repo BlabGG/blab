@@ -81,8 +81,27 @@ describe("MessageContent", () => {
     });
 
     it("renders fenced code blocks", () => {
-      render(<MessageContent content={"```js\nconst x = 1;\n```"} />);
-      expect(screen.getByText("const x = 1;")).toBeInTheDocument();
+      const { container } = render(<MessageContent content={"```js\nconst x = 1;\n```"} />);
+      const code = container.querySelector(".message-code-block");
+      expect(code).toBeInTheDocument();
+      expect(code).toHaveTextContent("const x = 1;");
+      expect(code).toHaveAttribute("data-language", "js");
+      expect(code?.querySelector(".hljs-keyword")).toBeInTheDocument();
+    });
+
+    it("renders unlabelled fenced code blocks in a framed block", () => {
+      const { container } = render(<MessageContent content={"```\n$hello = \"World\";\n```"} />);
+      const code = container.querySelector(".message-code-block");
+      expect(code).toBeInTheDocument();
+      expect(code).toHaveTextContent('$hello = "World";');
+    });
+
+    it("renders plain multiline code snippets in a framed block", () => {
+      const { container } = render(<MessageContent content={"<?php\n\n$hello = \"World\";"} />);
+      const code = container.querySelector(".message-code-block");
+      expect(code).toBeInTheDocument();
+      expect(code).toHaveTextContent("<?php");
+      expect(code).toHaveTextContent('$hello = "World";');
     });
 
     it("renders headings", () => {
