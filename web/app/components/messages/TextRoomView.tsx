@@ -54,7 +54,6 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
   const rooms = useServerStore((s) => s.rooms);
   const permissions = useServerStore((s) => s.permissions);
   const isMobile = useUIStore((s) => s.isMobile);
-  const membersWide = useUIStore((s) => s.membersWide);
   const lastReadMsgId = useServerStore((s) => s.getLastReadMsgId(room.id));
   const markRead = useServerStore((s) => s.markRead);
   const usersById = useMemo(() => new Map(users.map((user) => [user.id, user])), [users]);
@@ -69,13 +68,10 @@ export default function TextRoomView({ room, api, currentUserId, dmRecipient, on
       : undefined);
   const composerFrameStyle = useMemo<React.CSSProperties>(() => {
     if (isMobile) {
-      return { left: 0, right: 0 };
+      return { position: "fixed", left: 0, right: 0 };
     }
-    return {
-      left: "calc(var(--server-rail-width) + var(--left-sidebar-width))",
-      right: membersWide ? "calc(var(--right-sidebar-width) + var(--space-3))" : 0,
-    };
-  }, [isMobile, membersWide]);
+    return { position: "absolute", left: 0, right: 0 };
+  }, [isMobile]);
 
   const addAttachments = useCallback((files: FileList | File[]) => {
     const nextFiles = Array.from(files).filter((file) => file.size > 0);
@@ -467,7 +463,7 @@ const styles: Record<string, React.CSSProperties> = {
   messageStack: { minHeight: "100%", display: "flex", flexDirection: "column", gap: "var(--space-3)" },
   spacer: { flex: 1 },
   loadMore: { alignSelf: "center", background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", padding: "6px 14px", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600 },
-  inputBar: { position: "fixed", bottom: 0, zIndex: 2, flexShrink: 0, padding: "var(--space-1) var(--space-3) var(--space-3)", background: "var(--surface-0)" },
+  inputBar: { bottom: 0, zIndex: 2, flexShrink: 0, padding: "var(--space-1) var(--space-3) var(--space-3)", background: "var(--surface-0)" },
   inputRow: { display: "flex", alignItems: "stretch" },
   attachButton: { width: 42, minHeight: 42, height: "auto", padding: 0, boxSizing: "border-box", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", background: "transparent", border: "none", borderRadius: "var(--radius-md)", cursor: "pointer" },
   pendingAttachments: { display: "flex", gap: "var(--space-2)", overflowX: "auto", padding: "var(--space-3) 0 var(--space-2) calc(42px + var(--space-2))" },
