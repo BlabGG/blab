@@ -84,14 +84,14 @@ describe("RoomHeader", () => {
     expect(screen.getByLabelText("Toggle members")).toBeInTheDocument();
   });
 
-  it("hides members toggle when membersWide is true (auto-expanded)", () => {
+  it("shows members toggle when membersWide is true", () => {
     resetUIStore({ membersWide: true });
     render(
       <RoomHeader showMembersToggle>
         <span>general</span>
       </RoomHeader>,
     );
-    expect(screen.queryByLabelText("Toggle members")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Toggle members")).toBeInTheDocument();
   });
 
   it("toggles members panel when members button is clicked", async () => {
@@ -105,5 +105,18 @@ describe("RoomHeader", () => {
 
     await user.click(screen.getByLabelText("Toggle members"));
     expect(useUIStore.getState().membersOpen).toBe(true);
+  });
+
+  it("toggles the persistent members panel when wide", async () => {
+    const user = userEvent.setup();
+    resetUIStore({ membersOpen: true, membersWide: true });
+    render(
+      <RoomHeader showMembersToggle>
+        <span>general</span>
+      </RoomHeader>,
+    );
+
+    await user.click(screen.getByLabelText("Toggle members"));
+    expect(useUIStore.getState().membersOpen).toBe(false);
   });
 });

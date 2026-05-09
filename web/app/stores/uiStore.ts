@@ -45,7 +45,7 @@ function checkWide(): boolean {
 export const useUIStore = create<UIStore>()((set, get) => ({
   isMobile: checkMobile(),
   sidebarOpen: false,
-  membersOpen: false,
+  membersOpen: checkWide(),
   membersWide: checkWide(),
   showCreateCategory: false,
   showCreateChannel: false,
@@ -67,9 +67,14 @@ export const useUIStore = create<UIStore>()((set, get) => ({
   setSWNeedsRefresh: (updateFn) => set({ swNeedsRefresh: true, swUpdateFn: updateFn }),
   applySWUpdate: () => { get().swUpdateFn?.(); },
   handleResize: () =>
-    set({
-      isMobile: checkMobile(),
-      membersWide: checkWide(),
+    set((s) => {
+      const isMobile = checkMobile();
+      const membersWide = checkWide();
+      return {
+        isMobile,
+        membersWide,
+        membersOpen: membersWide === s.membersWide ? s.membersOpen : membersWide,
+      };
     }),
 }));
 

@@ -21,9 +21,7 @@ interface Props {
 }
 
 export default function MemberList({ api, currentUserId, onSendMessage }: Props) {
-  const membersOpen = useUIStore((s) => s.membersOpen);
-  const membersWide = useUIStore((s) => s.membersWide);
-  const toggleMembers = () => useUIStore.setState({ membersOpen: !membersOpen });
+  const toggleMembers = useUIStore((s) => s.toggleMembers);
   const roles = useServerStore((s) => s.roles);
   const users = useServerStore((s) => s.users);
   const emojis = useServerStore((s) => s.emojis);
@@ -135,11 +133,9 @@ export default function MemberList({ api, currentUserId, onSendMessage }: Props)
     <div style={styles.container}>
       <div style={styles.header}>
         <span>Members - {users.length}</span>
-        {!membersWide && (
-          <button className="ui-icon-btn" onClick={toggleMembers} style={styles.closeBtn} aria-label="Hide members">
-            <ArrowRightIcon style={{ width: 18, height: 18 }} />
-          </button>
-        )}
+        <button className="ui-icon-btn" onClick={toggleMembers} style={styles.closeBtn} aria-label="Hide members">
+          <ArrowRightIcon style={{ width: 18, height: 18 }} />
+        </button>
       </div>
       <div style={styles.list}>
         {groups.length > 1 ? (

@@ -157,11 +157,6 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
     if (isMobile) closeSidebar();
   }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-close members drawer when screen becomes wide
-  useEffect(() => {
-    if (membersWide) closeMembers();
-  }, [membersWide]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const navigateToRoom = useCallback((room: { id: string; type: string }) => {
     const targetPath = room.type === "dm"
       ? `/servers/${params.serverId}/dms/${room.id}`
@@ -317,7 +312,7 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
         )}
         {children}
       </main>
-      {membersWide && (
+      {membersWide && membersOpen && (
         <aside style={styles.rightSidebar}>
           <Suspense fallback={<MembersFallback />}>
             <MemberList api={api} currentUserId={user.id} onSendMessage={handleSendMessage} />

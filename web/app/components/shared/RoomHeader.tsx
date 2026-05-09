@@ -10,10 +10,9 @@ interface Props {
 
 export default function RoomHeader({ children, showMembersToggle = false, style }: Props) {
   const isMobile = useUIStore((s) => s.isMobile);
-  const membersWide = useUIStore((s) => s.membersWide);
   const membersOpen = useUIStore((s) => s.membersOpen);
   const toggleSidebar = () => useUIStore.getState().sidebarOpen ? useUIStore.setState({ sidebarOpen: false }) : useUIStore.setState({ sidebarOpen: true });
-  const toggleMembers = () => useUIStore.setState({ membersOpen: !membersOpen });
+  const toggleMembers = useUIStore((s) => s.toggleMembers);
 
   return (
     <div style={{ ...styles.header, ...style }}>
@@ -23,8 +22,8 @@ export default function RoomHeader({ children, showMembersToggle = false, style 
         </button>
       )}
       {children}
-      {showMembersToggle && !membersWide && (
-        <button onClick={toggleMembers} style={styles.membersBtn} aria-label="Toggle members">
+      {showMembersToggle && (
+        <button onClick={toggleMembers} style={styles.membersBtn} aria-label="Toggle members" aria-pressed={membersOpen}>
           <UsersIcon style={{ width: 20, height: 20 }} />
         </button>
       )}
