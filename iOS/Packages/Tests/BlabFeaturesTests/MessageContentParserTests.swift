@@ -1,4 +1,5 @@
 import XCTest
+import BlabCore
 @testable import BlabFeatures
 
 final class MessageContentParserTests: XCTestCase {
@@ -77,5 +78,62 @@ final class MessageContentParserTests: XCTestCase {
         ))
 
         XCTAssertTrue(highlighted.runs.contains { $0.foregroundColor != nil })
+    }
+
+    func testMentionColorUsesUsersHighestPositionRoleColor() {
+        let user = User(
+            id: "user_1",
+            username: "alice",
+            createdAt: .distantPast,
+            roles: [
+                UserRole(id: "role_muted", name: "Muted", color: "#64748b", position: 5),
+                UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1),
+            ]
+        )
+
+        XCTAssertEqual(
+            MessageMentionStyler.mentionColorHex(for: "alice", users: [user], roles: []),
+            "#e74c3c"
+        )
+    }
+
+    func testMentionColorPrefersMentionableRoleOverUserWithSameName() {
+        let user = User(
+            id: "user_1",
+            username: "Admin",
+            createdAt: .distantPast,
+            roles: [
+                UserRole(id: "role_member", name: "Member", color: "#22c55e", position: 1),
+            ]
+        )
+        let role = Role(
+            id: "role_admin",
+            name: "Admin",
+            color: "#e74c3c",
+            position: 0,
+            mentionable: true,
+            createdAt: .distantPast
+        )
+
+        XCTAssertEqual(
+            MessageMentionStyler.mentionColorHex(for: "Admin", users: [user], roles: [role]),
+            "#e74c3c"
+        )
+    }
+
+    func testMentionStylesIncludeRoleColoredBackgrounds() {
+        let user = User(
+            id: "user_1",
+            username: "alice",
+            createdAt: .distantPast,
+            roles: [
+                UserRole(id: "role_admin", name: "Admin", color: "#e74c3c", position: 1),
+            ]
+        )
+
+        let style = MessageMentionStyler.stylesByName(users: [user], roles: [])["alice"]
+
+        XCTAssertNotNil(style?.foregroundColor)
+        XCTAssertNotNil(style?.backgroundColor)
     }
 }

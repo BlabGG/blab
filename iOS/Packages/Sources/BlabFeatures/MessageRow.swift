@@ -12,6 +12,7 @@ struct MessageRow: View {
     var sender: User? = nil
     var users: [User] = []
     var rooms: [Room] = []
+    var roles: [Role] = []
     var serverBaseURL: URL?
     var currentUserID: String = ""
     var emojis: [Emoji] = []
@@ -163,13 +164,20 @@ struct MessageRow: View {
         for user in users {
             userLinks[user.username] = MentionLink.userURL(id: user.id)
         }
+        let mentionStyles = MessageMentionStyler.stylesByName(users: users, roles: roles)
 
         var channelLinks: [String: URL] = [:]
         for room in rooms where room.type == .text {
             channelLinks[room.name] = MentionLink.channelURL(id: room.id)
         }
 
-        linkMentions(in: &attributed, prefix: "@", linksByName: userLinks)
+        linkMentions(
+            in: &attributed,
+            prefix: "@",
+            linksByName: userLinks,
+            stylesByName: mentionStyles,
+            defaultStyle: MessageMentionStyler.defaultStyle
+        )
         linkMentions(in: &attributed, prefix: "#", linksByName: channelLinks)
 
         return Text(attributed)
@@ -259,7 +267,13 @@ struct MessageRow: View {
         return segments
     }
 
-    private func linkMentions(in attributed: inout AttributedString, prefix: String, linksByName: [String: URL]) {
+    private func linkMentions(
+        in attributed: inout AttributedString,
+        prefix: String,
+        linksByName: [String: URL],
+        stylesByName: [String: MessageMentionStyle] = [:],
+        defaultStyle: MessageMentionStyle? = nil
+    ) {
         let plain = String(attributed.characters)
         var searchStart = plain.startIndex
 
@@ -281,7 +295,9 @@ struct MessageRow: View {
             }
 
             let name = String(plain[nameStart..<nameEnd])
-            guard !name.isEmpty, let url = linksByName[name] else {
+            let url = linksByName[name]
+            let style = stylesByName[name] ?? (url == nil ? nil : defaultStyle)
+            guard !name.isEmpty, url != nil || style != nil else {
                 searchStart = nameEnd
                 continue
             }
@@ -289,7 +305,12 @@ struct MessageRow: View {
             let attrStart = AttributedString.Index(triggerIndex, within: attributed)!
             let attrEnd = AttributedString.Index(nameEnd, within: attributed)!
             attributed[attrStart..<attrEnd].link = url
-            attributed[attrStart..<attrEnd].foregroundColor = .accentColor
+            if let style {
+                attributed[attrStart..<attrEnd].foregroundColor = style.foregroundColor
+                attributed[attrStart..<attrEnd].backgroundColor = style.backgroundColor
+            } else {
+                attributed[attrStart..<attrEnd].foregroundColor = .accentColor
+            }
             attributed[attrStart..<attrEnd].font = .body.weight(.medium)
             searchStart = nameEnd
         }
@@ -306,6 +327,79 @@ struct MessageRow: View {
         } else {
             return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         }
+    }
+}
+
+struct MessageMentionStyle {
+    let foregroundColor: Color
+    let backgroundColor: Color
+}
+
+enum MessageMentionStyler {
+    static let defaultStyle = MessageMentionStyle(
+        foregroundColor: .accentColor,
+        backgroundColor: .accentColor.opacity(0.13)
+    )
+
+    static func stylesByName(users: [User], roles: [Role]) -> [String: MessageMentionStyle] {
+        var styles: [String: MessageMentionStyle] = [:]
+        let names = Set(
+            users.map(\.username)
+                + roles
+                .filter { $0.mentionable && !$0.name.isEmpty }
+                .map(\.name)
+        )
+
+        for name in names {
+            guard let color = mentionColorHex(for: name, users: users, roles: roles) else { continue }
+            styles[name] = style(hex: color)
+        }
+
+        return styles
+    }
+
+    static func mentionColorHex(for name: String, users: [User], roles: [Role]) -> String? {
+        let matchingRoles = roles
+            .filter { $0.mentionable && $0.name == name && !$0.color.isEmpty }
+            .sorted { $0.position < $1.position }
+        if let roleColor = matchingRoles.first?.color {
+            return roleColor
+        }
+
+        guard let user = users.first(where: { $0.username == name }) else { return nil }
+        return user.roles
+            .filter { !$0.color.isEmpty }
+            .sorted { $0.position < $1.position }
+            .first?
+            .color
+    }
+
+    private static func style(hex: String) -> MessageMentionStyle {
+        guard let color = Color(blabMentionHex: hex) else {
+            return defaultStyle
+        }
+        return MessageMentionStyle(
+            foregroundColor: color,
+            backgroundColor: color.opacity(0.13)
+        )
+    }
+}
+
+private extension Color {
+    init?(blabMentionHex hex: String) {
+        var normalized = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if normalized.hasPrefix("#") {
+            normalized.removeFirst()
+        }
+        guard normalized.count == 6, let value = UInt64(normalized, radix: 16) else {
+            return nil
+        }
+
+        self.init(
+            red: Double((value >> 16) & 0xff) / 255.0,
+            green: Double((value >> 8) & 0xff) / 255.0,
+            blue: Double(value & 0xff) / 255.0
+        )
     }
 }
 
