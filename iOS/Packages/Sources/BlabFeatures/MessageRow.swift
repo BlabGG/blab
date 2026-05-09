@@ -90,12 +90,34 @@ struct MessageRow: View {
         }
     }
 
-    private var renderedContent: Text {
-        let segments = parseSegments(message.content)
+    @ViewBuilder
+    private var renderedContent: some View {
+        let blocks = MessageContentParser.parse(message.content)
+
+        if blocks.count == 1, case .prose(let string) = blocks[0] {
+            renderedInlineContent(string)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                    switch block {
+                    case .prose(let string):
+                        if !string.isEmpty {
+                            renderedInlineContent(string)
+                        }
+                    case .code(let snippet):
+                        MessageCodeBlockView(snippet: snippet)
+                    }
+                }
+            }
+        }
+    }
+
+    private func renderedInlineContent(_ content: String) -> Text {
+        let segments = parseSegments(content)
 
         // Fast path: no custom emojis found, use existing markdown+mention rendering
         if segments.count == 1, case .text = segments[0] {
-            return renderMarkdownText(message.content)
+            return renderMarkdownText(content)
         }
 
         var result = Text("")
@@ -271,6 +293,202 @@ struct MessageRow: View {
         } else {
             return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         }
+    }
+}
+
+struct MessageCodeSnippet: Equatable {
+    let code: String
+    let language: String?
+}
+
+enum MessageContentBlock: Equatable {
+    case prose(String)
+    case code(MessageCodeSnippet)
+}
+
+enum MessageContentParser {
+    static func parse(_ content: String) -> [MessageContentBlock] {
+        let normalized = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let trimmed = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if shouldTreatAsPlainCode(trimmed) {
+            return [.code(MessageCodeSnippet(code: trimmed, language: nil))]
+        }
+
+        var blocks: [MessageContentBlock] = []
+        var proseBuffer: [String] = []
+        let lines = normalized.components(separatedBy: "\n")
+        var index = 0
+
+        while index < lines.count {
+            let line = lines[index]
+            if let openingFence = parseOpeningFence(line) {
+                flushProse(&proseBuffer, into: &blocks)
+                index += 1
+
+                var codeLines: [String] = []
+                while index < lines.count {
+                    let candidate = lines[index]
+                    if isClosingFence(candidate, marker: openingFence.marker) {
+                        break
+                    }
+                    codeLines.append(candidate)
+                    index += 1
+                }
+
+                if index < lines.count {
+                    index += 1
+                }
+
+                blocks.append(.code(MessageCodeSnippet(
+                    code: codeLines.joined(separator: "\n"),
+                    language: openingFence.language
+                )))
+            } else {
+                proseBuffer.append(line)
+                index += 1
+            }
+        }
+
+        flushProse(&proseBuffer, into: &blocks)
+        return blocks.isEmpty ? [.prose(content)] : blocks
+    }
+
+    static func shouldTreatAsPlainCode(_ content: String) -> Bool {
+        guard content.contains("\n"),
+              !content.hasPrefix("```"),
+              !content.hasPrefix("~~~")
+        else { return false }
+        guard !content.components(separatedBy: "\n").contains(where: { parseOpeningFence($0) != nil }) else {
+            return false
+        }
+
+        return looksLikeCode(content) && codeSignalCount(in: content) >= 2
+    }
+
+    static func looksLikeCode(_ content: String) -> Bool {
+        codeSignalCount(in: content) > 0
+    }
+
+    private static func flushProse(_ proseBuffer: inout [String], into blocks: inout [MessageContentBlock]) {
+        guard !proseBuffer.isEmpty else { return }
+        let prose = proseBuffer.joined(separator: "\n")
+        if !prose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            blocks.append(.prose(prose))
+        }
+        proseBuffer.removeAll(keepingCapacity: true)
+    }
+
+    private static func parseOpeningFence(_ line: String) -> (marker: String, language: String?)? {
+        let trimmedLeading = line.drop(while: { $0 == " " })
+        guard line.count - trimmedLeading.count <= 3 else { return nil }
+        guard trimmedLeading.hasPrefix("```") || trimmedLeading.hasPrefix("~~~") else { return nil }
+
+        let markerCharacter = trimmedLeading.first!
+        var markerEnd = trimmedLeading.startIndex
+        while markerEnd < trimmedLeading.endIndex, trimmedLeading[markerEnd] == markerCharacter {
+            markerEnd = trimmedLeading.index(after: markerEnd)
+        }
+
+        let marker = String(trimmedLeading[..<markerEnd])
+        guard marker.count >= 3 else { return nil }
+
+        let info = trimmedLeading[markerEnd...].trimmingCharacters(in: .whitespaces)
+        let language = info
+            .split(whereSeparator: \.isWhitespace)
+            .first
+            .map(String.init)
+            .flatMap(normalizedLanguage)
+        return (marker, language)
+    }
+
+    private static func isClosingFence(_ line: String, marker: String) -> Bool {
+        let trimmedLeading = line.drop(while: { $0 == " " })
+        guard line.count - trimmedLeading.count <= 3 else { return false }
+        guard trimmedLeading.hasPrefix(marker) else { return false }
+        return trimmedLeading.dropFirst(marker.count).allSatisfy(\.isWhitespace)
+    }
+
+    private static func normalizedLanguage(_ raw: String) -> String? {
+        let language = raw
+            .trimmingCharacters(in: CharacterSet(charactersIn: "`~").union(.whitespacesAndNewlines))
+            .lowercased()
+        return language.isEmpty ? nil : language
+    }
+
+    private static func codeSignalCount(in content: String) -> Int {
+        [
+            #"<\?php\b|<\/?[a-z][\w:-]*(?:\s|>|/>)"#,
+            #"\b(function|const|let|var|class|return|if|else|for|while|switch|import|export|from|async|await|try|catch|struct|func|package|type|interface|enum|select|insert|update|delete|where|join|guard|case|break|continue|throw|throws)\b"#,
+            #"[$@#]?[A-Za-z_][\w-]*\s*(?:=>|=|:)\s*["'`{[(\w]"#,
+            #"\w+\([^)]*\)\s*[{;]"#,
+            #"[{};]"#,
+        ].reduce(0) { count, pattern in
+            count + (content.range(of: pattern, options: [.regularExpression, .caseInsensitive]) == nil ? 0 : 1)
+        }
+    }
+}
+
+enum MessageCodeHighlighter {
+    static func highlightedString(for snippet: MessageCodeSnippet) -> AttributedString {
+        var attributed = AttributedString(snippet.code)
+        guard shouldHighlight(snippet) else { return attributed }
+
+        apply(pattern: #"\b(function|const|let|var|class|return|if|else|for|while|switch|import|export|from|async|await|try|catch|struct|func|package|type|interface|enum|select|insert|update|delete|where|join|guard|case|break|continue|throw|throws|public|private|internal|static|final|protocol|extension|nil|true|false)\b"#, color: .purple, to: &attributed)
+        apply(pattern: #"\b\d+(?:\.\d+)?\b"#, color: .orange, to: &attributed)
+        apply(pattern: #"\b[A-Za-z_]\w*(?=\s*\()"#, color: .cyan, to: &attributed)
+        apply(pattern: #"[$@][A-Za-z_][\w-]*"#, color: .pink, to: &attributed)
+        apply(pattern: #"<\?php\b|\?>"#, color: .indigo, to: &attributed)
+        apply(pattern: #"("([^"\\]|\\.)*"|'([^'\\]|\\.)*'|`([^`\\]|\\.)*`)"#, color: .green, to: &attributed)
+        apply(pattern: #"(//[^\n]*|#[^\n]*|/\*[\s\S]*?\*/)"#, color: .secondary, to: &attributed)
+
+        return attributed
+    }
+
+    static func shouldHighlight(_ snippet: MessageCodeSnippet) -> Bool {
+        if let language = snippet.language, language != "text", language != "txt", language != "plaintext" {
+            return true
+        }
+        return MessageContentParser.looksLikeCode(snippet.code)
+    }
+
+    private static func apply(pattern: String, color: Color, to attributed: inout AttributedString) {
+        let plain = String(attributed.characters)
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
+        let matches = regex.matches(in: plain, range: NSRange(plain.startIndex..., in: plain))
+
+        for match in matches {
+            guard let stringRange = Range(match.range, in: plain),
+                  let start = AttributedString.Index(stringRange.lowerBound, within: attributed),
+                  let end = AttributedString.Index(stringRange.upperBound, within: attributed)
+            else { continue }
+
+            attributed[start..<end].foregroundColor = color
+        }
+    }
+}
+
+private struct MessageCodeBlockView: View {
+    let snippet: MessageCodeSnippet
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(MessageCodeHighlighter.highlightedString(for: snippet))
+                .font(.system(.subheadline, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(.separator.opacity(0.24), lineWidth: 1)
+        }
+        .accessibilityLabel("Code block")
     }
 }
 

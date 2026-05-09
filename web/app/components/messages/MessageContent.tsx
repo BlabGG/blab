@@ -18,6 +18,7 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg)(\?[^\s]*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>'")\]]+/g;
 const MAX_EMBEDS = 5;
 const LANGUAGE_CLASS_RE = /(?:^|\s)language-([^\s]+)/;
+const MARKDOWN_CODE_FENCE_RE = /^(?: {0,3})(`{3,}|~{3,})/m;
 const CODE_HINT_RE = /(<\?php\b|<\/?[a-z][\w:-]*(?:\s|>|\/>)|\b(function|const|let|var|class|return|if|else|for|while|switch|import|export|from|async|await|try|catch|struct|func|package|type|interface|enum)\b|[$@#]?[A-Za-z_][\w-]*\s*(?:=>|=|:)\s*["'`{[(\w]|\w+\([^)]*\)\s*[{;]|\{|\}|\[[^\]]+\]|;\s*$)/m;
 
 function getYouTubeVideoId(url: string): { id: string; start?: number } | null {
@@ -381,7 +382,7 @@ function codeChildrenToString(children: React.ReactNode): string {
 
 function detectPlainCodeSnippet(content: string): { html: string; language: string } | null {
   const code = content.trim();
-  if (!code.includes("\n") || code.startsWith("```")) return null;
+  if (!code.includes("\n") || MARKDOWN_CODE_FENCE_RE.test(code)) return null;
   if (!looksLikeCode(code) || countCodeSignals(code) < 2) return null;
   return highlightMessageCode(code);
 }

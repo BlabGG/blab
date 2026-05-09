@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MentionAutocomplete from "./MentionAutocomplete";
 import type { Emoji } from "../../types";
@@ -18,6 +18,7 @@ function Harness({ emojis = [] }: { emojis?: Emoji[] }) {
         emojis={emojis}
       />
       <div data-testid="value">{value}</div>
+      <pre data-testid="raw-value">{value}</pre>
     </>
   );
 }
@@ -146,5 +147,37 @@ describe("MentionAutocomplete custom emoji rendering", () => {
     await user.type(editor, ":smile:");
 
     expect(screen.getByTestId("value")).toHaveTextContent("😄");
+  });
+
+  it("preserves pasted fenced code block content", async () => {
+    const user = userEvent.setup();
+    const text = "Hello world\n```java\npublic static void main(int[] a): void {\n  return \"hello\";\n}\n```\nWhat are we doing";
+
+    render(<Harness />);
+    const editor = screen.getByRole("textbox");
+    await user.click(editor);
+    await user.paste(text);
+
+    expect(screen.getByTestId("raw-value").textContent).toBe(text);
+  });
+
+  it("preserves line breaks from block-based editable DOM", () => {
+    const text = "Hello world\n```java\npublic static void main(int[] a): void {\n  return \"hello\";\n}\n```\nWhat are we doing";
+
+    render(<Harness />);
+    const editor = screen.getByRole("textbox");
+    editor.innerHTML = [
+      "<div>Hello world</div>",
+      "<div>```java</div>",
+      "<div>public static void main(int[] a): void {</div>",
+      "<div>  return &quot;hello&quot;;</div>",
+      "<div>}</div>",
+      "<div>```</div>",
+      "<div>What are we doing</div>",
+    ].join("");
+
+    fireEvent.input(editor);
+
+    expect(screen.getByTestId("raw-value").textContent).toBe(text);
   });
 });

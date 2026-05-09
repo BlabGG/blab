@@ -96,6 +96,19 @@ describe("MessageContent", () => {
       expect(code).toHaveTextContent('$hello = "World";');
     });
 
+    it("does not wrap prose around a fenced code block as code", () => {
+      const content = "Hello world\n```java\npublic static void main(String[] args) {\n  return \"hello\";\n}\n```\nWhat are we doing";
+      const { container } = render(<MessageContent content={content} />);
+      const code = container.querySelector(".message-code-block");
+
+      expect(code).toBeInTheDocument();
+      expect(code).toHaveTextContent("public static void main");
+      expect(code).not.toHaveTextContent("Hello world");
+      expect(code).not.toHaveTextContent("What are we doing");
+      expect(screen.getByText("Hello world")).not.toHaveClass("message-code-block");
+      expect(screen.getByText("What are we doing")).not.toHaveClass("message-code-block");
+    });
+
     it("renders plain multiline code snippets in a framed block", () => {
       const { container } = render(<MessageContent content={"<?php\n\n$hello = \"World\";"} />);
       const code = container.querySelector(".message-code-block");

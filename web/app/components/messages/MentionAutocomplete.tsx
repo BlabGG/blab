@@ -40,6 +40,28 @@ interface Props {
 
 const CUSTOM_EMOJI_TOKEN_RE = /:([a-z0-9_]{2,32}):/g;
 const CUSTOM_EMOJI_TOKEN_EXACT_RE = /^:([a-z0-9_]{2,32}):$/;
+const LINE_BREAK_ELEMENT_NAMES = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "DIV",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "LI",
+  "MAIN",
+  "P",
+  "PRE",
+  "SECTION",
+]);
 
 function getImageToken(node: Node): string | null {
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -178,20 +200,39 @@ function setCursorOffset(el: HTMLElement, offset: number) {
 
 function getDOMText(el: HTMLElement): string {
   let text = "";
-  for (const node of Array.from(el.childNodes)) {
+
+  function appendNode(node: Node): void {
     const token = getImageToken(node);
     if (token) {
       text += token;
-      continue;
+      return;
     }
     if (node.nodeType === Node.TEXT_NODE) {
       text += node.textContent ?? "";
-    } else if (node.nodeName === "BR") {
+      return;
+    }
+    if (node.nodeName === "BR") {
       text += "\n";
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      text += getDOMText(node as HTMLElement);
+      return;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const shouldBreak = LINE_BREAK_ELEMENT_NAMES.has(node.nodeName);
+      if (shouldBreak && text && !text.endsWith("\n")) {
+        text += "\n";
+      }
+      for (const child of Array.from(node.childNodes)) {
+        appendNode(child);
+      }
+      if (shouldBreak && !text.endsWith("\n")) {
+        text += "\n";
+      }
     }
   }
+
+  for (const node of Array.from(el.childNodes)) {
+    appendNode(node);
+  }
+
   return text;
 }
 
@@ -562,7 +603,18 @@ export default function MentionAutocomplete({
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault();
     const text = e.clipboardData.getData("text/plain");
-    document.execCommand("insertText", false, text);
+    const el = editorRef.current;
+    const cursorPos = el ? getCursorOffset(el) : value.length;
+    const nextValue = value.slice(0, cursorPos) + text + value.slice(cursorPos);
+    const nextCursor = cursorPos + text.length;
+
+    onChange(nextValue);
+    requestAnimationFrame(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      setDOMContent(editor, nextValue, customEmojiByName);
+      setCursorOffset(editor, nextCursor);
+    });
   };
 
   return (
