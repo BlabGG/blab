@@ -1,10 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import ErrorBoundary from "./ErrorBoundary";
+import ErrorBoundary, { isStaleFrontendBuildError } from "./ErrorBoundary";
 
-function ThrowingChild({ shouldThrow }: { shouldThrow: boolean }) {
+function ThrowingChild({
+  shouldThrow,
+  error = new Error("Test explosion"),
+}: {
+  shouldThrow: boolean;
+  error?: Error;
+}) {
   if (shouldThrow) {
-    throw new Error("Test explosion");
+    throw error;
   }
   return <div>Child content</div>;
 }
@@ -66,5 +72,33 @@ describe("ErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect(screen.getByText("Child content")).toBeInTheDocument();
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+  });
+
+  it("reloads the app when retrying a stale dynamic import error", async () => {
+    const user = userEvent.setup();
+    const onStaleBuildRetry = vi.fn();
+
+    render(
+      <ErrorBoundary onStaleBuildRetry={onStaleBuildRetry}>
+        <ThrowingChild
+          shouldThrow
+          error={new TypeError(
+            "Failed to fetch dynamically imported module: https://app.blab.gg/assets/VoiceRoomView-DDQcZIYD.js",
+          )}
+        />
+      </ErrorBoundary>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+
+    expect(onStaleBuildRetry).toHaveBeenCalledOnce();
+  });
+
+  it("recognizes common stale frontend build error messages", () => {
+    expect(isStaleFrontendBuildError(new TypeError(
+      "Failed to fetch dynamically imported module: /assets/VoiceRoomView.js",
+    ))).toBe(true);
+    expect(isStaleFrontendBuildError(new Error("Loading chunk 42 failed."))).toBe(true);
+    expect(isStaleFrontendBuildError(new Error("Test explosion"))).toBe(false);
   });
 });

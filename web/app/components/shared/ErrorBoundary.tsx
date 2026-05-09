@@ -3,6 +3,7 @@ import type { ReactNode, ErrorInfo } from "react";
 
 interface Props {
   children: ReactNode;
+  onStaleBuildRetry?: () => void;
 }
 
 interface State {
@@ -21,6 +22,15 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error("[ErrorBoundary]", error, info);
   }
 
+  private handleTryAgain = () => {
+    if (isStaleFrontendBuildError(this.state.error)) {
+      (this.props.onStaleBuildRetry ?? reloadPage)();
+      return;
+    }
+
+    this.setState({ hasError: false, error: null });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -28,7 +38,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           <h2 style={styles.title}>Something went wrong</h2>
           <p style={styles.message}>{this.state.error?.message}</p>
           <button
-            onClick={() => this.setState({ hasError: false, error: null })}
+            onClick={this.handleTryAgain}
             style={styles.button}
           >
             Try Again
@@ -38,6 +48,28 @@ export default class ErrorBoundary extends Component<Props, State> {
     }
     return this.props.children;
   }
+}
+
+const staleFrontendBuildErrorPatterns = [
+  /failed to fetch dynamically imported module/i,
+  /error loading dynamically imported module/i,
+  /importing a module script failed/i,
+  /loading chunk \S+ failed/i,
+  /chunkloaderror/i,
+];
+
+export function isStaleFrontendBuildError(error: unknown): boolean {
+  if (!error) return false;
+
+  const text = error instanceof Error
+    ? `${error.name} ${error.message}`
+    : String(error);
+
+  return staleFrontendBuildErrorPatterns.some((pattern) => pattern.test(text));
+}
+
+function reloadPage() {
+  window.location.reload();
 }
 
 const styles: Record<string, React.CSSProperties> = {
