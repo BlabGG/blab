@@ -230,13 +230,7 @@ struct UserAvatar: View {
                     fittingPixelWidth: Double(size * displayScale),
                     candidates: BlabImageVariantWidths.avatars
                 )
-                AsyncImage(url: variantURL) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    initials
-                }
+                CachedAvatarImage(url: variantURL, fallback: initials)
             } else {
                 initials
             }
@@ -263,6 +257,46 @@ struct UserAvatar: View {
                     .font(.system(size: max(11, size * 0.38), weight: .bold))
                     .foregroundStyle(.secondary)
             )
+    }
+}
+
+private struct CachedAvatarImage<Fallback: View>: View {
+    let url: URL
+    let fallback: Fallback
+
+    @State private var image: PlatformImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                AvatarPlatformImageView(image: image)
+            } else if let cached = AvatarImageLoader.shared.cachedImage(for: url) {
+                AvatarPlatformImageView(image: cached)
+            } else {
+                fallback
+            }
+        }
+        .task(id: url) {
+            image = AvatarImageLoader.shared.cachedImage(for: url)
+            guard image == nil else { return }
+            image = await AvatarImageLoader.shared.image(for: url)
+        }
+    }
+}
+
+private struct AvatarPlatformImageView: View {
+    let image: PlatformImage
+
+    var body: some View {
+        #if canImport(UIKit)
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFill()
+        #elseif canImport(AppKit)
+        Image(nsImage: image)
+            .resizable()
+            .scaledToFill()
+        #endif
     }
 }
 
