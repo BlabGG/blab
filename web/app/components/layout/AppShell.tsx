@@ -4,7 +4,12 @@ import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 import type { Category, User } from "../../types";
 import type { ScopedApi } from "../../services/api/client";
 import { useServerStore } from "../../stores/serverStore";
-import { useUIStore } from "../../stores/uiStore";
+import {
+  LEFT_SIDEBAR_DEFAULT_WIDTH,
+  LEFT_SIDEBAR_MAX_WIDTH,
+  LEFT_SIDEBAR_MIN_WIDTH,
+  useUIStore,
+} from "../../stores/uiStore";
 import { useVoiceStore } from "../../stores/voiceStore";
 import type { GlobalEventsService } from "../../services/websocket/GlobalEventsService";
 import { electronPlatform, isElectron } from "../../platform";
@@ -76,6 +81,8 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
 
   const isMobile = useUIStore((s) => s.isMobile);
   const sidebarOpen = useUIStore((s) => s.sidebarOpen);
+  const leftSidebarWidth = useUIStore((s) => s.leftSidebarWidth);
+  const setLeftSidebarWidth = useUIStore((s) => s.setLeftSidebarWidth);
   const openSidebar = useUIStore((s) => s.openSidebar);
   const closeSidebar = useUIStore((s) => s.closeSidebar);
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
@@ -95,6 +102,9 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
   const voiceRoom = useVoiceStore((s) => s.voiceRoom);
 
   const layoutRef = useRef<HTMLDivElement>(null);
+  const resizeStartRef = useRef({ x: 0, width: LEFT_SIDEBAR_DEFAULT_WIDTH });
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const [isSidebarResizeHandleActive, setIsSidebarResizeHandleActive] = useState(false);
 
   // Derive current room ID from URL
   const currentRoute = (() => {
@@ -205,6 +215,66 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
     await leaveVoice();
   }, [currentRoom, currentRoute, currentUsername, leaveVoice, navigate, params.serverId, voiceRoom]);
 
+  const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (isMobile || event.button !== 0) return;
+
+    event.preventDefault();
+    resizeStartRef.current = { x: event.clientX, width: leftSidebarWidth };
+    setIsResizingSidebar(true);
+  }, [isMobile, leftSidebarWidth]);
+
+  const resizeSidebarBy = useCallback((delta: number) => {
+    setLeftSidebarWidth(leftSidebarWidth + delta);
+  }, [leftSidebarWidth, setLeftSidebarWidth]);
+
+  const handleSidebarResizeKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 24 : 8;
+
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      resizeSidebarBy(-step);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      resizeSidebarBy(step);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setLeftSidebarWidth(LEFT_SIDEBAR_MIN_WIDTH);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setLeftSidebarWidth(LEFT_SIDEBAR_MAX_WIDTH);
+    }
+  }, [resizeSidebarBy, setLeftSidebarWidth]);
+
+  useEffect(() => {
+    if (!isResizingSidebar) return;
+
+    const originalCursor = document.body.style.cursor;
+    const originalUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const delta = event.clientX - resizeStartRef.current.x;
+      setLeftSidebarWidth(resizeStartRef.current.width + delta);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingSidebar(false);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+
+    return () => {
+      document.body.style.cursor = originalCursor;
+      document.body.style.userSelect = originalUserSelect;
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [isResizingSidebar, setLeftSidebarWidth]);
+
   const assignableCategories = categories.filter((c) => !c.isSystem);
 
   if (!user) return null;
@@ -262,9 +332,30 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
       {!isMobile && (
         <>
           <ServerList onAddServer={onAddServer} />
-          <aside style={styles.sidebar}>
-            {sidebarContent}
-          </aside>
+          <div style={styles.sidebarWrap}>
+            <aside style={{ ...styles.sidebar, width: leftSidebarWidth }}>
+              {sidebarContent}
+            </aside>
+            <div
+              role="separator"
+              aria-label="Resize channel sidebar"
+              aria-orientation="vertical"
+              aria-valuemin={LEFT_SIDEBAR_MIN_WIDTH}
+              aria-valuemax={LEFT_SIDEBAR_MAX_WIDTH}
+              aria-valuenow={leftSidebarWidth}
+              tabIndex={0}
+              onPointerDown={handleSidebarResizeStart}
+              onKeyDown={handleSidebarResizeKeyDown}
+              onMouseEnter={() => setIsSidebarResizeHandleActive(true)}
+              onMouseLeave={() => setIsSidebarResizeHandleActive(false)}
+              onFocus={() => setIsSidebarResizeHandleActive(true)}
+              onBlur={() => setIsSidebarResizeHandleActive(false)}
+              style={{
+                ...styles.sidebarResizeHandle,
+                ...(isResizingSidebar || isSidebarResizeHandleActive ? styles.sidebarResizeHandleActive : {}),
+              }}
+            />
+          </div>
         </>
       )}
       {isMobile && (
@@ -397,7 +488,10 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
 
 const styles: Record<string, React.CSSProperties> = {
   layout: { display: "flex", flex: 1, width: "100%", minWidth: 0, height: "100%", position: "relative", background: "var(--surface-0)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" },
-  sidebar: { width: "var(--left-sidebar-width)", margin: "var(--space-3) var(--space-2) var(--space-3) 0", background: "var(--surface-1)", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-panel)", display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden", position: "relative", zIndex: 1 },
+  sidebarWrap: { display: "flex", flexShrink: 0, position: "relative", margin: "var(--space-3) var(--space-2) var(--space-3) 0", zIndex: 1 },
+  sidebar: { width: "var(--left-sidebar-width)", background: "var(--surface-1)", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-panel)", display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden", position: "relative", zIndex: 1 },
+  sidebarResizeHandle: { position: "absolute", top: 10, right: -8, bottom: 10, width: 14, cursor: "col-resize", touchAction: "none", zIndex: 2, display: "flex", alignItems: "stretch", justifyContent: "center", outline: "none" },
+  sidebarResizeHandleActive: { background: "linear-gradient(to right, transparent 6px, var(--border-strong) 6px, var(--border-strong) 7px, transparent 7px)" },
   main: { flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", background: "var(--surface-0)", position: "relative", zIndex: 0 },
   rightSidebar: { width: "var(--right-sidebar-width)", margin: "var(--space-3) var(--space-3) var(--space-3) var(--space-2)", background: "var(--surface-1)", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-panel)", display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden", position: "relative", zIndex: 1 },
   backdrop: sharedBackdrop,
