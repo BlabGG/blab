@@ -132,9 +132,9 @@ public struct LiveServerService: ServerService {
         return try await api.listMessages(roomID: roomID, before: before)
     }
 
-    public func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+    public func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message {
         let api = api(for: server)
-        return try await api.sendMessage(content, to: roomID)
+        return try await api.sendMessage(content, attachments: attachments, to: roomID)
     }
 
     public func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {

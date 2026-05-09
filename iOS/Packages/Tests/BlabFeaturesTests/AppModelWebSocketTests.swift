@@ -785,7 +785,7 @@ private actor DelayedVoiceParticipantsService: ServerService {
         []
     }
 
-    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+    func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message {
         Message(id: "sent", roomID: roomID, userID: server.userID, username: server.username, content: content, createdAt: .now)
     }
 

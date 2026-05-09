@@ -33,6 +33,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.draftMessage.isEmpty)
     }
 
+    func testSendDraftAllowsAttachmentsWithoutText() async throws {
+        let model = AppModel(dependencies: .localScaffold(environment: .preview))
+        await model.start()
+        await model.selectRoom("room_general")
+
+        try model.addDraftAttachments([
+            MessageAttachmentUpload(data: Data([0x89, 0x50, 0x4E, 0x47]), filename: "photo.png", mimeType: "image/png")
+        ])
+        await model.sendDraft()
+
+        guard case let .loaded(messages) = model.timelineState else {
+            return XCTFail("Expected loaded timeline")
+        }
+
+        XCTAssertEqual(messages.last?.content, "")
+        XCTAssertEqual(messages.last?.attachments.first?.fileName, "photo.png")
+        XCTAssertEqual(messages.last?.attachments.first?.kind, .image)
+        XCTAssertTrue(model.draftAttachments.isEmpty)
+    }
+
     func testMessageDeletePermissionMatchesWebRule() async {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()
@@ -1087,7 +1107,7 @@ private actor Unauthorized401ServerService: ServerService {
         []
     }
 
-    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+    func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message {
         throw APIError.httpError(statusCode: 401, body: "Unauthorized")
     }
 
@@ -1226,7 +1246,7 @@ private actor RecordingServerService: ServerService {
         ]
     }
 
-    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+    func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message {
         Message(id: "sent", roomID: roomID, userID: server.userID, username: server.username, content: content, createdAt: .now)
     }
 

@@ -124,6 +124,7 @@ struct MessageListView: View {
                                         message: message,
                                         users: messageUsers,
                                         rooms: model.selectedBootstrap?.rooms ?? [],
+                                        serverBaseURL: model.selectedServer?.url,
                                         currentUserID: model.selectedServer?.userID ?? "",
                                         emojis: model.selectedBootstrap?.emojis ?? [],
                                         emojiImageCache: model.emojiImageCache,
@@ -369,6 +370,7 @@ private struct MentionedChannelDestination: View {
                                     message: message,
                                     users: messageUsers,
                                     rooms: model.selectedBootstrap?.rooms ?? [],
+                                    serverBaseURL: model.selectedServer?.url,
                                     currentUserID: model.selectedServer?.userID ?? "",
                                     emojis: model.selectedBootstrap?.emojis ?? [],
                                     emojiImageCache: model.emojiImageCache,
@@ -522,7 +524,8 @@ private struct MentionedChannelDestination: View {
                     content: message.content,
                     createdAt: message.createdAt,
                     mentions: message.mentions,
-                    reactions: reactions
+                    reactions: reactions,
+                    attachments: message.attachments
                 )
                 timelineState = .loaded(messages)
             }

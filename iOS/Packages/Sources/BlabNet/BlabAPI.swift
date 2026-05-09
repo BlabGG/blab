@@ -186,7 +186,21 @@ public struct BlabAPI: Sendable {
         return try await client.request(.get, path: "/rooms/\(roomID)/messages", queryItems: queryItems)
     }
 
-    public func sendMessage(_ content: String, to roomID: String) async throws -> Message {
+    public func sendMessage(_ content: String, attachments: [MessageAttachmentUpload] = [], to roomID: String) async throws -> Message {
+        if !attachments.isEmpty {
+            var form = MultipartFormData()
+            form.append(name: "content", value: content)
+            for attachment in attachments {
+                form.append(
+                    name: "attachments",
+                    filename: attachment.filename,
+                    mimeType: attachment.mimeType,
+                    data: attachment.data
+                )
+            }
+            return try await client.upload(.post, path: "/rooms/\(roomID)/messages", multipart: form)
+        }
+
         let body = SendMessageBody(content: content)
         return try await client.request(.post, path: "/rooms/\(roomID)/messages", body: body)
     }

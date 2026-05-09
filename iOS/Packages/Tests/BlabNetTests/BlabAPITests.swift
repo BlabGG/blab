@@ -171,6 +171,41 @@ struct BlabAPITests {
         #expect(withoutBefore[0].content == "latest")
     }
 
+    @Test("sendMessage sends attachments as multipart form data")
+    func sendMessageWithAttachments() async throws {
+        StubURLProtocol.registerHandler(path: "/api/rooms/r1/messages") { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Content-Type")?.contains("multipart/form-data") == true)
+
+            let body = String(data: requestBodyData(request), encoding: .utf8) ?? ""
+            #expect(body.contains(#"name="content""#))
+            #expect(body.contains("hello"))
+            #expect(body.contains(#"name="attachments"; filename="photo.png""#))
+            #expect(body.contains("Content-Type: image/png"))
+
+            let json = #"{"id":"msg_1","roomId":"r1","userId":"u1","username":"dan","content":"hello","createdAt":"\#(stubDate)","attachments":[{"id":"att_1","messageId":"msg_1","fileName":"photo.png","contentType":"image/png","sizeBytes":4,"kind":"image","url":"/api/files/message-attachments/r1/photo.png","createdAt":"\#(stubDate)"}]}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json.data(using: .utf8)!, response)
+        }
+
+        let client = APIClient(
+            baseURL: URL(string: "http://localhost:8080")!,
+            token: "test-token",
+            session: makeSession()
+        )
+        let api = BlabAPI(client: client)
+
+        let message = try await api.sendMessage(
+            "hello",
+            attachments: [MessageAttachmentUpload(data: Data("data".utf8), filename: "photo.png", mimeType: "image/png")],
+            to: "r1"
+        )
+
+        #expect(message.attachments.count == 1)
+        #expect(message.attachments[0].fileName == "photo.png")
+        #expect(message.attachments[0].kind == .image)
+    }
+
     @Test("deleteMessage sends DELETE request")
     func deleteMessage() async throws {
         StubURLProtocol.registerHandler(path: "/api/rooms/r1/messages/msg_1") { request in

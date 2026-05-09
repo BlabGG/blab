@@ -1,10 +1,17 @@
+import Foundation
 import SwiftUI
 import BlabCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct MessageRow: View {
     let message: Message
     var users: [User] = []
     var rooms: [Room] = []
+    var serverBaseURL: URL?
     var currentUserID: String = ""
     var emojis: [Emoji] = []
     var emojiImageCache: EmojiImageCache?
@@ -23,11 +30,17 @@ struct MessageRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            renderedContent
-                .font(.body)
-                .environment(\.openURL, OpenURLAction { url in
-                    handleMentionURL(url)
-                })
+            if !message.content.isEmpty {
+                renderedContent
+                    .font(.body)
+                    .environment(\.openURL, OpenURLAction { url in
+                        handleMentionURL(url)
+                    })
+            }
+            if !message.attachments.isEmpty {
+                MessageAttachmentsView(attachments: message.attachments, serverBaseURL: serverBaseURL)
+                    .padding(.top, message.content.isEmpty ? 2 : 6)
+            }
             if !message.reactions.isEmpty {
                 ReactionBar(
                     reactions: message.reactions,
@@ -259,6 +272,197 @@ struct MessageRow: View {
             return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         }
     }
+}
+
+private struct MessageAttachmentsView: View {
+    let attachments: [MessageAttachment]
+    let serverBaseURL: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(attachments) { attachment in
+                MessageAttachmentPreview(attachment: attachment, serverBaseURL: serverBaseURL)
+            }
+        }
+    }
+}
+
+private struct MessageAttachmentPreview: View {
+    let attachment: MessageAttachment
+    let serverBaseURL: URL?
+
+    private var resolvedURL: URL? {
+        guard let rawURL = URL(string: attachment.url) else { return nil }
+        if rawURL.scheme != nil {
+            return rawURL
+        }
+        guard let serverBaseURL else { return rawURL }
+        return URL(string: rawURL.relativeString, relativeTo: serverBaseURL)?.absoluteURL
+    }
+
+    var body: some View {
+        switch attachment.kind {
+        case .image:
+            imagePreview
+        case .video:
+            filePreview(systemImage: "play.rectangle.fill", actionText: "Open video")
+        case .file:
+            filePreview(systemImage: "doc.fill", actionText: "Open file")
+        }
+    }
+
+    @ViewBuilder
+    private var imagePreview: some View {
+        if let resolvedURL {
+            Link(destination: resolvedURL) {
+                AttachmentRemoteImage(url: resolvedURL)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open image \(attachment.fileName)")
+        } else {
+            imagePlaceholder(systemImage: "photo")
+        }
+    }
+
+    private func imagePlaceholder(systemImage: String) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(.quaternary)
+            .frame(width: 220, height: 150)
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+            }
+    }
+
+    @ViewBuilder
+    private func filePreview(systemImage: String, actionText: String) -> some View {
+        let label = HStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(attachment.fileName)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("\(actionText) - \(formattedFileSize)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 340, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(.separator.opacity(0.18), lineWidth: 1)
+        }
+
+        if let resolvedURL {
+            Link(destination: resolvedURL) {
+                label
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(actionText) \(attachment.fileName)")
+        } else {
+            label
+        }
+    }
+
+    private var formattedFileSize: String {
+        ByteCountFormatter.string(fromByteCount: attachment.sizeBytes, countStyle: .file)
+    }
+}
+
+private struct AttachmentRemoteImage: View {
+    let url: URL
+    @State private var phase: AttachmentRemoteImagePhase = .loading
+
+    var body: some View {
+        content
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(.separator.opacity(0.22), lineWidth: 1)
+            }
+            .task(id: url) {
+                await loadImage()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case .loading:
+            imagePlaceholder(systemImage: "photo")
+                .overlay {
+                    ProgressView()
+                }
+        case .success(let image):
+            image
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 320, maxHeight: 360, alignment: .leading)
+        case .failure:
+            imagePlaceholder(systemImage: "photo.badge.exclamationmark")
+        }
+    }
+
+    @MainActor
+    private func loadImage() async {
+        phase = .loading
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if let httpResponse = response as? HTTPURLResponse,
+               !(200..<300).contains(httpResponse.statusCode) {
+                phase = .failure
+                return
+            }
+            guard let image = Self.image(from: data) else {
+                phase = .failure
+                return
+            }
+            phase = .success(image)
+        } catch {
+            phase = .failure
+        }
+    }
+
+    private static func image(from data: Data) -> Image? {
+        #if canImport(UIKit)
+        guard let image = UIImage(data: data) else { return nil }
+        return Image(uiImage: image)
+        #elseif canImport(AppKit)
+        guard let image = NSImage(data: data) else { return nil }
+        return Image(nsImage: image)
+        #else
+        return nil
+        #endif
+    }
+
+    private func imagePlaceholder(systemImage: String) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(.quaternary)
+            .frame(width: 220, height: 150)
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+            }
+    }
+}
+
+private enum AttachmentRemoteImagePhase {
+    case loading
+    case success(Image)
+    case failure
 }
 
 // MARK: - Reaction Bar

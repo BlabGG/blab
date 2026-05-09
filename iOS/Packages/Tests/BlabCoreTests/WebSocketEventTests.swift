@@ -146,6 +146,18 @@ final class WebSocketEventTests: XCTestCase {
         XCTAssertEqual(msg.content, "hello")
     }
 
+    func testDecodeRoomNewMessageWithAttachments() throws {
+        let json = """
+        {"type":"new_message","payload":{"id":"m1","roomId":"r1","userId":"u1","username":"dan","content":"","createdAt":"2025-01-01T00:00:00Z","attachments":[{"id":"att_1","messageId":"m1","fileName":"photo.png","contentType":"image/png","sizeBytes":1234,"kind":"image","url":"/api/files/message-attachments/r1/photo.png","createdAt":"2025-01-01T00:00:01Z"}]}}
+        """
+        let event = try decode(RoomEvent.self, from: json)
+        guard case .newMessage(let msg) = event else { return XCTFail("Expected newMessage") }
+        XCTAssertEqual(msg.attachments.count, 1)
+        XCTAssertEqual(msg.attachments[0].fileName, "photo.png")
+        XCTAssertEqual(msg.attachments[0].kind, .image)
+        XCTAssertEqual(msg.attachments[0].url, "/api/files/message-attachments/r1/photo.png")
+    }
+
     func testDecodeRoomReactionUpdate() throws {
         let json = """
         {"type":"reaction_update","payload":{"messageId":"m1","reactions":[{"emoji":"fire","count":1,"userIds":["u1"]}]}}

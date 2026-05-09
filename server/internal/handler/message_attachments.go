@@ -143,6 +143,9 @@ func (h *MessageHandler) deleteSavedAttachmentKeys(ctx context.Context, keys []s
 }
 
 func detectAttachmentContentType(data []byte, declaredType, fileName string) string {
+	if detected := detectPreviewableAttachmentContentType(data); detected != "" {
+		return detected
+	}
 	declared := normalizeContentType(declaredType)
 	if declared != "" && declared != "application/octet-stream" {
 		return previewableAttachmentContentType(declared)
@@ -155,6 +158,41 @@ func detectAttachmentContentType(data []byte, declaredType, fileName string) str
 		return previewableAttachmentContentType(detected)
 	}
 	return "application/octet-stream"
+}
+
+func detectPreviewableAttachmentContentType(data []byte) string {
+	switch http.DetectContentType(data) {
+	case "image/jpeg":
+		return "image/jpeg"
+	case "image/png":
+		return "image/png"
+	case "image/gif":
+		return "image/gif"
+	case "image/webp":
+		return "image/webp"
+	case "video/mp4":
+		return "video/mp4"
+	}
+	if len(data) >= 12 {
+		if string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
+			return "image/webp"
+		}
+		if string(data[4:8]) == "ftyp" {
+			switch strings.ToLower(strings.TrimSpace(string(data[8:12]))) {
+			case "heic", "heix", "hevc", "hevx":
+				return "image/heic"
+			case "mif1", "msf1":
+				return "image/heif"
+			case "avif", "avis":
+				return "image/avif"
+			case "mp41", "mp42", "isom", "iso2", "m4v":
+				return "video/mp4"
+			case "qt":
+				return "video/quicktime"
+			}
+		}
+	}
+	return ""
 }
 
 func previewableAttachmentContentType(contentType string) string {

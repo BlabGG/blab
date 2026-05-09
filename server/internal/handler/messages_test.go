@@ -115,3 +115,21 @@ func TestDeleteMessageDeletesAttachmentsFromStorage(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectAttachmentContentTypePrefersActualImageBytes(t *testing.T) {
+	pngBytes := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+
+	got := detectAttachmentContentType(pngBytes, "image/heic", "photo.heic")
+	if got != "image/png" {
+		t.Fatalf("content type = %q, want image/png", got)
+	}
+}
+
+func TestDetectAttachmentContentTypeDetectsHEICBrand(t *testing.T) {
+	heicBytes := []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0}
+
+	got := detectAttachmentContentType(heicBytes, "", "photo")
+	if got != "image/heic" {
+		t.Fatalf("content type = %q, want image/heic", got)
+	}
+}

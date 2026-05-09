@@ -425,19 +425,40 @@ public actor InMemoryServerService: ServerService {
         messagesByServerAndRoom[server.id]?[roomID] ?? []
     }
 
-    public func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+    public func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message {
         let history = messagesByServerAndRoom[server.id]?[roomID] ?? []
         let nextID = "msg_\(history.count + 1_000)"
+        let createdAt = Date.now
+        let messageAttachments = attachments.enumerated().map { index, attachment in
+            MessageAttachment(
+                id: "att_\(nextID)_\(index)",
+                messageID: nextID,
+                fileName: attachment.filename,
+                contentType: attachment.mimeType,
+                sizeBytes: Int64(attachment.data.count),
+                kind: Self.attachmentKind(for: attachment.mimeType),
+                url: "/api/files/message-attachments/\(roomID)/\(attachment.filename)",
+                createdAt: createdAt
+            )
+        }
         let message = Message(
             id: nextID,
             roomID: roomID,
             userID: server.userID,
             username: server.username,
             content: content,
-            createdAt: .now
+            createdAt: createdAt,
+            attachments: messageAttachments
         )
         messagesByServerAndRoom[server.id, default: [:]][roomID, default: []].append(message)
         return message
+    }
+
+    private static func attachmentKind(for mimeType: String) -> MessageAttachmentKind {
+        let normalized = mimeType.lowercased()
+        if normalized.hasPrefix("image/") { return .image }
+        if normalized.hasPrefix("video/") { return .video }
+        return .file
     }
 
     public func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation {

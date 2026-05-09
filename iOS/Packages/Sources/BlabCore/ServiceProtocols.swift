@@ -34,7 +34,7 @@ public protocol ServerService: Sendable {
     func uploadEmoji(name: String, data: Data, filename: String, mimeType: String, server: SavedServer) async throws -> Emoji
     func deleteEmoji(emojiID: String, server: SavedServer) async throws
     func messages(for roomID: String, before: String?, server: SavedServer) async throws -> [Message]
-    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message
+    func sendMessage(_ content: String, attachments: [MessageAttachmentUpload], to roomID: String, server: SavedServer) async throws -> Message
     func findOrCreateConversation(memberIDs: [String], server: SavedServer) async throws -> Conversation
     func addConversationMembers(roomID: String, userIDs: [String], server: SavedServer) async throws -> Conversation
     func deleteMessage(messageID: String, roomID: String, server: SavedServer) async throws
@@ -55,6 +55,10 @@ public protocol ServerService: Sendable {
 }
 
 public extension ServerService {
+    func sendMessage(_ content: String, to roomID: String, server: SavedServer) async throws -> Message {
+        try await sendMessage(content, attachments: [], to: roomID, server: server)
+    }
+
     func updateServerSettings(serverName: String, systemChannelID: String, server: SavedServer) async throws -> ServerSettings {
         throw CocoaError(.featureUnsupported)
     }

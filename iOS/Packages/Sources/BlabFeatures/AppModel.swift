@@ -19,6 +19,23 @@ public enum ManagementMoveDirection: Sendable {
     case down
 }
 
+public enum DraftAttachmentError: LocalizedError, Sendable {
+    case tooMany
+    case fileTooLarge
+    case totalTooLarge
+
+    public var errorDescription: String? {
+        switch self {
+        case .tooMany:
+            "You can attach up to 5 files."
+        case .fileTooLarge:
+            "Each attachment must be 50 MB or smaller."
+        case .totalTooLarge:
+            "Attachments must be 100 MB or smaller in total."
+        }
+    }
+}
+
 @MainActor
 @Observable
 public final class AppModel {
@@ -35,9 +52,14 @@ public final class AppModel {
     public let voiceSession = VoiceSessionModel()
     public let emojiImageCache = EmojiImageCache()
     public var draftMessage = ""
+    public var draftAttachments: [MessageAttachmentUpload] = []
     public var sendError: String? = nil
     public var presentedSheet: AppSheet?
     public var columnVisibility: NavigationSplitViewVisibility = .automatic
+
+    public static let maxDraftAttachments = 5
+    public static let maxDraftAttachmentBytes = 50 * 1024 * 1024
+    public static let maxDraftAttachmentTotalBytes = 100 * 1024 * 1024
 
     private let dependencies: AppDependencies
     private var activeServerID: String?
@@ -270,6 +292,7 @@ public final class AppModel {
         clearServerUnread(for: server.id)
         route = nil
         draftMessage = ""
+        draftAttachments = []
 
         do {
             try? await dependencies.sessionStore.setActiveServerURL(server.url)
@@ -324,6 +347,7 @@ public final class AppModel {
         captureUnreadSeparatorAnchor(for: roomID)
         route = .room(serverID: server.id, roomID: roomID)
         draftMessage = ""
+        draftAttachments = []
 
         if let room, room.type == .voice {
             if let username = selectedServer?.username {
@@ -426,11 +450,11 @@ public final class AppModel {
         return messages.sorted { $0.createdAt < $1.createdAt }
     }
 
-    public func sendMessage(_ content: String, to roomID: String) async throws -> Message {
+    public func sendMessage(_ content: String, attachments: [MessageAttachmentUpload] = [], to roomID: String) async throws -> Message {
         guard let server = selectedServer ?? savedServers.first else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return try await dependencies.serverService.sendMessage(content, to: roomID, server: server)
+        return try await dependencies.serverService.sendMessage(content, attachments: attachments, to: roomID, server: server)
     }
 
     public func toggleReaction(emoji: String, messageID: String, in roomID: String) async throws -> [Reaction] {
@@ -448,7 +472,8 @@ public final class AppModel {
 
     public func sendDraft() async {
         let trimmed = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
+        let attachments = draftAttachments
+        guard (!trimmed.isEmpty || !attachments.isEmpty),
               let server = selectedServer ?? savedServers.first,
               let roomID
         else {
@@ -457,7 +482,12 @@ public final class AppModel {
 
         sendError = nil
         do {
-            let message = try await dependencies.serverService.sendMessage(trimmed, to: roomID, server: server)
+            let message = try await dependencies.serverService.sendMessage(
+                trimmed,
+                attachments: attachments,
+                to: roomID,
+                server: server
+            )
             if case let .loaded(existing) = timelineState {
                 timelineState = .loaded(existing + [message])
             } else {
@@ -465,9 +495,44 @@ public final class AppModel {
             }
             clearUnreadSeparator()
             draftMessage = ""
+            draftAttachments = []
         } catch {
             reportError(area: "messages", action: "send", error: error)
             sendError = error.localizedDescription
+        }
+    }
+
+    public var draftAttachmentTotalBytes: Int {
+        draftAttachments.reduce(0) { $0 + $1.data.count }
+    }
+
+    public var remainingDraftAttachmentSlots: Int {
+        max(0, Self.maxDraftAttachments - draftAttachments.count)
+    }
+
+    public func addDraftAttachments(_ attachments: [MessageAttachmentUpload]) throws {
+        var next = draftAttachments
+        for attachment in attachments {
+            try validateDraftAttachment(attachment, in: next)
+            next.append(attachment)
+        }
+        draftAttachments = next
+    }
+
+    public func removeDraftAttachment(id: MessageAttachmentUpload.ID) {
+        draftAttachments.removeAll { $0.id == id }
+    }
+
+    private func validateDraftAttachment(_ attachment: MessageAttachmentUpload, in attachments: [MessageAttachmentUpload]) throws {
+        guard attachments.count < Self.maxDraftAttachments else {
+            throw DraftAttachmentError.tooMany
+        }
+        guard attachment.data.count <= Self.maxDraftAttachmentBytes else {
+            throw DraftAttachmentError.fileTooLarge
+        }
+        let currentBytes = attachments.reduce(0) { $0 + $1.data.count }
+        guard currentBytes + attachment.data.count <= Self.maxDraftAttachmentTotalBytes else {
+            throw DraftAttachmentError.totalTooLarge
         }
     }
 
@@ -614,7 +679,8 @@ public final class AppModel {
                     id: msg.id, roomID: msg.roomID, userID: msg.userID,
                     username: msg.username, content: msg.content,
                     createdAt: msg.createdAt, mentions: msg.mentions,
-                    reactions: response.reactions
+                    reactions: response.reactions,
+                    attachments: msg.attachments
                 )
                 timelineState = .loaded(messages)
             }
@@ -1891,7 +1957,8 @@ public final class AppModel {
                     id: msg.id, roomID: msg.roomID, userID: msg.userID,
                     username: msg.username, content: msg.content,
                     createdAt: msg.createdAt, mentions: msg.mentions,
-                    reactions: reactions
+                    reactions: reactions,
+                    attachments: msg.attachments
                 )
                 messages[idx] = msg
             }

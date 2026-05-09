@@ -143,6 +143,84 @@ public struct Reaction: Codable, Equatable, Sendable {
     }
 }
 
+public enum MessageAttachmentKind: String, Codable, Equatable, Sendable {
+    case image
+    case video
+    case file
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(String.self)
+        self = MessageAttachmentKind(rawValue: rawValue) ?? .file
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+public struct MessageAttachment: Identifiable, Codable, Equatable, Sendable {
+    public let id: String
+    public let messageID: String
+    public let fileName: String
+    public let contentType: String
+    public let sizeBytes: Int64
+    public let kind: MessageAttachmentKind
+    public let url: String
+    public let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case messageID = "messageId"
+        case fileName
+        case contentType
+        case sizeBytes
+        case kind
+        case url
+        case createdAt
+    }
+
+    public init(
+        id: String,
+        messageID: String,
+        fileName: String,
+        contentType: String,
+        sizeBytes: Int64,
+        kind: MessageAttachmentKind,
+        url: String,
+        createdAt: Date
+    ) {
+        self.id = id
+        self.messageID = messageID
+        self.fileName = fileName
+        self.contentType = contentType
+        self.sizeBytes = sizeBytes
+        self.kind = kind
+        self.url = url
+        self.createdAt = createdAt
+    }
+}
+
+public struct MessageAttachmentUpload: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let data: Data
+    public let filename: String
+    public let mimeType: String
+
+    public init(
+        id: UUID = UUID(),
+        data: Data,
+        filename: String,
+        mimeType: String
+    ) {
+        self.id = id
+        self.data = data
+        self.filename = filename
+        self.mimeType = mimeType
+    }
+}
+
 public struct ToggleReactionResponse: Codable, Equatable, Sendable {
     public let added: Bool
     public let reactions: [Reaction]
@@ -162,6 +240,7 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
     public let createdAt: Date
     public let mentions: [String]
     public let reactions: [Reaction]
+    public let attachments: [MessageAttachment]
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -172,6 +251,7 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
         case createdAt
         case mentions
         case reactions
+        case attachments
     }
 
     public init(
@@ -182,7 +262,8 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
         content: String,
         createdAt: Date,
         mentions: [String] = [],
-        reactions: [Reaction] = []
+        reactions: [Reaction] = [],
+        attachments: [MessageAttachment] = []
     ) {
         self.id = id
         self.roomID = roomID
@@ -192,6 +273,7 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.mentions = mentions
         self.reactions = reactions
+        self.attachments = attachments
     }
 
     public init(from decoder: Decoder) throws {
@@ -204,6 +286,7 @@ public struct Message: Identifiable, Codable, Equatable, Sendable {
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         mentions = (try? container.decodeIfPresent([String].self, forKey: .mentions)) ?? []
         reactions = (try? container.decodeIfPresent([Reaction].self, forKey: .reactions)) ?? []
+        attachments = (try? container.decodeIfPresent([MessageAttachment].self, forKey: .attachments)) ?? []
     }
 }
 
