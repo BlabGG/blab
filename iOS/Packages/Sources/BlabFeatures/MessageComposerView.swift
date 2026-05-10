@@ -3,9 +3,17 @@ import PhotosUI
 import UniformTypeIdentifiers
 import BlabCore
 
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
 struct MessageComposerView: View {
     @Bindable var model: AppModel
     @State private var showsEmojiPicker = false
+    @State private var showsAttachmentMenu = false
+    @State private var showsPhotoPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var showsFileImporter = false
     @State private var isPreparingAttachments = false
@@ -40,31 +48,23 @@ struct MessageComposerView: View {
             }
 
             HStack(alignment: .center, spacing: 12) {
-                PhotosPicker(
-                    selection: $selectedPhotoItems,
-                    maxSelectionCount: max(1, model.remainingDraftAttachmentSlots),
-                    matching: .images
-                ) {
-                    Image(systemName: "photo")
-                        .font(.title3)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .disabled(attachmentControlsDisabled)
-                .accessibilityLabel("Attach photo")
-
                 Button {
-                    showsFileImporter = true
+                    withAnimation(.snappy(duration: 0.18)) {
+                        showsAttachmentMenu.toggle()
+                    }
                 } label: {
-                    Image(systemName: "paperclip")
-                        .font(.title3)
+                    Image(systemName: "plus")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .disabled(attachmentControlsDisabled)
-                .accessibilityLabel("Attach file")
+                .accessibilityLabel("Add attachment")
+                .accessibilityIdentifier("attachment-menu-button")
 
                 Button {
+                    showsAttachmentMenu = false
                     showsEmojiPicker = true
                 } label: {
                     Image(systemName: "face.smiling")
@@ -78,8 +78,12 @@ struct MessageComposerView: View {
                     .textFieldStyle(.plain)
                     .lineLimit(1...4)
                     .accessibilityIdentifier("message-composer")
+                    .onTapGesture {
+                        showsAttachmentMenu = false
+                    }
 
                 Button("Send") {
+                    showsAttachmentMenu = false
                     Task { await model.sendDraft() }
                 }
                 .buttonStyle(.borderedProminent)
@@ -91,7 +95,33 @@ struct MessageComposerView: View {
             .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
+            .overlay(alignment: .topLeading) {
+                if showsAttachmentMenu {
+                    AttachmentOptionsMenu(
+                        onAttachPhoto: {
+                            withAnimation(.snappy(duration: 0.14)) {
+                                showsAttachmentMenu = false
+                            }
+                            showsPhotoPicker = true
+                        },
+                        onAttachFile: {
+                            withAnimation(.snappy(duration: 0.14)) {
+                                showsAttachmentMenu = false
+                            }
+                            showsFileImporter = true
+                        }
+                    )
+                    .padding(.leading, 18)
+                    .offset(y: -122)
+                    .transition(
+                        .scale(scale: 0.82, anchor: .bottomLeading)
+                        .combined(with: .opacity)
+                    )
+                    .zIndex(1)
+                }
+            }
         }
+        .animation(.snappy(duration: 0.22, extraBounce: 0.08), value: showsAttachmentMenu)
         .sheet(isPresented: $showsEmojiPicker) {
             EmojiPickerView(customEmojis: model.selectedBootstrap?.emojis ?? [], title: "Insert Emoji") { emoji in
                 insertEmoji(emoji)
@@ -104,6 +134,12 @@ struct MessageComposerView: View {
         ) { result in
             Task { await loadImportedFiles(result) }
         }
+        .photosPicker(
+            isPresented: $showsPhotoPicker,
+            selection: $selectedPhotoItems,
+            maxSelectionCount: max(1, model.remainingDraftAttachmentSlots),
+            matching: .images
+        )
         .onChange(of: selectedPhotoItems) { _, items in
             Task { await loadSelectedPhotos(items) }
         }
@@ -334,6 +370,68 @@ private struct AttachmentErrorBanner: View {
         .padding(.vertical, 8)
         .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 12)
+    }
+}
+
+private struct AttachmentOptionsMenu: View {
+    let onAttachPhoto: () -> Void
+    let onAttachFile: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onAttachFile) {
+                Label("File", systemImage: "paperclip")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+            }
+            .accessibilityIdentifier("attach-file-button")
+
+            Divider()
+                .padding(.leading, 42)
+
+            Button(action: onAttachPhoto) {
+                Label("Photo", systemImage: "photo")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+            }
+            .accessibilityIdentifier("attach-photo-button")
+        }
+        .font(.title3)
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+        .labelStyle(.titleAndIcon)
+        .symbolVariant(.none)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(width: 250, alignment: .leading)
+        .background {
+            AttachmentOptionsMenuBackground()
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(.separator.opacity(0.16), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+    }
+}
+
+private struct AttachmentOptionsMenuBackground: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        ZStack {
+            shape.fill(.regularMaterial)
+            shape.fill(panelTint)
+        }
+    }
+
+    private var panelTint: Color {
+        #if canImport(UIKit)
+        Color(uiColor: .secondarySystemBackground).opacity(0.58)
+        #elseif canImport(AppKit)
+        Color(nsColor: .windowBackgroundColor).opacity(0.58)
+        #else
+        Color.secondary.opacity(0.16)
+        #endif
     }
 }
 
