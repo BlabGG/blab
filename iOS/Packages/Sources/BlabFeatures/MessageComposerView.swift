@@ -37,7 +37,11 @@ struct MessageComposerView: View {
             }
 
             if !model.mentionSuggestions.isEmpty {
-                MentionSuggestionsView(suggestions: model.mentionSuggestions) { suggestion in
+                MentionSuggestionsView(
+                    suggestions: model.mentionSuggestions,
+                    users: model.selectedBootstrap?.users ?? [],
+                    serverBaseURL: model.selectedServer?.url
+                ) { suggestion in
                     model.acceptSuggestion(suggestion)
                 }
             }
@@ -554,42 +558,172 @@ private enum DraftAttachmentSelectionError: LocalizedError {
 
 private struct MentionSuggestionsView: View {
     let suggestions: [AppModel.MentionSuggestion]
+    let users: [User]
+    let serverBaseURL: URL?
     let onSelect: (AppModel.MentionSuggestion) -> Void
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(suggestions) { suggestion in
-                    Button {
-                        onSelect(suggestion)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: suggestion.isChannel ? "number" : "person")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 20)
-                            Text(suggestion.displayName)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+    private let rowHeight: CGFloat = 52
+    private let maxVisibleRows = 6
 
-                    if suggestion.id != suggestions.last?.id {
-                        Divider().padding(.leading, 46)
+    private var visibleRowCount: Int {
+        min(suggestions.count, maxVisibleRows)
+    }
+
+    private var listHeight: CGFloat {
+        CGFloat(visibleRowCount) * rowHeight
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                        MentionSuggestionRow(
+                            suggestion: suggestion,
+                            user: user(for: suggestion),
+                            serverBaseURL: serverBaseURL
+                        ) {
+                            onSelect(suggestion)
+                        }
+
+                        if index < suggestions.count - 1 {
+                            Divider()
+                                .opacity(0.55)
+                                .padding(.leading, 58)
+                        }
                     }
                 }
+                .padding(.vertical, 6)
             }
+            .scrollIndicators(suggestions.count > maxVisibleRows ? .visible : .hidden)
+            .frame(height: listHeight + 12)
         }
-        .frame(maxHeight: 200)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.1), radius: 8, y: -2)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.primary.opacity(0.035))
+        )
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 0.7)
+        }
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
         .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
+
+    private func user(for suggestion: AppModel.MentionSuggestion) -> User? {
+        guard !suggestion.isChannel else { return nil }
+        return users.first { $0.id == suggestion.id }
+    }
+}
+
+private struct MentionSuggestionRow: View {
+    let suggestion: AppModel.MentionSuggestion
+    let user: User?
+    let serverBaseURL: URL?
+    let onSelect: () -> Void
+
+    private var tint: Color {
+        suggestion.isChannel ? .accentColor : .secondary
+    }
+
+    private var kindLabel: String {
+        suggestion.isChannel ? "Channel" : "Member"
+    }
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 12) {
+                leadingAvatar
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(kindLabel)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                }
+
+                Spacer(minLength: 12)
+
+                Image(systemName: "return")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(height: 52)
+            .padding(.horizontal, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var leadingAvatar: some View {
+        if let user {
+            UserAvatar(user: user, size: 34, baseURL: serverBaseURL)
+        } else {
+            ZStack {
+                Circle()
+                    .fill(tint.opacity(0.18))
+                Image(systemName: "number")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+            .frame(width: 34, height: 34)
+        }
+    }
+}
+
+#Preview("Mention Suggestions") {
+    let users = [
+        User(id: "root", username: "root", createdAt: .distantPast),
+        User(id: "bear", username: "Bear", createdAt: .distantPast),
+    ]
+
+    VStack {
+        Spacer()
+        MentionSuggestionsView(
+            suggestions: [
+                .init(id: "root", displayName: "root", insertText: "@root ", isChannel: false),
+                .init(id: "bear", displayName: "Bear", insertText: "@Bear ", isChannel: false),
+                .init(id: "general", displayName: "general", insertText: "#general ", isChannel: true),
+            ],
+            users: users,
+            serverBaseURL: nil,
+            onSelect: { _ in }
+        )
+    }
+    .padding()
+    .background(.black)
+}
+
+#Preview("Overflowing Mention Suggestions") {
+    VStack {
+        Spacer()
+        MentionSuggestionsView(
+            suggestions: [
+                .init(id: "one", displayName: "general", insertText: "#general ", isChannel: true),
+                .init(id: "two", displayName: "ios-dev", insertText: "#ios-dev ", isChannel: true),
+                .init(id: "three", displayName: "design", insertText: "#design ", isChannel: true),
+                .init(id: "four", displayName: "shipping", insertText: "#shipping ", isChannel: true),
+                .init(id: "five", displayName: "support", insertText: "#support ", isChannel: true),
+                .init(id: "six", displayName: "random", insertText: "#random ", isChannel: true),
+                .init(id: "seven", displayName: "launch", insertText: "#launch ", isChannel: true),
+            ],
+            users: [],
+            serverBaseURL: nil,
+            onSelect: { _ in }
+        )
+    }
+    .padding()
+    .background(.black)
 }
 
 #Preview {
