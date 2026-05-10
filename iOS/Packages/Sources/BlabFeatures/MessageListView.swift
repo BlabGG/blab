@@ -454,6 +454,9 @@ private struct MentionedChannelDestination: View {
                     selectedRange: $draftSelection,
                     placeholder: "Message #\(room.name)",
                     emojis: model.selectedBootstrap?.emojis ?? [],
+                    users: model.selectedBootstrap?.users ?? [],
+                    rooms: model.selectedBootstrap?.rooms ?? [],
+                    roles: model.selectedBootstrap?.roles ?? [],
                     emojiImageCache: model.emojiImageCache,
                     minLines: 1,
                     maxLines: 4

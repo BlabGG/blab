@@ -213,35 +213,22 @@ struct MessageRow: View {
         defaultStyle: MessageMentionStyle? = nil
     ) {
         let plain = String(attributed.characters)
-        var searchStart = plain.startIndex
+        let names = Set(linksByName.keys).union(stylesByName.keys)
+        guard let prefix = prefix.first else { return }
 
-        while searchStart < plain.endIndex {
-            guard let triggerIndex = plain[searchStart...].firstIndex(of: prefix.first!) else { break }
+        for token in MessageMentionParser.tokens(in: plain, prefix: prefix, names: names) {
+            let url = linksByName[token.name]
+            let style = stylesByName[token.name] ?? (url == nil ? nil : defaultStyle)
+            guard url != nil || style != nil else { continue }
 
-            // Trigger must be at start or preceded by whitespace
-            if triggerIndex != plain.startIndex {
-                let before = plain.index(before: triggerIndex)
-                if !plain[before].isWhitespace { searchStart = plain.index(after: triggerIndex); continue }
-            }
+            let start = plain.utf16.index(plain.utf16.startIndex, offsetBy: token.range.location)
+            let end = plain.utf16.index(start, offsetBy: token.range.length)
+            guard let stringStart = String.Index(start, within: plain),
+                  let stringEnd = String.Index(end, within: plain),
+                  let attrStart = AttributedString.Index(stringStart, within: attributed),
+                  let attrEnd = AttributedString.Index(stringEnd, within: attributed)
+            else { continue }
 
-            let nameStart = plain.index(after: triggerIndex)
-            guard nameStart < plain.endIndex else { break }
-
-            var nameEnd = nameStart
-            while nameEnd < plain.endIndex && (plain[nameEnd].isLetter || plain[nameEnd].isNumber || plain[nameEnd] == "_" || plain[nameEnd] == "-") {
-                nameEnd = plain.index(after: nameEnd)
-            }
-
-            let name = String(plain[nameStart..<nameEnd])
-            let url = linksByName[name]
-            let style = stylesByName[name] ?? (url == nil ? nil : defaultStyle)
-            guard !name.isEmpty, url != nil || style != nil else {
-                searchStart = nameEnd
-                continue
-            }
-
-            let attrStart = AttributedString.Index(triggerIndex, within: attributed)!
-            let attrEnd = AttributedString.Index(nameEnd, within: attributed)!
             attributed[attrStart..<attrEnd].link = url
             if let style {
                 attributed[attrStart..<attrEnd].foregroundColor = style.foregroundColor
@@ -250,7 +237,6 @@ struct MessageRow: View {
                 attributed[attrStart..<attrEnd].foregroundColor = .accentColor
             }
             attributed[attrStart..<attrEnd].font = .body.weight(.medium)
-            searchStart = nameEnd
         }
     }
 
@@ -281,12 +267,7 @@ enum MessageMentionStyler {
 
     static func stylesByName(users: [User], roles: [Role]) -> [String: MessageMentionStyle] {
         var styles: [String: MessageMentionStyle] = [:]
-        let names = Set(
-            users.map(\.username)
-                + roles
-                .filter { $0.mentionable && !$0.name.isEmpty }
-                .map(\.name)
-        )
+        let names = MessageMentionParser.userMentionNames(users: users, roles: roles)
 
         for name in names {
             guard let color = mentionColorHex(for: name, users: users, roles: roles) else { continue }

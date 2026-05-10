@@ -80,6 +80,9 @@ struct MessageComposerView: View {
                     selectedRange: $draftSelection,
                     placeholder: "Message \(composerPlaceholder)",
                     emojis: model.selectedBootstrap?.emojis ?? [],
+                    users: model.selectedBootstrap?.users ?? [],
+                    rooms: model.selectedBootstrap?.rooms ?? [],
+                    roles: model.selectedBootstrap?.roles ?? [],
                     emojiImageCache: model.emojiImageCache,
                     minLines: 1,
                     maxLines: 4

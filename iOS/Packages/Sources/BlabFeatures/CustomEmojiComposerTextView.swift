@@ -10,19 +10,31 @@ struct CustomEmojiComposerTextView: View {
     @Binding var selectedRange: NSRange
     let placeholder: String
     let emojis: [Emoji]
+    let users: [User]
+    let rooms: [Room]
+    let roles: [Role]
     let emojiImageCache: EmojiImageCache
     let minLines: Int
     let maxLines: Int
 
     var body: some View {
         #if canImport(UIKit)
+        let mentionContextSignature = MessageMentionContextSignature.make(
+            users: users,
+            rooms: rooms,
+            roles: roles
+        )
         CustomEmojiUIKitComposerTextView(
             text: $text,
             selectedRange: $selectedRange,
             placeholder: placeholder,
             emojis: emojis,
+            users: users,
+            rooms: rooms,
+            roles: roles,
             emojiImageCache: emojiImageCache,
             emojiImageCacheRevision: emojiImageCache.revision,
+            mentionContextSignature: mentionContextSignature,
             minLines: minLines,
             maxLines: maxLines
         )
@@ -34,14 +46,40 @@ struct CustomEmojiComposerTextView: View {
     }
 }
 
+private enum MessageMentionContextSignature {
+    static func make(users: [User], rooms: [Room], roles: [Role]) -> String {
+        let userParts = users
+            .map { user in
+                let roleParts = user.roles
+                    .map { "\($0.name):\($0.color):\($0.position)" }
+                    .joined(separator: ",")
+                return "u:\(user.id):\(user.username):\(roleParts)"
+            }
+            .sorted()
+        let roomParts = rooms
+            .filter { $0.type == .text }
+            .map { "c:\($0.id):\($0.name)" }
+            .sorted()
+        let roleParts = roles
+            .filter { $0.mentionable }
+            .map { "r:\($0.id):\($0.name):\($0.color):\($0.position)" }
+            .sorted()
+        return (userParts + roomParts + roleParts).joined(separator: "|")
+    }
+}
+
 #if canImport(UIKit)
 private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var selectedRange: NSRange
     let placeholder: String
     let emojis: [Emoji]
+    let users: [User]
+    let rooms: [Room]
+    let roles: [Role]
     let emojiImageCache: EmojiImageCache
     let emojiImageCacheRevision: Int
+    let mentionContextSignature: String
     let minLines: Int
     let maxLines: Int
 
@@ -75,12 +113,16 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
 
         context.coordinator.configure(
             emojis: emojis,
+            users: users,
+            rooms: rooms,
+            roles: roles,
             emojiImageCache: emojiImageCache,
             font: font
         )
 
         guard context.coordinator.renderedText != text
             || context.coordinator.renderedEmojiImageCacheRevision != emojiImageCacheRevision
+            || context.coordinator.renderedMentionContextSignature != mentionContextSignature
         else {
             return
         }
@@ -93,7 +135,8 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
             text,
             to: uiView,
             selectedSourceRange: selectedSourceRange,
-            emojiImageCacheRevision: emojiImageCacheRevision
+            emojiImageCacheRevision: emojiImageCacheRevision,
+            mentionContextSignature: mentionContextSignature
         )
     }
 
@@ -115,6 +158,9 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
         @Binding private var text: String
         @Binding private var selectedRange: NSRange
         private var emojis: [Emoji] = []
+        private var users: [User] = []
+        private var rooms: [Room] = []
+        private var roles: [Role] = []
         private weak var emojiImageCache: EmojiImageCache?
         private var font = UIFont.preferredFont(forTextStyle: .body)
         private var isApplyingText = false
@@ -123,14 +169,18 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
 
         var renderedText = ""
         var renderedEmojiImageCacheRevision = 0
+        var renderedMentionContextSignature = ""
 
         init(text: Binding<String>, selectedRange: Binding<NSRange>) {
             _text = text
             _selectedRange = selectedRange
         }
 
-        func configure(emojis: [Emoji], emojiImageCache: EmojiImageCache, font: UIFont) {
+        func configure(emojis: [Emoji], users: [User], rooms: [Room], roles: [Role], emojiImageCache: EmojiImageCache, font: UIFont) {
             self.emojis = emojis
+            self.users = users
+            self.rooms = rooms
+            self.roles = roles
             self.emojiImageCache = emojiImageCache
             self.font = font
         }
@@ -152,7 +202,8 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
                 plainText,
                 to: textView,
                 selectedSourceRange: sourceRange,
-                emojiImageCacheRevision: renderedEmojiImageCacheRevision
+                emojiImageCacheRevision: renderedEmojiImageCacheRevision,
+                mentionContextSignature: renderedMentionContextSignature
             )
         }
 
@@ -212,7 +263,8 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
             _ plainText: String,
             to textView: UITextView,
             selectedSourceRange: NSRange,
-            emojiImageCacheRevision: Int
+            emojiImageCacheRevision: Int,
+            mentionContextSignature: String
         ) {
             isApplyingText = true
             defer { isApplyingText = false }
@@ -223,6 +275,7 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
             sourceToDisplayOffsets = rendered.sourceToDisplayOffsets
             renderedText = plainText
             renderedEmojiImageCacheRevision = emojiImageCacheRevision
+            renderedMentionContextSignature = mentionContextSignature
             if let textView = textView as? PlaceholderTextView {
                 textView.placeholderLabel.isHidden = !plainText.isEmpty
             }
@@ -291,11 +344,84 @@ private struct CustomEmojiUIKitComposerTextView: UIViewRepresentable {
                 }
             }
 
+            applyMentionAttributes(
+                to: attributed,
+                sourceToDisplayOffsets: sourceToDisplay,
+                plainText: plainText
+            )
+
             return RenderedAttributedText(
                 attributedString: attributed,
                 displayToSourceOffsets: displayToSource,
                 sourceToDisplayOffsets: sourceToDisplay
             )
+        }
+
+        private func applyMentionAttributes(
+            to attributed: NSMutableAttributedString,
+            sourceToDisplayOffsets: [Int: Int],
+            plainText: String
+        ) {
+            applyUserMentionAttributes(
+                to: attributed,
+                sourceToDisplayOffsets: sourceToDisplayOffsets,
+                plainText: plainText
+            )
+            applyChannelMentionAttributes(
+                to: attributed,
+                sourceToDisplayOffsets: sourceToDisplayOffsets,
+                plainText: plainText
+            )
+        }
+
+        private func applyUserMentionAttributes(
+            to attributed: NSMutableAttributedString,
+            sourceToDisplayOffsets: [Int: Int],
+            plainText: String
+        ) {
+            let names = MessageMentionParser.userMentionNames(users: users, roles: roles)
+            let stylesByName = MessageMentionStyler.stylesByName(users: users, roles: roles)
+            for token in MessageMentionParser.tokens(in: plainText, prefix: "@", names: names) {
+                let style = stylesByName[token.name] ?? MessageMentionStyler.defaultStyle
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: font.pointSize, weight: .medium)),
+                    .foregroundColor: UIColor(style.foregroundColor),
+                    .backgroundColor: UIColor(style.backgroundColor),
+                ]
+                addAttributes(attributes, for: token.range, to: attributed, sourceToDisplayOffsets: sourceToDisplayOffsets)
+            }
+        }
+
+        private func applyChannelMentionAttributes(
+            to attributed: NSMutableAttributedString,
+            sourceToDisplayOffsets: [Int: Int],
+            plainText: String
+        ) {
+            let names = MessageMentionParser.channelMentionNames(rooms: rooms)
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: font.pointSize, weight: .medium)),
+                .foregroundColor: UIColor.tintColor,
+            ]
+            for token in MessageMentionParser.tokens(in: plainText, prefix: "#", names: names) {
+                addAttributes(attributes, for: token.range, to: attributed, sourceToDisplayOffsets: sourceToDisplayOffsets)
+            }
+        }
+
+        private func addAttributes(
+            _ attributes: [NSAttributedString.Key: Any],
+            for sourceRange: NSRange,
+            to attributed: NSMutableAttributedString,
+            sourceToDisplayOffsets: [Int: Int]
+        ) {
+            guard let displayLocation = sourceToDisplayOffsets[sourceRange.location],
+                  let displayEnd = sourceToDisplayOffsets[sourceRange.location + sourceRange.length],
+                  displayEnd >= displayLocation,
+                  displayEnd <= attributed.length
+            else { return }
+
+            let displayRange = NSRange(location: displayLocation, length: displayEnd - displayLocation)
+            guard displayRange.length > 0 else { return }
+            attributed.addAttributes(attributes, range: displayRange)
         }
 
         private var textAttributes: [NSAttributedString.Key: Any] {

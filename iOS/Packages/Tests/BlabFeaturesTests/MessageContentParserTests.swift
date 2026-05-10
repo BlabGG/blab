@@ -136,4 +136,44 @@ final class MessageContentParserTests: XCTestCase {
         XCTAssertNotNil(style?.foregroundColor)
         XCTAssertNotNil(style?.backgroundColor)
     }
+
+    func testMentionParserFindsUserMentionsAtWordBoundaries() {
+        let tokens = MessageMentionParser.tokens(
+            in: "@alice hello @bob hello@carol",
+            prefix: "@",
+            names: ["alice", "bob", "carol"]
+        )
+
+        XCTAssertEqual(tokens, [
+            MessageMentionToken(prefix: "@", name: "alice", range: NSRange(location: 0, length: 6)),
+            MessageMentionToken(prefix: "@", name: "bob", range: NSRange(location: 13, length: 4)),
+        ])
+    }
+
+    func testMentionParserFindsChannelMentions() {
+        let tokens = MessageMentionParser.tokens(
+            in: "join #general and #ios-dev.",
+            prefix: "#",
+            names: ["general", "ios-dev"]
+        )
+
+        XCTAssertEqual(tokens, [
+            MessageMentionToken(prefix: "#", name: "general", range: NSRange(location: 5, length: 8)),
+            MessageMentionToken(prefix: "#", name: "ios-dev", range: NSRange(location: 18, length: 8)),
+        ])
+    }
+
+    func testMentionNameSetsMatchMessageRenderingContext() {
+        let room = Room(id: "room_general", name: "general", type: .text, position: 0, createdAt: .distantPast)
+        let voiceRoom = Room(id: "room_voice", name: "voice", type: .voice, position: 1, createdAt: .distantPast)
+        let user = User(id: "user_1", username: "alice", createdAt: .distantPast)
+        let role = Role(id: "role_admin", name: "Admin", mentionable: true)
+        let unmentionableRole = Role(id: "role_staff", name: "Staff", mentionable: false)
+
+        XCTAssertEqual(MessageMentionParser.channelMentionNames(rooms: [room, voiceRoom]), ["general"])
+        XCTAssertEqual(
+            MessageMentionParser.userMentionNames(users: [user], roles: [role, unmentionableRole]),
+            ["alice", "Admin"]
+        )
+    }
 }
