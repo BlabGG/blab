@@ -14,6 +14,7 @@ typealias PlatformImage = NSImage
 @Observable
 public final class EmojiImageCache {
     private(set) var images: [String: PlatformImage] = [:]
+    private(set) var revision = 0
     private var loadTask: Task<Void, Never>?
 
     func load(emojis: [Emoji]) {
@@ -45,7 +46,12 @@ public final class EmojiImageCache {
             }
             guard !Task.isCancelled else { return }
             images = results
+            revision += 1
         }
+    }
+
+    func image(named name: String) -> PlatformImage? {
+        images[name]
     }
 
     func emojiText(named name: String) -> Text? {

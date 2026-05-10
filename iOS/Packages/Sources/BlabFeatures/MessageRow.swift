@@ -77,11 +77,6 @@ struct MessageRow: View {
             ?? User(id: message.userID, username: message.username, createdAt: message.createdAt)
     }
 
-    private enum ContentSegment {
-        case text(String)
-        case emoji(String) // emoji name without colons
-    }
-
     private enum MentionLink {
         static let scheme = "blab-mention"
         static let userHost = "user"
@@ -127,7 +122,7 @@ struct MessageRow: View {
     }
 
     private func renderedInlineContent(_ content: String) -> Text {
-        let segments = parseSegments(content)
+        let segments = CustomEmojiInlineParser.parse(content, emojis: emojis)
 
         // Fast path: no custom emojis found, use existing markdown+mention rendering
         if segments.count == 1, case .text = segments[0] {
@@ -208,63 +203,6 @@ struct MessageRow: View {
         }
 
         return .handled
-    }
-
-    private func parseSegments(_ content: String) -> [ContentSegment] {
-        let emojiNames = Set(emojis.map(\.name))
-        guard !emojiNames.isEmpty else { return [.text(content)] }
-
-        var segments: [ContentSegment] = []
-        var current = content.startIndex
-
-        while let colonStart = content[current...].firstIndex(of: ":") {
-            let nameStart = content.index(after: colonStart)
-            guard nameStart < content.endIndex else { break }
-
-            // Scan for valid emoji name characters
-            var nameEnd = nameStart
-            while nameEnd < content.endIndex {
-                let c = content[nameEnd]
-                if c.isLetter || c.isNumber || c == "_" || c == "-" {
-                    nameEnd = content.index(after: nameEnd)
-                } else {
-                    break
-                }
-            }
-
-            // Must have at least one char and a closing colon
-            if nameEnd > nameStart, nameEnd < content.endIndex, content[nameEnd] == ":" {
-                let name = String(content[nameStart..<nameEnd])
-                if emojiNames.contains(name) {
-                    // Emit preceding text
-                    if current < colonStart {
-                        segments.append(.text(String(content[current..<colonStart])))
-                    }
-                    segments.append(.emoji(name))
-                    current = content.index(after: nameEnd)
-                    continue
-                }
-            }
-
-            // Not a valid emoji, advance past this colon
-            let next = content.index(after: colonStart)
-            if current < next {
-                segments.append(.text(String(content[current..<next])))
-            }
-            current = next
-        }
-
-        // Remaining text
-        if current < content.endIndex {
-            segments.append(.text(String(content[current...])))
-        }
-
-        // Coalesce: if no emoji segments were found, return single text
-        if segments.allSatisfy({ if case .text = $0 { return true } else { return false } }) {
-            return [.text(content)]
-        }
-
-        return segments
     }
 
     private func linkMentions(

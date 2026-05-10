@@ -280,6 +280,7 @@ private struct MentionedChannelDestination: View {
     @State private var sendError: String?
     @State private var activeSheet: MessageSheetItem?
     @State private var showsComposerEmojiPicker = false
+    @State private var draftSelection = NSRange(location: 0, length: 0)
 
     private var room: Room? {
         model.selectedBootstrap?.rooms.first { $0.id == roomID && $0.type == .text }
@@ -448,9 +449,15 @@ private struct MentionedChannelDestination: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Insert emoji")
 
-                TextField("Message #\(room.name)", text: $draftMessage, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...4)
+                CustomEmojiComposerTextView(
+                    text: $draftMessage,
+                    selectedRange: $draftSelection,
+                    placeholder: "Message #\(room.name)",
+                    emojis: model.selectedBootstrap?.emojis ?? [],
+                    emojiImageCache: model.emojiImageCache,
+                    minLines: 1,
+                    maxLines: 4
+                )
                     .accessibilityIdentifier("message-composer")
 
                 Button("Send") {
@@ -469,8 +476,9 @@ private struct MentionedChannelDestination: View {
     }
 
     private func insertEmoji(_ emoji: String) {
-        let needsLeadingSpace = !draftMessage.isEmpty && !draftMessage.hasSuffix(" ")
-        draftMessage += needsLeadingSpace ? " \(emoji)" : emoji
+        let insertion = emojiInsertionText(emoji, in: draftMessage, range: draftSelection)
+        draftSelection = insertion.selection
+        draftMessage = insertion.text
     }
 
     private var latestMessageID: String? {

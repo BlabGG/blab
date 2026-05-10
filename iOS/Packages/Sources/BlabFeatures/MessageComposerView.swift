@@ -18,6 +18,7 @@ struct MessageComposerView: View {
     @State private var showsFileImporter = false
     @State private var isPreparingAttachments = false
     @State private var attachmentError: String?
+    @State private var draftSelection = NSRange(location: 0, length: 0)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -74,9 +75,15 @@ struct MessageComposerView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Insert emoji")
 
-                TextField("Message \(composerPlaceholder)", text: $model.draftMessage, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...4)
+                CustomEmojiComposerTextView(
+                    text: $model.draftMessage,
+                    selectedRange: $draftSelection,
+                    placeholder: "Message \(composerPlaceholder)",
+                    emojis: model.selectedBootstrap?.emojis ?? [],
+                    emojiImageCache: model.emojiImageCache,
+                    minLines: 1,
+                    maxLines: 4
+                )
                     .accessibilityIdentifier("message-composer")
                     .onTapGesture {
                         showsAttachmentMenu = false
@@ -166,8 +173,9 @@ struct MessageComposerView: View {
     }
 
     private func insertEmoji(_ emoji: String) {
-        let needsLeadingSpace = !model.draftMessage.isEmpty && !model.draftMessage.hasSuffix(" ")
-        model.draftMessage += needsLeadingSpace ? " \(emoji)" : emoji
+        let insertion = emojiInsertionText(emoji, in: model.draftMessage, range: draftSelection)
+        draftSelection = insertion.selection
+        model.draftMessage = insertion.text
     }
 
     @MainActor
