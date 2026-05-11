@@ -1,9 +1,12 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { createUser, loginUser, seedAuth } from '../helpers/auth';
-import { createRoom, grantSuperAdmin } from '../helpers/api';
+import { createRoom, grantSuperAdmin, uploadServerAsset } from '../helpers/api';
+import path from 'path';
 
 const VISUAL_USERNAME = 'e2e_visual_user';
 const VISUAL_PASSWORD = 'testpass123';
+const FIXTURE_DIR = path.resolve(__dirname, '../fixtures');
+const WEB_PUBLIC_DIR = path.resolve(__dirname, '../../web/public');
 
 async function ensureVisualUser(request: APIRequestContext) {
   try {
@@ -70,6 +73,8 @@ test.describe('UI visual snapshots', () => {
   test('server settings route snapshot', async ({ page, request }) => {
     const { user, token } = await ensureVisualUser(request);
     await grantSuperAdmin(request, user.id);
+    await uploadServerAsset(request, 'banner', 'landing-server-banner.svg', 'image/svg+xml', FIXTURE_DIR);
+    await uploadServerAsset(request, 'icon', 'pwa-512x512.png', 'image/png', WEB_PUBLIC_DIR);
     await seedAuth(page, token, user);
     await disableAnimations(page);
 

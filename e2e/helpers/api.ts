@@ -170,6 +170,31 @@ async function updateServerSettings(
   });
 }
 
+async function uploadServerAsset(
+  request: APIRequestContext,
+  type: 'icon' | 'banner',
+  filename: string,
+  mimeType: string,
+  directory: string
+): Promise<void> {
+  const admin = await getAdminToken(request);
+  const filePath = path.join(directory, filename);
+  const res = await request.post(`${API_BASE}/api/server-settings/${type}`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+    multipart: {
+      [type]: {
+        name: filename,
+        mimeType,
+        buffer: fs.readFileSync(filePath),
+      },
+    },
+  });
+  if (!res.ok()) {
+    const body = await res.text();
+    throw new Error(`Upload server ${type} failed (${res.status()}): ${body}`);
+  }
+}
+
 // Roles
 
 interface Role {
@@ -427,6 +452,7 @@ export {
   createConversation,
   addConversationMembers,
   updateServerSettings,
+  uploadServerAsset,
   listRoles,
   createRole,
   updateRole,
