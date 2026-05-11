@@ -173,6 +173,7 @@ const styles: Record<string, React.CSSProperties> = {
   settingsSlot: {
     width: 24,
     minWidth: 24,
+    height: 24,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
