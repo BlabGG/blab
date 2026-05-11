@@ -62,7 +62,7 @@ export default defineConfig({
       cwd: '../web',
       port: WEB_PORT,
       reuseExistingServer: !CI,
-      timeout: 15_000,
+      timeout: 60_000,
     },
   ],
 });

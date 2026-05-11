@@ -15,6 +15,9 @@ struct BlabApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        if BlabLaunchConfiguration.usesScreenshotMode {
+            UIView.setAnimationsEnabled(false)
+        }
         #if targetEnvironment(simulator)
         // The iOS 26 simulator runtime is missing AppleColorEmoji.ttc.
         // Register the host Mac's copy so emoji render correctly.
@@ -24,7 +27,29 @@ struct BlabApp: App {
         #endif
         let environment = AppEnvironment.load()
         let dependencies: AppDependencies
-        if BlabLaunchConfiguration.usesUnreadUITestFixture {
+        if let screenshotServer = BlabLaunchConfiguration.screenshotServer {
+            dependencies = AppDependencies(
+                environment: environment,
+                sessionStore: InMemorySessionStore(servers: [screenshotServer]),
+                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
+                authService: LiveAuthService(),
+                globalEventsService: LiveGlobalEventsService(),
+                roomEventsService: LiveRoomEventsService(),
+                appBadgeService: ScreenshotAppBadgeService(),
+                errorReporter: BlabAppErrorReporter()
+            )
+        } else if BlabLaunchConfiguration.usesEmptyScreenshotServerList {
+            dependencies = AppDependencies(
+                environment: environment,
+                sessionStore: InMemorySessionStore(servers: []),
+                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
+                authService: LiveAuthService(),
+                globalEventsService: LiveGlobalEventsService(),
+                roomEventsService: LiveRoomEventsService(),
+                appBadgeService: ScreenshotAppBadgeService(),
+                errorReporter: BlabAppErrorReporter()
+            )
+        } else if BlabLaunchConfiguration.usesUnreadUITestFixture {
             dependencies = .unreadUITestScaffold(environment: environment)
         } else if BlabLaunchConfiguration.usesUITestFixture {
             dependencies = .localScaffold(environment: environment)
@@ -45,6 +70,7 @@ struct BlabApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView(model: model)
+                .preferredColorScheme(BlabLaunchConfiguration.forcedColorScheme)
                 .task {
                     appDelegate.model = model
                     await appDelegate.requestRemoteNotifications()
@@ -57,6 +83,10 @@ struct BlabApp: App {
             model.handleScenePhase(newPhase)
         }
     }
+}
+
+private struct ScreenshotAppBadgeService: AppBadgeService {
+    func setBadgeCount(_ count: Int) async throws {}
 }
 
 final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
@@ -115,7 +145,9 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
 
     @MainActor
     func requestRemoteNotifications() async {
-        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
+        guard !BlabLaunchConfiguration.usesUITestFixture,
+              !BlabLaunchConfiguration.usesScreenshotMode
+        else { return }
         let center = UNUserNotificationCenter.current()
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
@@ -193,14 +225,61 @@ final class BlabAppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UN
 }
 
 private enum BlabLaunchConfiguration {
+    static var usesScreenshotMode: Bool {
+        ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_MODE"] == "1"
+    }
+
+    static var usesEmptyScreenshotServerList: Bool {
+        usesScreenshotMode &&
+            ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_EMPTY_SERVER_LIST"] == "1"
+    }
+
+    static var screenshotServer: SavedServer? {
+        guard usesScreenshotMode, !usesEmptyScreenshotServerList else { return nil }
+        let environment = ProcessInfo.processInfo.environment
+        guard
+            let rawURL = environment["BLAB_IOS_SCREENSHOT_SERVER_URL"],
+            let url = URL(string: rawURL),
+            let token = environment["BLAB_IOS_SCREENSHOT_TOKEN"],
+            let username = environment["BLAB_IOS_SCREENSHOT_USERNAME"],
+            let userID = environment["BLAB_IOS_SCREENSHOT_USER_ID"]
+        else {
+            return nil
+        }
+
+        return SavedServer(
+            url: url,
+            name: environment["BLAB_IOS_SCREENSHOT_SERVER_NAME"] ?? "Blab",
+            token: token,
+            username: username,
+            userID: userID,
+            avatarURL: URL(string: environment["BLAB_IOS_SCREENSHOT_AVATAR_URL"] ?? ""),
+            serverIconURL: URL(string: environment["BLAB_IOS_SCREENSHOT_SERVER_ICON_URL"] ?? ""),
+            order: 0
+        )
+    }
+
+    static var forcedColorScheme: ColorScheme? {
+        switch ProcessInfo.processInfo.environment["BLAB_FORCE_COLOR_SCHEME"]?.lowercased() {
+        case "light":
+            .light
+        case "dark":
+            .dark
+        default:
+            nil
+        }
+    }
+
     static var usesUnreadUITestFixture: Bool {
         ProcessInfo.processInfo.environment["BLAB_UI_TEST_UNREAD_FIXTURE"] == "1"
     }
 
     static var usesUITestFixture: Bool {
-        usesUnreadUITestFixture ||
+        !usesScreenshotMode && (
+            usesUnreadUITestFixture ||
             ProcessInfo.processInfo.environment["BLAB_UI_TEST_FIXTURE"] == "1" ||
             isRunningUnderXCTest
+        )
     }
 
     private static var isRunningUnderXCTest: Bool {
@@ -243,7 +322,9 @@ private enum BlabSentry {
     }
 
     static func start(environment: AppEnvironment) {
-        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
+        guard !BlabLaunchConfiguration.usesUITestFixture,
+              !BlabLaunchConfiguration.usesScreenshotMode
+        else { return }
 
         SentrySDK.start { options in
             options.dsn = "https://c3ef1653642fe10dd0cdeca892971e25@o4511343284125696.ingest.us.sentry.io/4511343286026240"

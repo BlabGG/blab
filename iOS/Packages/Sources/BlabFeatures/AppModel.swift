@@ -275,6 +275,48 @@ public final class AppModel {
         }
     }
 
+    public func prepareLandingScreenshotTarget() async {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["BLAB_IOS_SCREENSHOT_MODE"] == "1" else { return }
+        guard let target = environment["BLAB_IOS_SCREENSHOT_TARGET"] else { return }
+
+        if target == "login" {
+            guard
+                let rawURL = environment["BLAB_IOS_SCREENSHOT_SERVER_URL"],
+                let url = URL(string: rawURL)
+            else { return }
+            presentedSheet = .addServerWithURL(
+                url: url,
+                serverName: environment["BLAB_IOS_SCREENSHOT_SERVER_NAME"]
+            )
+            return
+        }
+
+        switch target {
+        case "messaging":
+            if let roomID = environment["BLAB_IOS_SCREENSHOT_GENERAL_ROOM_ID"] {
+                await selectRoom(roomID)
+                columnVisibility = .detailOnly
+            }
+        case "mobile-chat":
+            if let roomID = environment["BLAB_IOS_SCREENSHOT_DM_ROOM_ID"] {
+                await selectRoom(roomID)
+                columnVisibility = .detailOnly
+            }
+        case "voice-channel":
+            if let roomID = environment["BLAB_IOS_SCREENSHOT_VOICE_ROOM_ID"] {
+                await selectRoom(roomID)
+                columnVisibility = .detailOnly
+            }
+        case "server-branding":
+            presentedSheet = .serverSettings
+        case "roles":
+            presentedSheet = .rolesSettings
+        default:
+            break
+        }
+    }
+
     public func selectServer(_ serverID: String) async {
         guard let server = savedServers.first(where: { $0.id == serverID }) else { return }
 

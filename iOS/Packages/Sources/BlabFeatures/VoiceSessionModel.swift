@@ -155,6 +155,20 @@ public final class VoiceSessionModel {
         isMicrophoneEnabled = false
         isCameraEnabled = false
 
+        if ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_MODE"] == "1" {
+            let companionName = ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_VOICE_COMPANION"] ?? "Jordan"
+            status = .connected
+            participants = [
+                VoiceParticipant(identity: server.username, sid: server.userID, isMuted: false, isCameraOn: true),
+                VoiceParticipant(identity: companionName, sid: "PA_ios_companion", isMuted: true, isScreenSharing: true),
+            ]
+            activeSpeakerIdentities = [server.username]
+            isMicrophoneEnabled = true
+            isCameraEnabled = true
+            try? await service.joinVoice(roomID: room.id, server: server)
+            return
+        }
+
         do {
             async let tokenResponse = service.voiceToken(roomName: room.name, server: server)
             async let volumePreferences = bestEffortVoiceVolumePreferences {
@@ -304,6 +318,7 @@ public final class VoiceSessionModel {
 
     public func updateParticipants(_ participants: [VoiceParticipant], for roomID: String) {
         guard activeRoom?.id == roomID else { return }
+        guard ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_MODE"] != "1" else { return }
         mergeParticipants(participants)
     }
 

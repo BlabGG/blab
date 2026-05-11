@@ -24,27 +24,46 @@ public struct AppRootView: View {
         .task {
             guard model.savedServers.isEmpty else { return }
             await model.start()
+            await model.prepareLandingScreenshotTarget()
         }
     }
 
     private var mainContent: some View {
-        NavigationSplitView(columnVisibility: $model.columnVisibility) {
-            GlassEffectContainer {
-                RoomListView(model: model, showServerSwitcher: model.environment.supportsMultiServer)
-                    .safeAreaInset(edge: .bottom) {
-                        UserPanelView(model: model)
+        Group {
+            if usesLandingRoomScreenshot {
+                NavigationStack {
+                    RoomDetailView(model: model)
+                }
+            } else {
+                NavigationSplitView(columnVisibility: $model.columnVisibility) {
+                    GlassEffectContainer {
+                        RoomListView(model: model, showServerSwitcher: model.environment.supportsMultiServer)
+                            .safeAreaInset(edge: .bottom) {
+                                UserPanelView(model: model)
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .primaryAction) {
+                                    serverManagementMenu
+                                }
+                            }
                     }
-                    .toolbar {
-                        ToolbarItem(placement: .primaryAction) {
-                            serverManagementMenu
-                        }
+                    .navigationTitle(model.selectedBootstrap?.serverSettings.serverBannerURL == nil ? (model.selectedBootstrap?.serverSettings.serverName ?? "Blab") : "")
+                } detail: {
+                    NavigationStack {
+                        RoomDetailView(model: model)
                     }
+                }
             }
-            .navigationTitle(model.selectedBootstrap?.serverSettings.serverBannerURL == nil ? (model.selectedBootstrap?.serverSettings.serverName ?? "Blab") : "")
-        } detail: {
-            NavigationStack {
-                RoomDetailView(model: model)
-            }
+        }
+    }
+
+    private var usesLandingRoomScreenshot: Bool {
+        guard ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_MODE"] == "1" else { return false }
+        switch ProcessInfo.processInfo.environment["BLAB_IOS_SCREENSHOT_TARGET"] {
+        case "messaging", "mobile-chat", "voice-channel":
+            return true
+        default:
+            return false
         }
     }
 
