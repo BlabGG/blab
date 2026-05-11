@@ -64,14 +64,20 @@ async function loginUser(
  * The app uses Zustand's `persist` middleware which stores state under
  * `blab_servers` in the shape `{ state: { servers, activeServerUrl }, version: 0 }`.
  */
-async function seedAuth(page: Page, token: string, user: User): Promise<void> {
+async function seedAuth(
+  page: Page,
+  token: string,
+  user: User,
+  options: { name?: string; serverIconUrl?: string } = {}
+): Promise<void> {
   const server = {
     url: APP_URL,
-    name: 'Blab',
+    name: options.name ?? 'Blab',
     token,
     username: user.username,
     userId: user.id,
     avatarUrl: user.avatarUrl || '',
+    serverIconUrl: options.serverIconUrl || '',
     order: 0,
   };
 

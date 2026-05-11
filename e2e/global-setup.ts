@@ -33,6 +33,10 @@ function cleanupTestData() {
         `DELETE FROM push_subscriptions; ` +
         `DELETE FROM conversation_members; ` +
         `DELETE FROM rooms; ` +
+        `DELETE FROM role_members; ` +
+        `DELETE FROM roles WHERE is_system = 0; ` +
+        `DELETE FROM emojis; ` +
+        `DELETE FROM users WHERE username != 'e2e_admin'; ` +
         // Keep the three built-in categories (Text, Voice, DMs)
         `DELETE FROM categories WHERE id NOT IN ('cat_text','cat_voice','cat_dm'); ` +
         `PRAGMA foreign_keys = ON; ` +

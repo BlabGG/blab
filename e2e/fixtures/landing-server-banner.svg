@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-label="Abstract glitch art server banner">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#041516"/>
+      <stop offset="0.48" stop-color="#102b26"/>
+      <stop offset="1" stop-color="#070b18"/>
+    </linearGradient>
+    <radialGradient id="flare" cx="71%" cy="25%" r="54%">
+      <stop stop-color="#54ff9b" stop-opacity="0.74"/>
+      <stop offset="0.36" stop-color="#3bd7ff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#3bd7ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stripeA" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#5dff9f" stop-opacity="0"/>
+      <stop offset="0.2" stop-color="#5dff9f" stop-opacity="0.78"/>
+      <stop offset="0.52" stop-color="#3bd7ff" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#ffb33e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="stripeB" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#b94ef0" stop-opacity="0"/>
+      <stop offset="0.32" stop-color="#b94ef0" stop-opacity="0.66"/>
+      <stop offset="0.66" stop-color="#ff7a3d" stop-opacity="0.46"/>
+      <stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#base)"/>
+  <rect width="1280" height="720" fill="url(#flare)"/>
+
+  <g opacity="0.42" stroke="#5dff9f" stroke-width="2">
+    <path d="M0 532h1280M0 594h1280M0 656h1280"/>
+    <path d="M92 720 290 468M305 720 430 468M520 720 570 468M740 720 700 468M960 720 830 468M1185 720 965 468"/>
+  </g>
+  <path d="M0 468h1280v252H0z" fill="#04070f" opacity="0.5"/>
+
+  <g opacity="0.92">
+    <path d="M72 154h796v38H72z" fill="url(#stripeA)" transform="skewX(-12)"/>
+    <path d="M288 225h780v26H288z" fill="url(#stripeB)" transform="skewX(-12)"/>
+    <path d="M144 282h580v18H144z" fill="url(#stripeA)" transform="skewX(-12)"/>
+    <path d="M525 344h662v32H525z" fill="url(#stripeB)" transform="skewX(-12)"/>
+    <path d="M30 401h920v16H30z" fill="url(#stripeA)" transform="skewX(-12)"/>
+  </g>
+
+  <g opacity="0.64">
+    <rect x="748" y="78" width="218" height="36" fill="#5dff9f"/>
+    <rect x="780" y="120" width="340" height="18" fill="#3bd7ff"/>
+    <rect x="914" y="161" width="128" height="28" fill="#ffb33e"/>
+    <rect x="964" y="211" width="244" height="16" fill="#b94ef0"/>
+    <rect x="642" y="246" width="118" height="24" fill="#ff7a3d"/>
+    <rect x="1074" y="278" width="82" height="40" fill="#5dff9f"/>
+  </g>
+
+  <g opacity="0.48">
+    <rect x="108" y="86" width="28" height="28" fill="#3bd7ff"/>
+    <rect x="158" y="86" width="52" height="16" fill="#5dff9f"/>
+    <rect x="96" y="337" width="64" height="18" fill="#ffb33e"/>
+    <rect x="195" y="356" width="36" height="36" fill="#b94ef0"/>
+    <rect x="338" y="118" width="88" height="14" fill="#ff7a3d"/>
+    <rect x="420" y="428" width="32" height="32" fill="#3bd7ff"/>
+  </g>
+
+  <g stroke-width="4" fill="none" opacity="0.58">
+    <path d="M824 68c86 72 116 156 90 252" stroke="#5dff9f"/>
+    <path d="M858 58c91 78 124 170 98 276" stroke="#3bd7ff"/>
+    <path d="M892 48c98 88 135 190 110 308" stroke="#ffb33e"/>
+  </g>
+
+  <g opacity="0.24" fill="#f7fbff">
+    <rect y="126" width="1280" height="3"/>
+    <rect y="238" width="1280" height="2"/>
+    <rect y="357" width="1280" height="3"/>
+    <rect y="512" width="1280" height="2"/>
+    <rect y="615" width="1280" height="3"/>
+  </g>
+</svg>

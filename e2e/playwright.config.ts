@@ -34,7 +34,18 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        permissions: ['microphone', 'camera'],
+        launchOptions: {
+          args: [
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+            '--enable-usermedia-screen-capturing',
+            '--auto-select-desktop-capture-source=Entire screen',
+          ],
+        },
+      },
     },
   ],
 
