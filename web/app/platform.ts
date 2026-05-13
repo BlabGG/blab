@@ -49,5 +49,17 @@ declare global {
   }
 }
 
-export const isElectron = typeof window !== "undefined" && !!window.electronAPI;
-export const electronPlatform = typeof window !== "undefined" ? window.electronAPI?.platform : undefined;
+export function getElectronPlatform() {
+  if (typeof window === "undefined") return undefined;
+
+  return window.electronAPI?.platform ?? document.documentElement.dataset.electronPlatform;
+}
+
+export function getIsElectron() {
+  if (typeof window === "undefined") return false;
+
+  return !!window.electronAPI || !!getElectronPlatform();
+}
+
+export const isElectron = getIsElectron();
+export const electronPlatform = getElectronPlatform();

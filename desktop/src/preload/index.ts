@@ -1,5 +1,17 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+const platform = process.platform;
+
+function markElectronPlatform() {
+  if (typeof document === "undefined") return;
+  if (!document.documentElement) return;
+
+  document.documentElement.dataset.electronPlatform = platform;
+}
+
+markElectronPlatform();
+window.addEventListener("DOMContentLoaded", markElectronPlatform);
+
 type WindowState = {
   isMaximized: boolean;
   isFocused: boolean;
@@ -15,7 +27,7 @@ type UpdaterState = {
 };
 
 contextBridge.exposeInMainWorld("electronAPI", {
-  platform: process.platform,
+  platform,
 
   showNotification: (title: string, body: string, opts?: { tag?: string; url?: string }) => {
     return ipcRenderer.invoke("show-notification", title, body, opts) as Promise<{ ok: boolean; reason?: string }>;

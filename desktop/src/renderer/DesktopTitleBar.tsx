@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { electronPlatform, isElectron } from "@web/platform";
+import { getElectronPlatform, getIsElectron } from "@web/platform";
 import type { ElectronUpdaterState, ElectronWindowState } from "@web/platform";
 import { modalCard, modalOverlay, primaryButton, secondaryButton } from "@web/styles/shared";
 import titlebarIconUrl from "./assets/titlebar-icon.png";
@@ -18,6 +18,27 @@ const defaultUpdaterState: ElectronUpdaterState = {
   checking: false,
   error: null,
 };
+
+function readElectronRuntime() {
+  return {
+    isElectron: getIsElectron(),
+    platform: getElectronPlatform(),
+  };
+}
+
+function useElectronRuntime() {
+  const [runtime, setRuntime] = useState(readElectronRuntime);
+
+  useEffect(() => {
+    const syncRuntime = () => setRuntime(readElectronRuntime());
+    const timeout = window.setTimeout(syncRuntime, 0);
+
+    syncRuntime();
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  return runtime;
+}
 
 function useDocumentTitle() {
   const [title, setTitle] = useState(() => document.title || "Blab");
@@ -37,11 +58,11 @@ function useDocumentTitle() {
   return title;
 }
 
-function useUpdaterState() {
+function useUpdaterState(enabled: boolean) {
   const [updaterState, setUpdaterState] = useState(defaultUpdaterState);
 
   useEffect(() => {
-    if (!isElectron) return;
+    if (!enabled) return;
 
     let mounted = true;
     const updater = window.electronAPI?.updater;
@@ -59,7 +80,7 @@ function useUpdaterState() {
       mounted = false;
       cleanup();
     };
-  }, []);
+  }, [enabled]);
 
   return updaterState;
 }
@@ -69,9 +90,10 @@ interface Props {
 }
 
 export default function DesktopTitleBar({ children }: Props) {
+  const electronRuntime = useElectronRuntime();
   const title = useDocumentTitle();
-  const updaterState = useUpdaterState();
-  const usesCustomTitleBar = isElectron && electronPlatform !== "darwin";
+  const updaterState = useUpdaterState(electronRuntime.isElectron);
+  const usesCustomTitleBar = electronRuntime.isElectron && electronRuntime.platform !== "darwin";
   const [windowState, setWindowState] = useState(defaultWindowState);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
@@ -114,7 +136,7 @@ export default function DesktopTitleBar({ children }: Props) {
     }
   }, [updaterState.available]);
 
-  if (!isElectron) {
+  if (!electronRuntime.isElectron) {
     return <>{children}</>;
   }
 
