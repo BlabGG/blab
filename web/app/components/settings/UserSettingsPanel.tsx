@@ -24,13 +24,13 @@ interface Props {
 
 const NAMEPLATES = [
   { id: "", label: "None" },
-  { id: "minecraft", label: "Minecraft Vibe" },
-  { id: "rdr2", label: "Red Dead Redemption 2" },
-  { id: "gta5", label: "Grand Theft Auto 5" },
-  { id: "hl2", label: "Half Life 2" },
-  { id: "doom", label: "Doom" },
-  { id: "diehard", label: "Die Hard" },
-  { id: "patagonia", label: "Patagonia" },
+  { id: "pixel-meadow", label: "Pixel Meadow" },
+  { id: "frontier-sunset", label: "Frontier Sunset" },
+  { id: "neon-coast", label: "Neon Coast" },
+  { id: "industrial-hazard", label: "Industrial Hazard" },
+  { id: "volcanic-rift", label: "Volcanic Rift" },
+  { id: "duct-crawl", label: "Duct Crawl" },
+  { id: "alpine-sky", label: "Alpine Sky" },
 ];
 
 export default function UserSettingsPanel({ api, onClose, onUpdated }: Props) {

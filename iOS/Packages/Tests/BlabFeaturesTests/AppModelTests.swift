@@ -274,14 +274,14 @@ final class AppModelTests: XCTestCase {
         let model = AppModel(dependencies: .localScaffold(environment: .preview))
         await model.start()
 
-        let updated = try await model.updateNameplate("doom")
+        let updated = try await model.updateNameplate("volcanic-rift")
 
-        XCTAssertEqual(updated.nameplate, "doom")
-        XCTAssertEqual(model.selectedBootstrap?.user.nameplate, "doom")
-        XCTAssertEqual(model.selectedBootstrap?.users.first(where: { $0.id == "user_1" })?.nameplate, "doom")
+        XCTAssertEqual(updated.nameplate, "volcanic-rift")
+        XCTAssertEqual(model.selectedBootstrap?.user.nameplate, "volcanic-rift")
+        XCTAssertEqual(model.selectedBootstrap?.users.first(where: { $0.id == "user_1" })?.nameplate, "volcanic-rift")
         XCTAssertEqual(
             model.selectedBootstrap?.conversations.first?.members.first(where: { $0.id == "user_1" })?.nameplate,
-            "doom"
+            "volcanic-rift"
         )
     }
 
@@ -1072,7 +1072,7 @@ final class AppModelTests: XCTestCase {
         var bootstrap = PreviewFixtures.bootstrap
         bootstrap.categories.append(Category(
             id: "cat_empty",
-            name: "Minecraft",
+            name: "Creative Builds",
             position: 99,
             isSystem: false,
             createdAt: .distantPast
@@ -1093,7 +1093,7 @@ final class AppModelTests: XCTestCase {
         await model.start()
 
         let emptySection = model.roomSections.first { $0.id == "cat_empty" }
-        XCTAssertEqual(emptySection?.title, "Minecraft")
+        XCTAssertEqual(emptySection?.title, "Creative Builds")
         XCTAssertEqual(emptySection?.rooms, [])
     }
 }

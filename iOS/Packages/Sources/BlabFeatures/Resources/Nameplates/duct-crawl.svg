@@ -65,7 +65,7 @@
   <path d="M 250 85 L 250 100 L 310 100 L 310 85 Z" fill="#b87850" />
 
   <!-- Face Group -->
-  <g id="mcclane-face">
+  <g id="hero-face">
     <!-- Ears -->
     <path d="M 220 30 Q 205 30, 210 45 Q 215 55, 220 50 Z" fill="#a06840" />
     <path d="M 340 30 Q 355 30, 350 45 Q 345 55, 340 50 Z" fill="#a06840" />

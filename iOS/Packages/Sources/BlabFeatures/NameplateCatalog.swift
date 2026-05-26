@@ -8,13 +8,13 @@ struct NameplateOption: Identifiable, Equatable {
 
     static let options: [NameplateOption] = [
         .none,
-        NameplateOption(id: "minecraft", label: "Minecraft Vibe"),
-        NameplateOption(id: "rdr2", label: "Red Dead Redemption 2"),
-        NameplateOption(id: "gta5", label: "Grand Theft Auto 5"),
-        NameplateOption(id: "hl2", label: "Half Life 2"),
-        NameplateOption(id: "doom", label: "Doom"),
-        NameplateOption(id: "diehard", label: "Die Hard"),
-        NameplateOption(id: "patagonia", label: "Patagonia"),
+        NameplateOption(id: "pixel-meadow", label: "Pixel Meadow"),
+        NameplateOption(id: "frontier-sunset", label: "Frontier Sunset"),
+        NameplateOption(id: "neon-coast", label: "Neon Coast"),
+        NameplateOption(id: "industrial-hazard", label: "Industrial Hazard"),
+        NameplateOption(id: "volcanic-rift", label: "Volcanic Rift"),
+        NameplateOption(id: "duct-crawl", label: "Duct Crawl"),
+        NameplateOption(id: "alpine-sky", label: "Alpine Sky"),
     ]
 }
 

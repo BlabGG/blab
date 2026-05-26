@@ -1,7 +1,7 @@
 <svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <!-- Sky Gradient: Light and Airy -->
-    <linearGradient id="patagonia_sky" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="alpine_sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#a1c4fd" />
       <stop offset="100%" stop-color="#c2e9fb" />
     </linearGradient>
@@ -20,7 +20,7 @@
   </defs>
 
   <!-- Sky Background -->
-  <rect width="600" height="100" fill="url(#patagonia_sky)" />
+  <rect width="600" height="100" fill="url(#alpine_sky)" />
 
   <!-- Clouds (Subtle animation) -->
   <g opacity="0.6">

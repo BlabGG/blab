@@ -166,10 +166,10 @@ export async function seedLandingServer(request: APIRequestContext): Promise<Lan
   const morgan = await createNamedUser(request, 'Morgan');
   const taylor = await createNamedUser(request, 'Taylor');
 
-  await setNameplate(request, alice.token, 'minecraft');
-  await setNameplate(request, bob.token, 'rdr2');
-  await setNameplate(request, john.token, 'hl2');
-  await setNameplate(request, morgan.token, 'doom');
+  await setNameplate(request, alice.token, 'pixel-meadow');
+  await setNameplate(request, bob.token, 'frontier-sunset');
+  await setNameplate(request, john.token, 'industrial-hazard');
+  await setNameplate(request, morgan.token, 'volcanic-rift');
 
   const admin = await getAdminToken(request);
   const catComm = await createCategory(request, 'Community');

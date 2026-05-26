@@ -1,15 +1,15 @@
 <svg width="600" height="100" viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Los Santos Sunset Gradient -->
-    <linearGradient id="ls_sky" x1="0" y1="0" x2="0" y2="1">
+    <!-- Coastal sunset gradient -->
+    <linearGradient id="coast_sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#73325c" />
       <stop offset="35%" stop-color="#cb5049" />
       <stop offset="70%" stop-color="#e88a44" />
       <stop offset="100%" stop-color="#f6d365" />
     </linearGradient>
 
-    <!-- Tall LA-style Palm Tree Silhouette -->
-    <g id="ls_palm_tall" fill="#0c070c">
+    <!-- Tall coastal palm tree silhouette -->
+    <g id="coast_palm_tall" fill="#0c070c">
       <!-- very thin trunk -->
       <path d="M0,100 Q5,50 2,0 Q8,50 4,100 Z" />
       <!-- small top fronds -->
@@ -26,15 +26,15 @@
   </defs>
 
   <!-- Sky Background -->
-  <rect width="600" height="100" fill="url(#ls_sky)" />
+  <rect width="600" height="100" fill="url(#coast_sky)" />
   
   <!-- Setting Sun -->
   <circle cx="460" cy="55" r="45" fill="#ffe270" opacity="0.9" />
 
-  <!-- Background Mountains / Vinewood Hills -->
+  <!-- Background hills -->
   <path d="M0,100 L0,65 Q80,55 120,60 T200,45 T300,55 T400,45 T550,60 L600,55 L600,100 Z" fill="#3b2031" opacity="0.6" />
 
-  <!-- Vinewood Sign -->
+  <!-- Hillside sign -->
   <g transform="translate(160, 48) scale(0.35)" fill="#f6d365" opacity="0.6">
     <!-- V --> <path d="M0,0 L3,0 L5,10 L7,0 L10,0 L6,12 L4,12 Z" />
     <!-- I --> <rect x="12" y="0" width="2" height="12" />
@@ -82,9 +82,9 @@
     </g>
   </g>
 
-  <!-- Foreground City Silhouette & Maze Bank -->
+  <!-- Foreground city silhouette and central tower -->
   <g fill="#1b121c">
-    <!-- Maze Bank Tower -->
+    <!-- Central tower -->
     <rect x="430" y="25" width="32" height="75" rx="2" />
     <rect x="424" y="22" width="44" height="4" rx="1" /> <!-- Helipad overhang -->
     <rect x="435" y="26" width="4" height="74" fill="#2a1523" />
@@ -106,15 +106,15 @@
 
   <!-- Palm Trees -->
   <g transform="translate(560, -5) scale(0.95)">
-    <use href="#ls_palm_tall" />
+    <use href="#coast_palm_tall" />
   </g>
   <g transform="translate(530, 10) scale(0.8)">
-    <use href="#ls_palm_tall" />
+    <use href="#coast_palm_tall" />
   </g>
   <g transform="translate(585, 20) scale(0.7)">
-    <use href="#ls_palm_tall" />
+    <use href="#coast_palm_tall" />
   </g>
   <g transform="translate(480, 25) scale(0.65)">
-    <use href="#ls_palm_tall" />
+    <use href="#coast_palm_tall" />
   </g>
 </svg>

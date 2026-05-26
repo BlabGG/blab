@@ -24,7 +24,7 @@ func TestCacheControlForKeyKeepsMutablePolicyForLegacyPaths(t *testing.T) {
 		"avatars/user_1/128.jpg",
 		"emojis/wave/64.png",
 		"server-banners/server-preview/640.jpg",
-		"nameplates/doom.svg",
+		"nameplates/volcanic-rift.svg",
 	}
 
 	for _, key := range tests {
