@@ -15,6 +15,7 @@ final class BlabAppTests: XCTestCase {
         XCTAssertEqual(environment.apiBaseURL.absoluteString, "http://127.0.0.1:8081")
         XCTAssertEqual(environment.bundleIdentifier, "gg.blab.app")
         XCTAssertTrue(environment.supportsMultiServer)
+        XCTAssertNil(environment.sentryDSN)
     }
 
     private func hostApplicationBundle() throws -> Bundle {

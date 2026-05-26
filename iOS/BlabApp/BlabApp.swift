@@ -31,23 +31,27 @@ struct BlabApp: App {
             dependencies = AppDependencies(
                 environment: environment,
                 sessionStore: InMemorySessionStore(servers: [screenshotServer]),
-                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
+                serverService: LiveServerService(
+                    instrumentation: BlabSentry.networkInstrumentation(environment: environment)
+                ),
                 authService: LiveAuthService(),
                 globalEventsService: LiveGlobalEventsService(),
                 roomEventsService: LiveRoomEventsService(),
                 appBadgeService: ScreenshotAppBadgeService(),
-                errorReporter: BlabAppErrorReporter()
+                errorReporter: BlabAppErrorReporter(environment: environment)
             )
         } else if BlabLaunchConfiguration.usesEmptyScreenshotServerList {
             dependencies = AppDependencies(
                 environment: environment,
                 sessionStore: InMemorySessionStore(servers: []),
-                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
+                serverService: LiveServerService(
+                    instrumentation: BlabSentry.networkInstrumentation(environment: environment)
+                ),
                 authService: LiveAuthService(),
                 globalEventsService: LiveGlobalEventsService(),
                 roomEventsService: LiveRoomEventsService(),
                 appBadgeService: ScreenshotAppBadgeService(),
-                errorReporter: BlabAppErrorReporter()
+                errorReporter: BlabAppErrorReporter(environment: environment)
             )
         } else if BlabLaunchConfiguration.usesUnreadUITestFixture {
             dependencies = .unreadUITestScaffold(environment: environment)
@@ -57,11 +61,13 @@ struct BlabApp: App {
             dependencies = AppDependencies(
                 environment: environment,
                 sessionStore: LiveSessionStore(bundleIdentifier: environment.bundleIdentifier),
-                serverService: LiveServerService(instrumentation: BlabSentry.networkInstrumentation),
+                serverService: LiveServerService(
+                    instrumentation: BlabSentry.networkInstrumentation(environment: environment)
+                ),
                 authService: LiveAuthService(),
                 globalEventsService: LiveGlobalEventsService(),
                 roomEventsService: LiveRoomEventsService(),
-                errorReporter: BlabAppErrorReporter()
+                errorReporter: BlabAppErrorReporter(environment: environment)
             )
         }
         _model = State(initialValue: AppModel(dependencies: dependencies))
@@ -289,12 +295,13 @@ private enum BlabLaunchConfiguration {
 }
 
 private enum BlabSentry {
-    static var networkInstrumentation: APIClientInstrumentation {
+    static func networkInstrumentation(environment: AppEnvironment) -> APIClientInstrumentation {
         let osLog = APIClientInstrumentation.osLog
+        let sendsToSentry = shouldSendLogs(environment: environment)
         return APIClientInstrumentation(
             requestStarted: { metrics in
                 osLog.requestStarted(metrics)
-                guard shouldSendLogs else { return }
+                guard sendsToSentry else { return }
                 SentrySDK.logger.info(
                     "HTTP request started",
                     attributes: attributes(for: metrics)
@@ -302,7 +309,7 @@ private enum BlabSentry {
             },
             requestFinished: { metrics in
                 osLog.requestFinished(metrics)
-                guard shouldSendLogs else { return }
+                guard sendsToSentry else { return }
                 SentrySDK.logger.info(
                     "HTTP request finished",
                     attributes: attributes(for: metrics)
@@ -310,7 +317,7 @@ private enum BlabSentry {
             },
             requestFailed: { metrics, error in
                 osLog.requestFailed(metrics, error)
-                guard shouldSendLogs else { return }
+                guard sendsToSentry else { return }
                 var attributes = attributes(for: metrics)
                 attributes["blab.error"] = error.diagnosticSummary
                 SentrySDK.logger.error(
@@ -325,9 +332,10 @@ private enum BlabSentry {
         guard !BlabLaunchConfiguration.usesUITestFixture,
               !BlabLaunchConfiguration.usesScreenshotMode
         else { return }
+        guard let dsn = environment.sentryDSN else { return }
 
         SentrySDK.start { options in
-            options.dsn = "https://c3ef1653642fe10dd0cdeca892971e25@o4511343284125696.ingest.us.sentry.io/4511343286026240"
+            options.dsn = dsn
             options.environment = environment.environmentName
             options.sendDefaultPii = false
             options.tracesSampleRate = 0.2
@@ -347,8 +355,10 @@ private enum BlabSentry {
         )
     }
 
-    static var shouldSendLogs: Bool {
-        !BlabLaunchConfiguration.usesUITestFixture
+    static func shouldSendLogs(environment: AppEnvironment) -> Bool {
+        !BlabLaunchConfiguration.usesUITestFixture &&
+            !BlabLaunchConfiguration.usesScreenshotMode &&
+            environment.sentryDSN != nil
     }
 
     private static func attributes(for metrics: APIRequestMetrics) -> [String: Any] {
@@ -373,17 +383,20 @@ private enum BlabSentry {
 
 private struct BlabAppErrorReporter: AppErrorReporting {
     private let osLogReporter = OSLogAppErrorReporter()
-    private let sentryReporter = SentryAppErrorReporter()
+    private let sentryReporter: SentryAppErrorReporter?
+
+    init(environment: AppEnvironment) {
+        sentryReporter = BlabSentry.shouldSendLogs(environment: environment) ? SentryAppErrorReporter() : nil
+    }
 
     func record(_ event: AppErrorEvent) {
         osLogReporter.record(event)
-        sentryReporter.record(event)
+        sentryReporter?.record(event)
     }
 }
 
 private struct SentryAppErrorReporter: AppErrorReporting {
     func record(_ event: AppErrorEvent) {
-        guard !BlabLaunchConfiguration.usesUITestFixture else { return }
         SentrySDK.logger.error(
             "App error",
             attributes: [

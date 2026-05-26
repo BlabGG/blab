@@ -13,6 +13,7 @@ final class BlabCoreTests: XCTestCase {
             "BLAB_ENVIRONMENT_NAME": "CI",
             "BLAB_API_BASE_URL": "https://example.com",
             "BLAB_SUPPORTS_MULTI_SERVER": "false",
+            "BLAB_SENTRY_DSN": " https://sentry.example/1 ",
         ])
 
         let environment = AppEnvironment.load(bundle: bundle, processInfo: processInfo)
@@ -21,6 +22,7 @@ final class BlabCoreTests: XCTestCase {
         XCTAssertEqual(environment.environmentName, "CI")
         XCTAssertEqual(environment.apiBaseURL.absoluteString, "https://example.com")
         XCTAssertFalse(environment.supportsMultiServer)
+        XCTAssertEqual(environment.sentryDSN, "https://sentry.example/1")
     }
 }
 

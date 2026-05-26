@@ -32,6 +32,7 @@ read_release_setting() {
 
 PROVISIONING_ARGS=()
 SIGNING_BUILD_ARGS=()
+RUNTIME_BUILD_ARGS=()
 
 build_provisioning_args() {
   local has_any_auth=0
@@ -78,6 +79,12 @@ build_signing_args() {
 
   if [[ -n "${IOS_CODE_SIGN_KEYCHAIN:-}" ]]; then
     SIGNING_BUILD_ARGS+=("OTHER_CODE_SIGN_FLAGS=--keychain $IOS_CODE_SIGN_KEYCHAIN")
+  fi
+}
+
+build_runtime_args() {
+  if [[ -n "${BLAB_SENTRY_DSN:-}" ]]; then
+    RUNTIME_BUILD_ARGS+=("BLAB_SENTRY_DSN=$BLAB_SENTRY_DSN")
   fi
 }
 
@@ -138,6 +145,7 @@ ARCHIVE_PATH="${IOS_ARCHIVE_PATH:-$ROOT_DIR/iOS/.build/archives/BlabApp-$MARKETI
 EXPORT_PATH="${IOS_EXPORT_PATH:-$ROOT_DIR/iOS/.build/exports/testflight-$MARKETING_VERSION-$BUILD_NUMBER}"
 build_provisioning_args
 build_signing_args
+build_runtime_args
 
 mkdir -p "$(dirname "$ARCHIVE_PATH")" "$EXPORT_PATH"
 ACTIVE_EXPORT_OPTIONS="$(prepare_export_options)"
@@ -153,6 +161,7 @@ xcodebuild \
   -archivePath "$ARCHIVE_PATH" \
   "${PROVISIONING_ARGS[@]}" \
   "${SIGNING_BUILD_ARGS[@]}" \
+  "${RUNTIME_BUILD_ARGS[@]}" \
   archive
 
 echo "Archive written to $ARCHIVE_PATH"

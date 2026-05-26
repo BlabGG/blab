@@ -9,6 +9,7 @@ Use the Sentry org slug for Blab GG in `SENTRY_ORG`. Recommended project slugs:
 
 - `blab-web` for the React Router web app
 - `blab-desktop` for Electron main, preload, and renderer bundles
+- `apple-ios` for the native iOS app
 - `blab-server` for the standalone Go API/server
 
 The server project has been created in `blab-gg`:
@@ -63,6 +64,14 @@ SENTRY_RENDERER_PROFILING=true
 SENTRY_ATTACH_SCREENSHOT=false
 SENTRY_LOGS_ENABLED=true
 ```
+
+iOS runtime reads a build setting surfaced through `Info.plist`:
+
+```sh
+BLAB_SENTRY_DSN=https://...
+```
+
+The checked-in iOS Debug and Release configs leave `BLAB_SENTRY_DSN` empty, so iOS Sentry telemetry is disabled by default for local, fork, and community builds. Pass `BLAB_SENTRY_DSN` to Xcode or `iOS/scripts/upload-testflight.sh` only for builds that should report to that project.
 
 Server runtime reads:
 
@@ -127,6 +136,16 @@ VITE_SENTRY_DSN="$SENTRY_DSN" \
 SENTRY_RELEASE="$(git rev-parse HEAD)" \
 SENTRY_ENVIRONMENT=production \
 npm run -w desktop package
+```
+
+## iOS release builds
+
+Build iOS with runtime reporting enabled only when the build should send telemetry to your Sentry project:
+
+```sh
+BLAB_SENTRY_DSN="$BLAB_SENTRY_DSN" \
+SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" \
+./iOS/scripts/upload-testflight.sh
 ```
 
 ## What is instrumented

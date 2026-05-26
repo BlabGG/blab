@@ -76,6 +76,8 @@ Configure a GitHub environment named `ios-beta` with these secrets:
 | `IOS_ASC_ISSUER_ID` | App Store Connect issuer ID UUID for the key. |
 | `SENTRY_AUTH_TOKEN` | Sentry token allowed to upload dSYMs for `blab-gg/apple-ios`. |
 
+Optionally configure `BLAB_SENTRY_DSN` as a GitHub environment variable or secret to enable runtime iOS telemetry for official TestFlight builds. Leave it unset to keep Sentry disabled in the app binary.
+
 Use a Team API key from App Store Connect's `Users and Access` >
 `Integrations` > `App Store Connect API` page. The key ID, issuer ID, and
 downloaded `.p8` file must all come from the same key record. The workflow
@@ -126,6 +128,7 @@ Upload with an App Store Connect API key:
 IOS_ASC_KEY_PATH=/path/to/AuthKey_ABC123DEFG.p8 \
 IOS_ASC_KEY_ID=ABC123DEFG \
 IOS_ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000 \
+BLAB_SENTRY_DSN=https://... \
 ./iOS/scripts/upload-testflight.sh
 ```
 

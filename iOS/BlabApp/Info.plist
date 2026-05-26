@@ -10,6 +10,8 @@
 	<string>$(BLAB_ENVIRONMENT_NAME)</string>
 	<key>BLAB_HOSTING_API_URL</key>
 	<string>$(BLAB_HOSTING_API_URL)</string>
+	<key>BLAB_SENTRY_DSN</key>
+	<string>$(BLAB_SENTRY_DSN)</string>
 	<key>BLAB_SUPPORTS_MULTI_SERVER</key>
 	<string>$(BLAB_SUPPORTS_MULTI_SERVER)</string>
 	<key>CFBundleDevelopmentRegion</key>

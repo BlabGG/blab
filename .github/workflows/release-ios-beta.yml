@@ -241,6 +241,7 @@ jobs:
       - name: Archive and upload to TestFlight
         shell: bash
         env:
+          BLAB_SENTRY_DSN: ${{ vars.BLAB_SENTRY_DSN || secrets.BLAB_SENTRY_DSN }}
           IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: ./iOS/scripts/upload-testflight.sh

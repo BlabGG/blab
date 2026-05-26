@@ -18,6 +18,7 @@ public struct AppEnvironment: Equatable, Sendable {
     public var deploymentTarget: String
     public var bundleIdentifier: String
     public var supportsMultiServer: Bool
+    public var sentryDSN: String?
 
     public init(
         appName: String,
@@ -26,7 +27,8 @@ public struct AppEnvironment: Equatable, Sendable {
         hostingAPIURL: URL?,
         deploymentTarget: String,
         bundleIdentifier: String,
-        supportsMultiServer: Bool
+        supportsMultiServer: Bool,
+        sentryDSN: String? = nil
     ) {
         self.appName = appName
         self.environmentName = environmentName
@@ -35,6 +37,7 @@ public struct AppEnvironment: Equatable, Sendable {
         self.deploymentTarget = deploymentTarget
         self.bundleIdentifier = bundleIdentifier
         self.supportsMultiServer = supportsMultiServer
+        self.sentryDSN = sentryDSN
     }
 
     public static func load(bundle: Bundle = .main, processInfo: some AppEnvironmentVariableSource = ProcessInfo.processInfo) -> AppEnvironment {
@@ -64,6 +67,10 @@ public struct AppEnvironment: Equatable, Sendable {
             environment["BLAB_SUPPORTS_MULTI_SERVER"],
             info["BLAB_SUPPORTS_MULTI_SERVER"]
         ) ?? true
+        let sentryDSN = optionalStringValue(
+            environment["BLAB_SENTRY_DSN"],
+            info["BLAB_SENTRY_DSN"] as? String
+        )
 
         return AppEnvironment(
             appName: appName,
@@ -72,7 +79,8 @@ public struct AppEnvironment: Equatable, Sendable {
             hostingAPIURL: hostingAPIURL,
             deploymentTarget: "iOS 17+",
             bundleIdentifier: bundle.bundleIdentifier ?? "io.dlett.blab.ios",
-            supportsMultiServer: supportsMultiServer
+            supportsMultiServer: supportsMultiServer,
+            sentryDSN: sentryDSN
         )
     }
 
@@ -84,6 +92,18 @@ public struct AppEnvironment: Equatable, Sendable {
             return second
         }
         return fallback
+    }
+
+    private static func optionalStringValue(_ first: String?, _ second: String?) -> String? {
+        for value in [first, second] {
+            if let value {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    return trimmed
+                }
+            }
+        }
+        return nil
     }
 
     private static func urlValue(_ first: String?, _ second: String?, fallback: URL) -> URL {
