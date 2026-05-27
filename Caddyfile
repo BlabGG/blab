@@ -5,7 +5,7 @@
 		reverse_proxy blab-server:8081
 	}
 
-	handle /rtc/* {
+	handle /rtc* {
 		reverse_proxy livekit:7880
 	}
 

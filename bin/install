@@ -73,20 +73,47 @@ else
   header "Writing .env"
   cat > "$ENV_FILE" <<EOF
 DOMAIN=${DOMAIN}
+PUBLIC_URL=https://${DOMAIN}
 LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
 LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+DATABASE_TYPE=sqlite
+DATABASE_PATH=/data/blab.db
+STORAGE_TYPE=local
+PUBSUB_TYPE=memory
 VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
 VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
 EOF
   success ".env written to $ENV_FILE"
 fi
 
-# --- Copy compose + Caddyfile ---
-header "Copying config files"
+# --- Copy build context ---
+header "Copying Blab source"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cp "$SCRIPT_DIR/docker-compose.prod.yml" /opt/blab/
-cp "$SCRIPT_DIR/Caddyfile" /opt/blab/
-success "Copied docker-compose.prod.yml and Caddyfile"
+tar \
+  --exclude='.git' \
+  --exclude='.env' \
+  --exclude='.env.local' \
+  --exclude='*/.env' \
+  --exclude='*/.env.local' \
+  --exclude='node_modules' \
+  --exclude='*/node_modules' \
+  --exclude='*.db' \
+  --exclude='*.db-shm' \
+  --exclude='*.db-wal' \
+  --exclude='uploads' \
+  --exclude='*/uploads' \
+  --exclude='web/build' \
+  --exclude='web/dist' \
+  --exclude='desktop/out' \
+  --exclude='desktop/dist' \
+  --exclude='desktop/release' \
+  --exclude='e2e/.tmp' \
+  --exclude='e2e/test-results' \
+  --exclude='e2e/playwright-report' \
+  --exclude='.codex' \
+  --exclude='.codex-artifacts' \
+  -C "$SCRIPT_DIR" -cf - . | tar -C /opt/blab -xf -
+success "Copied source into /opt/blab"
 
 # --- UFW ---
 header "Configuring firewall"
@@ -105,8 +132,7 @@ fi
 # --- Start containers ---
 header "Starting containers"
 cd /opt/blab
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 success "Containers started"
 
 header "Setup complete!"

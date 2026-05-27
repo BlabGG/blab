@@ -1,12 +1,60 @@
 services:
   blab-server:
-    image: ghcr.io/dlett/blab:latest
+    image: blab:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SENTRY_ORG: ${SENTRY_ORG:-}
+        SENTRY_PROJECT: ${SENTRY_PROJECT:-}
+        SENTRY_WEB_PROJECT: ${SENTRY_WEB_PROJECT:-}
+        SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+        SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-production}
+        VITE_SENTRY_RELEASE: ${VITE_SENTRY_RELEASE:-}
+        VITE_SENTRY_TRACES_SAMPLE_RATE: ${VITE_SENTRY_TRACES_SAMPLE_RATE:-}
+        VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE: ${VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE:-}
+        VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE: ${VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE:-}
+        VITE_SENTRY_PROFILES_SAMPLE_RATE: ${VITE_SENTRY_PROFILES_SAMPLE_RATE:-}
+        VITE_SENTRY_SEND_DEFAULT_PII: ${VITE_SENTRY_SEND_DEFAULT_PII:-false}
+        VITE_SENTRY_TRACE_TARGETS: ${VITE_SENTRY_TRACE_TARGETS:-https://${DOMAIN}}
+        VITE_SENTRY_REPLAY_MASK_TEXT: ${VITE_SENTRY_REPLAY_MASK_TEXT:-true}
+        VITE_SENTRY_REPLAY_BLOCK_MEDIA: ${VITE_SENTRY_REPLAY_BLOCK_MEDIA:-true}
+        VITE_SENTRY_LOGS_ENABLED: ${VITE_SENTRY_LOGS_ENABLED:-true}
     restart: unless-stopped
-    env_file: .env
     environment:
-      DATABASE_PATH: /data/blab.db
-      LIVEKIT_HOST: http://livekit:7880
-      LIVEKIT_WS_URL: wss://${DOMAIN}/rtc
+      PORT: ${PORT:-8081}
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
+      DATABASE_TYPE: ${DATABASE_TYPE:-sqlite}
+      DATABASE_PATH: ${DATABASE_PATH:-/data/blab.db}
+      MYSQL_HOST: ${MYSQL_HOST:-mysql}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_USER: ${MYSQL_USER:-}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-blab}
+      LIVEKIT_HOST: ${LIVEKIT_HOST:-http://livekit:7880}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      LIVEKIT_WS_URL: ${LIVEKIT_WS_URL:-wss://${DOMAIN}/rtc}
+      PUBSUB_TYPE: ${PUBSUB_TYPE:-memory}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-blab:}
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_CDN_URL: ${S3_CDN_URL:-}
+      S3_KEY_PREFIX: ${S3_KEY_PREFIX:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
+      APNS_PRIVATE_KEY: ${APNS_PRIVATE_KEY:-}
+      APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-production}
       SENTRY_SERVER_DSN: ${SENTRY_SERVER_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
@@ -27,19 +75,34 @@ services:
     depends_on:
       - livekit
 
-  # Uncomment to use MySQL instead of SQLite:
-  # mysql:
-  #   image: mysql:8.0
-  #   restart: unless-stopped
-  #   environment:
-  #     MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-  #     MYSQL_DATABASE: ${MYSQL_DATABASE:-blab}
-  #     MYSQL_USER: ${MYSQL_USER}
-  #     MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-  #   volumes:
-  #     - mysql-data:/var/lib/mysql
-  #   ports:
-  #     - "3306:3306"
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    profiles: ["mysql"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-blab}
+      MYSQL_USER: ${MYSQL_USER:-blab}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    profiles: ["redis"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   livekit:
     image: livekit/livekit-server:latest
@@ -78,4 +141,5 @@ volumes:
   blab-web:
   caddy-data:
   caddy-config:
-  # mysql-data:
+  mysql-data:
+  redis-data:
