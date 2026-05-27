@@ -10,6 +10,6 @@
   "devDependencies": {
     "@playwright/test": "^1.59.1",
     "chrome-launcher": "^1.2.1",
-    "lighthouse": "^13.2.0"
+    "lighthouse": "^13.3.0"
   }
 }
