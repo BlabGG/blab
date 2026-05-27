@@ -76,7 +76,7 @@ function createConfig(viteEnv: ConfigEnv): UserConfig & {
       ...(!isTest && sentryConfig ? [sentryReactRouter(sentryConfig, viteEnv)] : []),
     ],
     server: {
-      allowedHosts: ['chat.dlett.io', 'app.blab.test', 'blab.test'],
+      allowedHosts: ['app.blab.test', 'blab.test'],
       proxy: {
         '/api': {
           target: apiProxyTarget,
