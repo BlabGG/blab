@@ -19,12 +19,10 @@ header "Preflight checks"
 success "Running as root on $(. /etc/os-release && echo "$PRETTY_NAME")"
 
 # --- Parse args ---
-CI_MODE=false
 DOMAIN=""
 
 for arg in "$@"; do
   case "$arg" in
-    --ci) CI_MODE=true ;;
     -*) error "Unknown flag: $arg" ;;
     *) DOMAIN="$arg" ;;
   esac
@@ -36,7 +34,6 @@ if [[ -z "$DOMAIN" ]]; then
 fi
 
 echo "Domain: $DOMAIN"
-echo "Mode:   $( $CI_MODE && echo "CI-managed" || echo "Standalone" )"
 
 # --- Install Docker ---
 header "Docker"
@@ -105,37 +102,14 @@ else
   echo "UFW not found, skipping firewall configuration"
 fi
 
-# --- Mode-specific steps ---
-if $CI_MODE; then
-  header "Generating deploy SSH keypair"
-  DEPLOY_KEY="/opt/blab/deploy_key"
-  if [[ -f "$DEPLOY_KEY" ]]; then
-    success "Deploy key already exists, skipping"
-  else
-    ssh-keygen -t ed25519 -f "$DEPLOY_KEY" -N "" -C "blab-deploy"
-    mkdir -p /root/.ssh
-    cat "${DEPLOY_KEY}.pub" >> /root/.ssh/authorized_keys
-    chmod 600 /root/.ssh/authorized_keys
-    success "Deploy key generated and added to authorized_keys"
-  fi
+# --- Start containers ---
+header "Starting containers"
+cd /opt/blab
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+success "Containers started"
 
-  header "Setup complete!"
-  echo ""
-  echo "1. Add the following private key as the SSH_PRIVATE_KEY secret in GitHub:"
-  echo ""
-  cat "$DEPLOY_KEY"
-  echo ""
-  echo "2. Point a DNS A record for ${DOMAIN} to this server's IP"
-  echo "3. Push to main — the CD pipeline will deploy containers automatically"
-else
-  header "Starting containers"
-  cd /opt/blab
-  docker compose -f docker-compose.prod.yml pull
-  docker compose -f docker-compose.prod.yml up -d
-  success "Containers started"
-
-  header "Setup complete!"
-  echo ""
-  echo "1. Point a DNS A record for ${DOMAIN} to this server's IP"
-  echo "2. Verify: curl https://${DOMAIN}/api/health"
-fi
+header "Setup complete!"
+echo ""
+echo "1. Point a DNS A record for ${DOMAIN} to this server's IP"
+echo "2. Verify: curl https://${DOMAIN}/api/health"

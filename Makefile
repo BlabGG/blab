@@ -1,4 +1,4 @@
-.PHONY: dev-server dev-web dev-desktop dev-livekit prod-livekit install-livekit build-server build-web build-desktop build-ios run-ios run-ios-device reset-ios-device test-ios release-ios-preflight bump-ios-build upload-ios-testflight package-desktop install e2e e2e-ui
+.PHONY: dev-server dev-web dev-desktop dev-livekit install-livekit build-server build-web build-desktop build-ios run-ios run-ios-device reset-ios-device test-ios release-ios-preflight bump-ios-build upload-ios-testflight package-desktop install e2e e2e-ui
 
 # Development
 dev-server:
@@ -12,9 +12,6 @@ dev-desktop:
 
 dev-livekit:
 	docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp livekit/livekit-server --dev --bind 0.0.0.0
-
-prod-livekit:
-	docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp livekit/livekit-server --dev --bind 0.0.0.0 --node-ip 192.99.16.14
 
 # Install LiveKit server binary (alternative to Docker)
 install-livekit:
