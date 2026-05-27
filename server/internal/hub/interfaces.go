@@ -18,6 +18,6 @@ type GlobalBroadcaster interface {
 
 // Compile-time interface assertions.
 var (
-	_ RoomBroadcaster  = (*Hub)(nil)
+	_ RoomBroadcaster   = (*Hub)(nil)
 	_ GlobalBroadcaster = (*GlobalHub)(nil)
 )

@@ -23,5 +23,5 @@ func NewRedisGlobal(rdb *redis.Client, keyPrefix string) *RedisGlobalBroadcaster
 	return ihub.NewRedisGlobal(rdb, keyPrefix)
 }
 
-func New() *Hub            { return ihub.New() }
+func New() *Hub             { return ihub.New() }
 func NewGlobal() *GlobalHub { return ihub.NewGlobal() }

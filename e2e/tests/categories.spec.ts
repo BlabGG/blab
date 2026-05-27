@@ -157,9 +157,15 @@ test.describe('Categories UI', () => {
       page.getByRole('heading', { name: /text channels/i })
     ).toBeVisible({ timeout: 10_000 });
 
-    // Open server menu
-    await page.locator('button.ui-list-item:has(h1)').click();
-    await page.getByRole('menuitem', { name: 'Create Category' }).click();
+    const serverMenuButton = page.locator('button.ui-list-item:has(h1)');
+    await expect(serverMenuButton).toBeVisible();
+    await serverMenuButton.click();
+
+    const createCategoryMenuItem = page.getByRole('menuitem', {
+      name: 'Create Category',
+    });
+    await expect(createCategoryMenuItem).toBeVisible();
+    await createCategoryMenuItem.click();
 
     // Modal should appear
     const modal = page.getByRole('heading', { name: 'Create Category' });
@@ -167,12 +173,25 @@ test.describe('Categories UI', () => {
 
     const catName = `UICreated-${Date.now()}`;
     await page.getByPlaceholder('Category name').fill(catName);
+    const createResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/categories') &&
+        res.request().method() === 'POST',
+      { timeout: 10_000 }
+    );
     await page.getByRole('button', { name: 'Create' }).click();
+
+    const createResponse = await createResponsePromise;
+    expect(createResponse.ok()).toBeTruthy();
+    const category = await createResponse.json();
 
     // Category heading should appear in sidebar
     await expect(
-      page.getByRole('heading', { name: catName })
-    ).toBeVisible();
+      page.locator(`[data-category-id="${category.id}"]`).getByRole('heading', {
+        name: catName,
+        exact: true,
+      })
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test('channels appear under correct category', async ({ page, request }) => {

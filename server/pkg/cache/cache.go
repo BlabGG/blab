@@ -13,4 +13,4 @@ type (
 )
 
 func NewRedis(rdb *redis.Client, prefix string) *Redis { return icache.NewRedis(rdb, prefix) }
-func NewMemory(maxEntries int) *Memory                  { return icache.NewMemory(maxEntries) }
+func NewMemory(maxEntries int) *Memory                 { return icache.NewMemory(maxEntries) }

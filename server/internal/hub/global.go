@@ -17,7 +17,7 @@ type Event struct {
 // global events (room changes, voice status, new messages).
 type GlobalHub struct {
 	mu        sync.RWMutex
-	conns     map[*Conn]string                  // conn → userID
+	conns     map[*Conn]string              // conn → userID
 	userConns map[string]map[*Conn]struct{} // userID → set of conns
 }
 

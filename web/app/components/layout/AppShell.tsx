@@ -451,7 +451,10 @@ export default function AppShell({ children, api, eventsService, onLogout, onAdd
         <Suspense fallback={null}>
           <CreateCategoryModal
             api={api}
-            onCreated={() => setShowCreateCategory(false)}
+            onCreated={(category) => {
+              useServerStore.getState().addCategory(category);
+              setShowCreateCategory(false);
+            }}
             onClose={() => setShowCreateCategory(false)}
           />
         </Suspense>
