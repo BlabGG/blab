@@ -19,7 +19,7 @@ on:
 
 jobs:
   lighthouse:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
@@ -50,4 +50,3 @@ jobs:
         with:
           name: lighthouse-baselines
           path: e2e/lighthouse-results/latest/
-
