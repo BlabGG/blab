@@ -6,7 +6,6 @@ on:
     paths:
       - "iOS/**"
       - ".github/workflows/ios-ci.yml"
-      - ".github/workflows/cd.yml"
   workflow_dispatch:
     inputs:
       run_ui_tests:
