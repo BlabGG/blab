@@ -101,8 +101,10 @@ async function seedAuth(
     { server }
   );
 
-  // Reload so the app picks up the seeded auth
-  await page.reload();
+  // Navigate from the root again so the index loader reads the freshly seeded
+  // store. Reloading here can race with the first unauthenticated redirect and
+  // leave the test stuck on /add-server.
+  await page.goto('/');
 }
 
 async function loginViaUI(
