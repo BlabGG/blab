@@ -1,5 +1,84 @@
+# Keep this aligned with .gitignore. Recursive variants are needed for Docker.
+
+# Go
+server/blab-server
+server/server
+server/bin/
+server/tmp/
+*.db
+**/*.db
+*.db-shm
+**/*.db-shm
+*.db-wal
+**/*.db-wal
+uploads/
+**/uploads/
+
+# E2E
+.playwright-mcp/
+**/.playwright-mcp/
+e2e/.tmp/
+e2e/lighthouse-results/
+e2e/test-results/
+e2e/playwright-report/
+test-results/
+**/test-results/
+
+# Node
+node_modules/
+**/node_modules/
+web/.react-router/
+web/dist/
+web/build/
+desktop/out/
+desktop/dist/
+desktop/release/
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Environment
+.env
+**/.env
+.env.local
+**/.env.local
+
+# IDE
+.claude/
+**/.claude/
+.codex/
+**/.codex/
+.codex-artifacts/
+**/.codex-artifacts/
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
+*.swp
+**/*.swp
+*.swo
+**/*.swo
+DerivedData/
+**/DerivedData/
+.build/
+**/.build/
+*.xcuserstate
+**/*.xcuserstate
+*.xccheckout
+**/*.xccheckout
+*.moved-aside
+**/*.moved-aside
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+.swiftpm/
+**/.swiftpm/
+
+# OS
+.DS_Store
+**/.DS_Store
+Thumbs.db
+**/Thumbs.db
+
+# Docker context only
 .git
 .github
-web/node_modules
-web/dist
 *.md
