@@ -9,6 +9,7 @@ server/tmp/
 uploads/
 
 # E2E
+.playwright-mcp/
 e2e/.tmp/
 e2e/lighthouse-results/
 e2e/test-results/
@@ -23,6 +24,7 @@ web/build/
 desktop/out/
 desktop/dist/
 desktop/release/
+*.tsbuildinfo
 
 # Environment
 .env
