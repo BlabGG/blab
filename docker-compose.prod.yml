@@ -19,8 +19,10 @@ services:
     volumes:
       - blab-data:/data
       - blab-avatars:/app/uploads/avatars
+      - blab-emojis:/app/uploads/emojis
       - blab-server-banners:/app/uploads/server-banners
       - blab-server-icons:/app/uploads/server-icons
+      - blab-message-attachments:/app/uploads/message-attachments
       - blab-web:/srv/web
     depends_on:
       - livekit
@@ -69,8 +71,10 @@ services:
 volumes:
   blab-data:
   blab-avatars:
+  blab-emojis:
   blab-server-banners:
   blab-server-icons:
+  blab-message-attachments:
   blab-web:
   caddy-data:
   caddy-config:
