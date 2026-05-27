@@ -1,6 +1,7 @@
 {
   "name": "blab-e2e",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "lighthouse:baseline": "node lighthouse/run-baselines.mjs",
     "test": "LOG_LEVEL=warn playwright test",

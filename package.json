@@ -1,6 +1,7 @@
 {
   "name": "blab",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "cache:monitor": "node scripts/cache-monitor.mjs",
     "generate-landing-screenshots": "npm run -w e2e test -- tests/landing-screenshots.spec.ts",
