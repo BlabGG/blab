@@ -54,7 +54,6 @@
 		A0000000000000000000001E /* Config/UITests.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000001F /* Config/UITests.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/UITests.Release.xcconfig; sourceTree = SOURCE_ROOT; };
 		B51000000000000000000001 /* Config/App.Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.Version.xcconfig; sourceTree = SOURCE_ROOT; };
-		B51000000000000000000002 /* Config/ExportOptions.TestFlight.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/ExportOptions.TestFlight.plist; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -142,7 +141,6 @@
 				A0000000000000000000001A /* Config/App.Debug.xcconfig */,
 				A0000000000000000000001B /* Config/App.Release.xcconfig */,
 				B51000000000000000000001 /* Config/App.Version.xcconfig */,
-				B51000000000000000000002 /* Config/ExportOptions.TestFlight.plist */,
 				A0000000000000000000001C /* Config/Tests.Debug.xcconfig */,
 				A0000000000000000000001D /* Config/Tests.Release.xcconfig */,
 				A0000000000000000000001E /* Config/UITests.Debug.xcconfig */,

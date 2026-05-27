@@ -71,7 +71,7 @@ iOS runtime reads a build setting surfaced through `Info.plist`:
 BLAB_SENTRY_DSN=https://...
 ```
 
-The checked-in iOS Debug and Release configs leave `BLAB_SENTRY_DSN` empty, so iOS Sentry telemetry is disabled by default for local, fork, and community builds. Pass `BLAB_SENTRY_DSN` to Xcode or `iOS/scripts/upload-testflight.sh` only for builds that should report to that project.
+The checked-in iOS Debug and Release configs leave `BLAB_SENTRY_DSN` empty, so iOS Sentry telemetry is disabled by default for local, fork, and community builds. Official release automation injects the runtime DSN only for builds that should report to that project.
 
 Server runtime reads:
 
@@ -123,14 +123,11 @@ The Sentry auth token is only needed while building. Avoid passing it to the run
 
 For server-side reporting, pass `SENTRY_SERVER_DSN` and runtime Sentry settings to the container environment. The DSN belongs to the `blab-server` project.
 
-## Desktop release builds
+## Desktop builds
 
-Build desktop with both runtime DSNs and release upload settings:
+Build desktop with runtime DSNs when you want local error reporting enabled:
 
 ```sh
-SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" \
-SENTRY_ORG="$SENTRY_ORG" \
-SENTRY_DESKTOP_PROJECT=blab-desktop \
 SENTRY_DSN="$SENTRY_DSN" \
 VITE_SENTRY_DSN="$SENTRY_DSN" \
 SENTRY_RELEASE="$(git rev-parse HEAD)" \
@@ -138,15 +135,14 @@ SENTRY_ENVIRONMENT=production \
 npm run -w desktop package
 ```
 
-## iOS release builds
+Official desktop source map uploads and signed publishing are handled by private
+Blab release automation.
 
-Build iOS with runtime reporting enabled only when the build should send telemetry to your Sentry project:
+## iOS builds
 
-```sh
-BLAB_SENTRY_DSN="$BLAB_SENTRY_DSN" \
-SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" \
-./iOS/scripts/upload-testflight.sh
-```
+The checked-in iOS configs leave `BLAB_SENTRY_DSN` empty. Official TestFlight
+builds inject the runtime DSN and upload release artifacts from private Blab
+release automation.
 
 ## What is instrumented
 

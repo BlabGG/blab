@@ -18,7 +18,6 @@ module.exports = {
     gatekeeperAssess: false,
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
-    notarize: true,
     extendInfo: {
       NSCameraUseContinuityCameraDeviceType: true,
       NSAudioCaptureUsageDescription:
@@ -30,10 +29,6 @@ module.exports = {
   },
   win: {
     target: ["nsis"],
-    signtoolOptions: {
-      sign: "./build/azure-sign.cjs",
-      signingHashAlgorithms: ["sha256"],
-    },
   },
   nsis: {
     oneClick: false,
@@ -47,13 +42,5 @@ module.exports = {
   protocols: {
     name: "Blab",
     schemes: ["blab"],
-  },
-  publish: {
-    provider: "s3",
-    bucket: "blab-desktop-updates-654582602674",
-    region: "us-east-1",
-    path: "desktop-updates/prod",
-    channel: "latest",
-    acl: null,
   },
 };

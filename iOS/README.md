@@ -20,7 +20,7 @@ Architecture slice:
 
 Environment configuration:
 - Debug builds point at `http://127.0.0.1:8081` by default for simulator development.
-- Release builds point at `https://app.blab.gg` for TestFlight/App Store distribution.
+- Official release builds are produced by private Blab release automation.
 - Custom runtime values are injected through build settings exposed as `BLAB_*` Info.plist keys.
 - `iOS/Config/App.Version.xcconfig` is the shared marketing/build version source.
 - `iOS/Config/App.Debug.xcconfig` is the main local-development config to edit as the app grows.
@@ -51,13 +51,12 @@ different installed runtime locally or in CI:
 IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=<version>' ./iOS/scripts/test.sh
 ```
 
-Beta release shortcuts:
+Preflight checks:
 
 ```sh
 ./iOS/scripts/release-preflight.sh
 ./iOS/scripts/bump-build.sh
-./iOS/scripts/upload-testflight.sh
 ```
 
-Use the `Publish iOS Beta` GitHub Actions workflow for repeatable TestFlight uploads from `main`.
-See `docs/ios-beta-release.md` for GitHub setup, App Store metadata inputs, and the TestFlight runbook.
+Official TestFlight and App Store uploads are handled by private Blab release
+automation. See `docs/ios-beta-release.md` for public build and preflight notes.
