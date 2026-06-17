@@ -9,7 +9,7 @@ COPY server/ .
 RUN CGO_ENABLED=1 go build -o /blab-server ./cmd/server
 
 # Stage 2: Build frontend
-FROM node:22-slim AS web-build
+FROM node:26-slim AS web-build
 WORKDIR /src
 ARG SENTRY_ORG
 ARG SENTRY_PROJECT
