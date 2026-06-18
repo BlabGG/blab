@@ -7,7 +7,7 @@ require (
 	github.com/go-chi/cors v1.2.2
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
-	github.com/livekit/protocol v1.45.8
+	github.com/livekit/protocol v1.46.4
 	github.com/livekit/server-sdk-go/v2 v2.16.3
 	github.com/mattn/go-sqlite3 v1.14.44
 	golang.org/x/crypto v0.51.0
