@@ -34,7 +34,7 @@ jobs:
     name: Package tests
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore SwiftPM cache
         uses: actions/cache@v5
         with:
@@ -52,7 +52,7 @@ jobs:
     name: Build (iOS Simulator)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore Xcode cache
         uses: actions/cache@v5
         with:
@@ -70,7 +70,7 @@ jobs:
     name: App unit tests
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore Xcode cache
         uses: actions/cache@v5
         with:
@@ -92,7 +92,7 @@ jobs:
     needs: build-ios
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_ui_tests) || (github.event_name == 'workflow_call' && inputs.run_ui_tests) }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore Xcode cache
         uses: actions/cache@v5
         with:
@@ -114,7 +114,7 @@ jobs:
     needs: build-ios
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_launch_screenshots) || (github.event_name == 'workflow_call' && inputs.run_launch_screenshots) }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore Xcode cache
         uses: actions/cache@v5
         with:
