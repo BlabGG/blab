@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # Stage 1: Build Go binary
-FROM golang:1.26-bookworm AS go-build
+FROM golang:1.27-bookworm AS go-build
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
